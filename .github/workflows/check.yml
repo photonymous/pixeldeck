@@ -1,0 +1,52 @@
+# The tests, on Windows and on Linux, with the oldest Python the program
+# supports and the newest, each twice: without Pillow, as most people run
+# it, and with it, so that the tests of JPEGs run too (Pillow is optional,
+# and only the JPEG reader uses it). On Linux a virtual display lets the
+# tests of the real window run too.
+name: check
+
+on:
+  push:                 # any branch, whatever the default one is called
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.x"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      # The shared machines are slower than a desk: the tiers' time limits are stretched.
+      PIXELDECK_CHECK_SCALE: "20"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install pytest
+      - name: What this machine reports
+        run: python -c "import sys, platform, tkinter; print(sys.version); print(platform.platform()); print('tk', tkinter.TkVersion)"
+      - name: Tests without Pillow (Linux, with a virtual display)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python check full
+      - name: Tests without Pillow (Windows)
+        if: runner.os == 'Windows'
+        run: python check full
+      # These run even when the tests without Pillow failed, so that one
+      # failure does not hide the other.
+      - name: Install Pillow
+        if: ${{ !cancelled() }}
+        run: python -m pip install Pillow
+      - name: Tests with Pillow (Linux, with a virtual display)
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: xvfb-run -a python check full
+      - name: Tests with Pillow (Windows)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python check full

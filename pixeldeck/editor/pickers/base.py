@@ -1,0 +1,114 @@
+"""What every picker shares: Esc cancels, Enter accepts, `?` explains, and
+what is chosen is shown on the slide as it changes.
+
+So that the change can be seen, a picker opens as near the pointer as it
+can without covering what it changes (placing.box_spot). Its heading drags
+it elsewhere, and each kind of picker then opens near where it was put,
+until the program quits.
+
+A picker is given three functions when it opens:
+
+* `apply(*chosen)`  every time the choice changes (the slide follows it);
+* `done(*chosen)`   on Enter;
+* `cancel()`        on Esc.
+
+`previewing` makes all three for the usual case: the choice changes the
+deck, shown as a preview until Enter makes it one undo step.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Optional, Tuple
+
+from ...pixels.surface import H, W
+from ...ui.widgets import Box
+from ..boxes import Dialog
+from ..placing import box_spot
+
+
+def _nothing(*_chosen) -> None:
+    pass
+
+
+def previewing(session, deck_for: Callable, after: Optional[Callable] = None) -> Tuple[Callable, Callable, Callable]:
+    """(apply, done, cancel) for a picker whose choice changes the deck.
+    `deck_for(*chosen)` is the deck with the choice made; `after(*chosen)`
+    runs on Enter, before the deck is kept (to remember the choice as the
+    style for new objects, say)."""
+    def apply(*chosen):
+        session.set_preview(deck_for(*chosen))
+
+    def done(*chosen):
+        deck = deck_for(*chosen)
+        if after is not None:
+            after(*chosen)
+        session.commit(deck)
+
+    return apply, done, session.cancel_preview
+
+
+class Picker(Dialog):
+    places_itself = True
+
+    def __init__(self, ed, at, apply: Optional[Callable] = None, done: Optional[Callable] = None,
+                 cancel: Optional[Callable] = None):
+        super().__init__(ed)
+        self.at = at                         # where it was asked to open; None: the middle
+        self._apply, self._done, self._cancel = apply or _nothing, done or _nothing, cancel or _nothing
+
+    # -- what a picker says about itself -----------------------------------------------
+    def chosen(self) -> tuple:
+        """What is chosen right now, as the arguments of `apply` and `done`."""
+        raise NotImplementedError
+
+    def size(self) -> Tuple[int, int]:
+        """Its width and height, as it would be drawn now."""
+        raise NotImplementedError
+
+    def paint(self, c, x: int, y: int) -> Box:
+        """Draw it with its top-left corner at (x, y), or as near as keeps it
+        on the screen; its box."""
+        raise NotImplementedError
+
+    def over(self) -> Tuple[int, int]:
+        """Where a chooser opened from it goes: over it."""
+        return (self.box[0] + 10, self.box[1] + 10)
+
+    def avoids(self) -> list:
+        """Boxes on the screen it opens clear of, if it can, besides what it
+        changes."""
+        return []
+
+    def help_at(self) -> Tuple[int, int]:
+        return self.box[:2]
+
+    # -- where it is -----------------------------------------------------------------------
+    def place(self) -> Tuple[int, int]:
+        """Where it opens: as near as it can to where it was dragged to last
+        (where it was asked to open, if it never was) without covering what
+        it changes."""
+        w, h = self.size()
+        near = self.ed.app.box_spots.get(self.spot_key)
+        if near is None:
+            near = self.at if self.at is not None else ((W - w) // 2, (H - h) // 2)
+        return box_spot(w, h, near, self.ed.changing_boxes() + self.avoids())
+
+    def draw(self, c, ctx=None) -> None:
+        if self.spot is None:
+            self.spot = self.place()
+        self.box = self.paint(c, *self.spot)
+
+    # -- what they all do ----------------------------------------------------------------
+    def changed(self) -> None:
+        self._apply(*self.chosen())
+
+    def ok(self) -> None:
+        self.close()
+        self._done(*self.chosen())
+
+    def cancel(self) -> None:
+        self.close()
+        self._cancel()
+
+    def enter(self) -> None:
+        self.ok()

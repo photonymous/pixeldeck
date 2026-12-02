@@ -1,0 +1,17 @@
+# Text is kept with LF line ends on every system: Git for Windows would
+# otherwise rewrite them on checkout, and the tests that compare text, the
+# help file and the exported web page would differ from Linux.
+* text=auto eol=lf
+
+*.cmd   text eol=crlf
+*.bat   text eol=crlf
+
+*.z     binary
+*.gz    binary
+*.pdeck binary
+*.png   binary
+*.gif   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
+*.zip   binary

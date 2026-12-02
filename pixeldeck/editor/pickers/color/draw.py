@@ -1,0 +1,161 @@
+"""Drawing the color chooser's parts: the rectangle and the strips, the
+row of values, the swatches, the check box, the shape's sample."""
+
+from __future__ import annotations
+
+from ....doc.objects import Ellipse, Polygon, Rect
+from ....doc.style import Style
+from ....pixels.patterns import luma_int
+from ....pixels.surface import Image
+from ....ui import theme as T
+from ....ui.boxtext import checker, cursor, font, label, text_w
+from ....ui.parts import tick_box
+from .layout import (CHECKER, CUSTOM, HS_H, HS_W, KEEP, KEEP_BOX, NONE_CHANNEL, ROWS, SAMPLE, SAMPLE_RING, SW,
+                     SWATCHES, hs_box, none_swatch, strip_box, swatch_spot, value_field)
+from .model import hsv_rgb, hue_at, hue_column, level_at, level_row
+
+
+def sample_shape(kind: str, x: int, y: int, outline, fill):
+    """The shape chooser's sample of a rectangle, a circle or a polygon,
+    SAMPLE pixels square at (x, y)."""
+    style = Style(ink=outline, width=SAMPLE_RING, fill=fill)
+    n = SAMPLE - 1
+    if kind == "circle":
+        return Ellipse(x, y, SAMPLE, SAMPLE, style)
+    if kind == "polygon":
+        pts = ((x + n // 2, y + 1), (x + n - 1, y + n * 2 // 5), (x + n * 4 // 5, y + n - 1),
+               (x + n // 5, y + n - 1), (x + 1, y + n * 2 // 5))
+        return Polygon(pts, style)
+    return Rect(x, y, SAMPLE, SAMPLE, style)
+
+
+_hs_pictures = {}
+
+
+def hs_picture(grayed: bool):
+    """The rectangle's colors at full brightness (or grayed out, as R, G and
+    B are at alpha 0), made once for each look."""
+    key = (grayed, T.BG)
+    if key not in _hs_pictures:
+        data = bytearray()
+        for j in range(HS_H):
+            s = level_at(j)
+            for i in range(HS_W):
+                col = hsv_rgb(hue_at(i), s, 255)
+                data += bytes(grayed_out(col)[:3] if grayed else col) + b"\xff"
+        _hs_pictures[key] = Image(HS_W, HS_H, bytes(data))
+    return _hs_pictures[key]
+
+
+def empty_slot(c, x: int, y: int) -> None:
+    """A swatch with no color in it: a dim checkerboard, which says empty
+    (the bright one of a see-through color says see-through)."""
+    for j in range(SW):
+        for i in range(SW):
+            c.put(x + i, y + j, T.SCROLL_TRACK if ((i // 2) + (j // 2)) & 1 else T.BACK)
+
+
+def row_name(r: int, editing=None) -> str:
+    """The name over row `r` of the swatches. While custom slot `editing`
+    follows the color, the custom row says which, in yellow like its ring:
+    what is done to the color is done to that slot."""
+    return f"EDITING SLOT {editing + 1}" if r == CUSTOM and editing is not None else ROWS[r]
+
+
+def draw_swatch_row(c, x: int, y: int, r: int, cols, ringed=None) -> None:
+    """Row `r` of the chooser at (x, y): all its sixteen slots, filled or
+    empty, in gray rings, and one ring in yellow, `ringed`: what the keys
+    and the color change now (the MOST RECENT swatch the arrows are on, or
+    the custom slot being edited, empty or not). It is the only ring: a
+    color that is in a row twice is not ringed twice."""
+    for n in range(SWATCHES):
+        sx, sy = swatch_spot(x, y, r, n)
+        col = cols[n] if n < len(cols) else None
+        c.frame(sx - 1, sy - 1, SW + 2, SW + 2, T.EDGE)
+        if col is None:
+            empty_slot(c, sx, sy)
+        else:
+            c.fill_rect(sx, sy, SW, SW, tuple(col[:3]))
+    if ringed is not None and 0 <= ringed < SWATCHES:    # over the gray rings it shares with its neighbors
+        sx, sy = swatch_spot(x, y, r, ringed)
+        c.frame(sx - 1, sy - 1, SW + 2, SW + 2, T.HOT)
+
+
+def draw_keep(c, box, on: bool, ink) -> None:
+    """The check box, as every check box is drawn, on a line of keys: its
+    square, ticked when on, and its words with the `K` lit."""
+    x, y = box[:2]
+    tick_box(c, x, y, on, ink, T.FRONT if ink == T.TEXT else ink)
+    label(c, x + KEEP_BOX + 3, y + 1, KEEP, ink)
+
+
+def grayed_out(col) -> tuple:
+    """A color of an R, G or B track while alpha is 0: its brightness as a
+    gray, mostly the box's own color, so the track reads as off."""
+    level = luma_int(*col[:3])
+    return tuple((level + 3 * b) // 4 for b in T.BG) + (255,)
+
+
+def knob(c, x: int, y: int, w: int) -> None:
+    """A strip's knob: a white line across it in black, a pixel beyond each side."""
+    c.fill_rect(x - 2, y - 1, w + 4, 3, T.BLACK)
+    c.hline(x - 1, y, w + 2, T.WHITE)
+
+
+def draw_hsv(c, x, y, rgba_, hsv, lit, clear) -> None:
+    """The rectangle, its ring, and the brightness and alpha strips, in a
+    chooser at (x, y). Each is framed yellow while it has the keys (`lit`,
+    a part's name). `clear`: alpha 0, the color is no color, and the
+    rectangle and the brightness strip are grayed out."""
+    h, s, v = hsv
+    fx, fy, fw, fh = hs_box(x, y)
+    c.blit(hs_picture(clear), fx, fy)
+    c.frame(fx - 1, fy - 1, fw + 2, fh + 2, T.HOT if lit == "field" else T.EDGE)
+    rx, ry = fx + hue_column(h), fy + level_row(s)
+    c.frame(rx - 2, ry - 2, 5, 5, T.BLACK)              # a ring, the color's own pixel left inside
+    c.frame(rx - 1, ry - 1, 3, 3, T.WHITE)
+    vx, vy, vw, vh = strip_box(x, y, 0)
+    for j in range(vh):
+        col = hsv_rgb(h, s, level_at(j))
+        c.hline(vx, vy + j, vw, grayed_out(col) if clear else col)
+    c.frame(vx - 1, vy - 1, vw + 2, vh + 2, T.HOT if lit == "brightness" else T.EDGE)
+    knob(c, vx, vy + level_row(v), vw)
+    ax, ay, aw, ah = strip_box(x, y, 1)
+    top = hsv_rgb(h, s, v) if clear else rgba_      # no color: alpha raised gives what the ring shows
+    for j in range(ah):                  # the color over the checkerboard, solid at the top
+        a = level_at(j)
+        for i in range(aw):
+            under = CHECKER[((i // 2) + (j // 2)) & 1]
+            c.put(ax + i, ay + j, tuple((under[k] * (255 - a) + top[k] * a + 127) // 255 for k in range(3)))
+    c.frame(ax - 1, ay - 1, aw + 2, ah + 2, T.HOT if lit == "alpha" else T.EDGE)
+    knob(c, ax, ay + level_row(rgba_[3]), aw)
+
+
+def draw_values(c, x, y, rgba_, channel, lit, value, ink, clear) -> None:
+    """The row of R, G, B and A boxes: dark, in a dim frame, as a field
+    is while it is not typed in; the chosen one framed yellow, its letter
+    too, while the row has the keys; the one being typed in, blue with a
+    block cursor."""
+    f = font()
+    for n, name in enumerate("RGBA"):
+        fx, fy, fw, fh = value_field(x, y, n)
+        grayed = clear and n < 3
+        chosen = lit and n == channel
+        c.text(fx - 5, fy + 2, name, f, T.HOT if chosen else T.DIM if grayed else ink)
+        if value is not None and value[0] == n:
+            c.fill_rect(fx, fy, fw, fh, T.SEL)
+            c.text(fx + 2, fy + 2, value[1], f, T.SEL_TEXT)
+            cursor(c, fx + 2 + text_w(value[1]), fy + 2)
+            continue
+        c.fill_rect(fx, fy, fw, fh, T.BACK)
+        c.frame(fx, fy, fw, fh, T.HOT if chosen else T.SCROLL_TRACK)
+        digits = "%d" % rgba_[n]
+        c.text(fx + fw - 2 - text_w(digits), fy + 2, digits, f, T.DIM if grayed else ink)
+    draw_none_swatch(c, *none_swatch(x, y)[:2], lit and channel == NONE_CHANNEL)
+
+
+def draw_none_swatch(c, x: int, y: int, ringed: bool) -> None:
+    """The no color swatch: the bright checkerboard of a see-through
+    color (an empty slot's is dim), ringed yellow while the keys are on it."""
+    c.frame(x - 1, y - 1, SW + 2, SW + 2, T.HOT if ringed else T.EDGE)
+    checker(c, x, y, SW, SW)

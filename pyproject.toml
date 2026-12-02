@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]          # the license given as a plain SPDX name (PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pixeldeck"
+dynamic = ["version"]
+description = "Pixel Deck: a presentation tool on a 320x180 canvas. Slide decks in pixel art."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "pixeldeck/data/fonts/NOTICES.txt"]
+authors = [{ name = "photonymous" }]
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/photonymous/pixeldeck"
+
+[project.optional-dependencies]
+jpeg = ["Pillow"]       # to import .jpg files; everything else needs nothing
+
+[project.scripts]
+pixeldeck = "pixeldeck.__main__:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "pixeldeck.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["pixeldeck*"]
+
+[tool.setuptools.package-data]
+pixeldeck = ["data/fonts/*", "data/help/*", "data/web/*", "data/icons/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]

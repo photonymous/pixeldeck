@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'sha256-STYLE'; script-src 'sha256-SCRIPT'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="generator" content="Pixel Deck">
+<title>Pixel Deck</title>
+<style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+#stage { position: fixed; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; touch-action: none; }
+body.idle, body.idle canvas { cursor: none; }
+canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: crisp-edges; image-rendering: pixelated; }
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="slide"></canvas></div>
+<div id="said" class="said" role="status" aria-live="polite"></div>
+<script type="application/json" id="deck">/*DECK*/null</script>
+<script>
+/* Pixel Deck's present mode, in a browser.
+
+   The deck's data was prepared by the program (pixeldeck/present/web.py):
+   each slide is layers of pictures, bottom to top, and the layers that are
+   GIFs hold all their frames. This script lays them over each other on one
+   320x180 frame, each GIF on the frame its clock says, plays the
+   transitions, and enlarges the frame by the largest whole number that
+   fits the screen, never smoothed. Every rule here is the program's own,
+   and a test runs this script under Node to hold its frames to the
+   program's, byte for byte. */
+(function (root) {
+  "use strict";
+
+  var W = 320, H = 180;
+  var DURATION = 500;          // every transition but Cut, in ms
+  var FADE_STEPS = 4;
+  var BLIND = 15;
+  var NEXT_KEYS = ["PageDown", "ArrowRight", "ArrowDown", " ", "Spacebar", "Enter", "Right", "Down"];
+  var BACK_KEYS = ["PageUp", "ArrowLeft", "ArrowUp", "Backspace", "Left", "Up"];
+
+  // -- a GIF's clock (Gif.frame_playing) ------------------------------------------
+  function framePlaying(times, mode, speed, elapsed) {
+    var n = times.length, i, k;
+    var e = speed >= 0 ? elapsed * Math.pow(2, speed) : Math.floor(elapsed / Math.pow(2, -speed));
+    var seq = [];
+    for (i = 0; i < n; i++) seq.push(i);
+    if (mode === "pingpong") for (i = n - 2; i > 0; i--) seq.push(i);
+    var total = 0;
+    for (k = 0; k < seq.length; k++) total += times[seq[k]];
+    if (mode === "once") {
+      if (e >= total) return seq[seq.length - 1];
+    } else {
+      e = e % total;
+    }
+    for (k = 0; k < seq.length; k++) {
+      if (e < times[seq[k]]) return seq[k];
+      e -= times[seq[k]];
+    }
+    return seq[seq.length - 1];
+  }
+
+  // Has every GIF of the slide stopped for good (all of them Play once, and played)?
+  function stillAfter(slide, elapsed) {
+    var layers = slide.layers;
+    for (var i = 0; i < layers.length; i++) {
+      var l = layers[i];
+      if (!l.times) continue;
+      if (l.mode !== "once") return false;
+      var e = l.speed >= 0 ? elapsed * Math.pow(2, l.speed) : Math.floor(elapsed / Math.pow(2, -l.speed));
+      var total = 0;
+      for (var k = 0; k < l.times.length; k++) total += l.times[k];
+      if (e < total) return false;
+    }
+    return true;
+  }
+
+  // -- laying pictures over each other (Surface.put) ---------------------------------
+  // `out` is RGBA, W x H, every alpha 255. `pic` is {w, h, data} (RGBA);
+  // rows sy .. sy + h of it go at (x, y).
+  function blit(out, pic, x, y, sy, h) {
+    var src = pic.data, pw = pic.w;
+    for (var j = 0; j < h; j++) {
+      var ty = y + j;
+      if (ty < 0 || ty >= H) continue;
+      var so = 4 * ((sy + j) * pw), to = 4 * (ty * W + x);
+      for (var i = 0; i < pw; i++, so += 4, to += 4) {
+        var tx = x + i;
+        if (tx < 0 || tx >= W) continue;
+        var a = src[so + 3];
+        if (a === 255) {
+          out[to] = src[so]; out[to + 1] = src[so + 1]; out[to + 2] = src[so + 2];
+        } else if (a !== 0) {
+          var na = 255 - a;
+          out[to] = ((src[so] * a + out[to] * na + 127) / 255) | 0;
+          out[to + 1] = ((src[so + 1] * a + out[to + 1] * na + 127) / 255) | 0;
+          out[to + 2] = ((src[so + 2] * a + out[to + 2] * na + 127) / 255) | 0;
+        }
+      }
+    }
+  }
+
+  // The slide `slide` this long after it appeared, into `out`. `pics` are
+  // the decoded pictures, by number.
+  function composeSlide(slide, pics, elapsed, out) {
+    for (var i = 0; i < out.length; i += 4) { out[i] = 0; out[i + 1] = 0; out[i + 2] = 0; out[i + 3] = 255; }
+    var layers = slide.layers;
+    for (var n = 0; n < layers.length; n++) {
+      var l = layers[n];
+      if (l.times) {
+        var k = framePlaying(l.times, l.mode, l.speed, elapsed);
+        var pic = pics[l.pics[Math.floor(k / l.per)]];
+        blit(out, pic, l.x, l.y, (k % l.per) * l.h, l.h);
+      } else {
+        var p = pics[l.pic];
+        blit(out, p, l.x, l.y, 0, p.h);
+      }
+    }
+    return out;
+  }
+
+  // What decides the slide's picture at this time: it is drawn again only
+  // when this changes.
+  function slideState(slide, elapsed) {
+    var s = "", layers = slide.layers;
+    for (var n = 0; n < layers.length; n++) {
+      var l = layers[n];
+      if (l.times) s += framePlaying(l.times, l.mode, l.speed, elapsed) + ",";
+    }
+    return s;
+  }
+
+  // -- the transitions (present/transitions.py) ----------------------------------------
+  // Each makes `out` from the slide leaving (`a`) and the one arriving (`b`),
+  // `t` ms after it started. Dissolve alone is not the program's pixels:
+  // its pattern is the page's own (a fixed formula, the same every time).
+  function copy(out, src) { out.set(src); }
+
+  var thresholds = null;
+  function dissolveOrder() {
+    if (thresholds === null) {
+      thresholds = new Float64Array(W * H);
+      for (var i = 0; i < W * H; i++) {
+        var h = (i + 0x9e3779b9) | 0;        // murmur3's finishing mix of the pixel's number
+        h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+        h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+        h ^= h >>> 16;
+        thresholds[i] = (h >>> 0) / 4294967296;
+      }
+    }
+    return thresholds;
+  }
+
+  function ceilDiv(a, b) { return Math.ceil(a / b); }
+
+  var TRANSITIONS = {
+    "cut": function (a, b, t, out) { copy(out, b); },
+    "dissolve": function (a, b, t, out) {
+      var p = t / DURATION, th = dissolveOrder();
+      copy(out, a);
+      for (var i = 0, o = 0; i < W * H; i++, o += 4) {
+        if (th[i] < p) { out[o] = b[o]; out[o + 1] = b[o + 1]; out[o + 2] = b[o + 2]; }
+      }
+    },
+    "fade": function (a, b, t, out) {
+      var k = ceilDiv(2 * FADE_STEPS * t, DURATION);       // 0..8
+      var src = k <= FADE_STEPS ? a : b;
+      var level = k <= FADE_STEPS ? FADE_STEPS - k : k - FADE_STEPS;
+      for (var o = 0; o < out.length; o += 4) {
+        out[o] = Math.floor(src[o] * level / FADE_STEPS);
+        out[o + 1] = Math.floor(src[o + 1] * level / FADE_STEPS);
+        out[o + 2] = Math.floor(src[o + 2] * level / FADE_STEPS);
+        out[o + 3] = 255;
+      }
+    },
+    "wipe left": function (a, b, t, out) { wipe(a, b, t, false, out); },
+    "wipe right": function (a, b, t, out) { wipe(a, b, t, true, out); },
+    "blinds": function (a, b, t, out) {
+      var rows = ceilDiv(BLIND * t, DURATION);
+      for (var y = 0; y < H; y++) {
+        var o = 4 * W * y, src = (y % BLIND) < rows ? b : a;
+        out.set(src.subarray(o, o + 4 * W), o);
+      }
+    },
+    "push": function (a, b, t, out) {
+      var shift = ceilDiv(W * t, DURATION);
+      for (var y = 0; y < H; y++) {
+        var o = 4 * W * y;
+        out.set(a.subarray(o + 4 * shift, o + 4 * W), o);
+        out.set(b.subarray(o, o + 4 * shift), o + 4 * (W - shift));
+      }
+    }
+  };
+
+  function wipe(a, b, t, fromLeft, out) {
+    var cols = ceilDiv(W * t, DURATION);
+    copy(out, a);
+    for (var y = 0; y < H; y++) {
+      var o = 4 * W * y;
+      if (fromLeft) out.set(b.subarray(o, o + 4 * cols), o);
+      else out.set(b.subarray(o + 4 * (W - cols), o + 4 * W), o + 4 * (W - cols));
+    }
+  }
+
+  function transition(name, a, b, t, out) {
+    if (name === "cut" || t >= DURATION) { copy(out, b); return out; }
+    (TRANSITIONS[name] || TRANSITIONS.cut)(a, b, Math.max(0, t), out);
+    return out;
+  }
+
+  // -- the size on the screen (pixels/scale.py) ----------------------------------------------
+  // Counted in the screen's own pixels: a window `screenW` x `screenH` of
+  // them gets the largest whole factor that fits, the frame centered, the
+  // rest black. Never under 1x: a window too small cuts the frame off.
+  function place(screenW, screenH) {
+    var k = Math.max(1, Math.min(Math.floor(screenW / W), Math.floor(screenH / H)));
+    return { k: k, screenW: screenW, screenH: screenH,
+             left: Math.floor((screenW - W * k) / 2), top: Math.floor((screenH - H * k) / 2) };
+  }
+
+  // A window of `cssW` x `cssH` of the browser's units, each `dpr` screen
+  // pixels (a display at 150%, a zoomed browser), where the browser cannot
+  // say its size in screen pixels itself.
+  function fit(cssW, cssH, dpr) {
+    dpr = dpr > 0 ? dpr : 1;
+    return place(Math.round(cssW * dpr), Math.round(cssH * dpr));
+  }
+
+  // -- the show: present mode's state (present/player.py) -------------------------------------
+  // `pics(n)` gives the decoded pictures, by number, of what slide n needs.
+  function Show(deck, pics, start, now) {
+    this.deck = deck;
+    this.pics = pics;
+    this.n = Math.max(0, Math.min(start, deck.slides.length - 1));
+    this.shownAt = now;
+    this.tr = null;                   // {name, before, started}
+    this.card = false;
+    this.cur = new Uint8ClampedArray(4 * W * H);
+    this.out = new Uint8ClampedArray(4 * W * H);
+  }
+
+  Show.prototype.frameOf = function (n, now, out) {
+    return composeSlide(this.deck.slides[n], this.pics, now - this.shownAt, out);
+  };
+
+  Show.prototype.go = function (n, now, name) {
+    if (n === this.n || n < 0 || n >= this.deck.slides.length) return false;
+    var before = this.frameOf(this.n, now, new Uint8ClampedArray(4 * W * H));
+    this.n = n;
+    this.shownAt = now;
+    this.tr = name !== "cut" ? { name: name, before: before, started: now } : null;
+    return true;
+  };
+
+  Show.prototype.next = function (now) {
+    if (this.n + 1 < this.deck.slides.length) return this.go(this.n + 1, now, this.deck.slides[this.n].transition);
+    return false;
+  };
+
+  Show.prototype.previous = function (now) {
+    if (this.n > 0) return this.go(this.n - 1, now, this.deck.slides[this.n - 1].transition);
+    return false;
+  };
+
+  // A key, by the browser's name for it. True if the page used it.
+  Show.prototype.key = function (k, now) {
+    if (k === "?") { this.card = !this.card; return true; }
+    var used = NEXT_KEYS.indexOf(k) >= 0 || BACK_KEYS.indexOf(k) >= 0 || k === "Home" || k === "End";
+    if (this.card) return used;       // the card keeps the place: nothing moves
+    if (NEXT_KEYS.indexOf(k) >= 0) this.next(now);
+    else if (BACK_KEYS.indexOf(k) >= 0) this.previous(now);
+    else if (k === "Home") this.go(0, now, "cut");
+    else if (k === "End") this.go(this.deck.slides.length - 1, now, "cut");
+    return used;
+  };
+
+  // A button: 1 the left, 3 the right (as the program numbers them).
+  Show.prototype.click = function (button, now) {
+    if (this.card) return;
+    if (button === 1) this.next(now);
+    else if (button === 3) this.previous(now);
+  };
+
+  Show.prototype.frame = function (now) {
+    var current = this.frameOf(this.n, now, this.cur);
+    if (this.tr !== null) {
+      var t = now - this.tr.started;
+      if (t >= DURATION) this.tr = null;
+      else return transition(this.tr.name, this.tr.before, current, t, this.out);
+    }
+    return current;
+  };
+
+  Show.prototype.animating = function (now) {
+    return this.tr !== null || !stillAfter(this.deck.slides[this.n], now - this.shownAt);
+  };
+
+  Show.prototype.state = function (now) {
+    var t = this.tr !== null ? now - this.tr.started : -1;
+    return this.n + ":" + (t >= 0 && t < DURATION ? t : "") + ":" + slideState(this.deck.slides[this.n], now - this.shownAt);
+  };
+
+  var PD = { W: W, H: H, DURATION: DURATION, framePlaying: framePlaying, composeSlide: composeSlide,
+             blit: blit, transition: transition, dissolveOrder: dissolveOrder, place: place, fit: fit,
+             Show: Show };
+  root.PD = PD;
+
+  // -- the page -------------------------------------------------------------------------------
+  if (typeof document === "undefined") return;
+
+  var deck = JSON.parse(document.getElementById("deck").textContent);
+  var canvas = document.getElementById("slide");
+  var stage = document.getElementById("stage");
+  var said = document.getElementById("said");
+  var ctx = canvas.getContext("2d");
+  // The frame is made at 320x180 here, then enlarged onto the canvas, which
+  // is exactly as many pixels as the screen gives the window: the browser
+  // shows it pixel for pixel and never resizes it itself.
+  var small = document.createElement("canvas");
+  small.width = W; small.height = H;
+  var smallCtx = small.getContext("2d");
+  var image = smallCtx.createImageData(W, H);
+  var at = place(W, H);
+  var decoded = [];                   // pictures, by number, once opened
+  var opening = {};                   // pictures being opened: number -> promise
+  var HINT_MS = 3000, IDLE_MS = 2000;
+  var opened = Date.now();
+
+  function clock() { return Math.floor(performance.now()); }
+
+  // A picture's pixels, read once from its PNG.
+  function openPicture(i) {
+    if (decoded[i]) return Promise.resolve(decoded[i]);
+    if (opening[i]) return opening[i];
+    opening[i] = new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement("canvas");
+        c.width = img.width; c.height = img.height;
+        var x = c.getContext("2d", { willReadFrequently: true });
+        x.drawImage(img, 0, 0);
+        decoded[i] = { w: img.width, h: img.height, data: x.getImageData(0, 0, img.width, img.height).data };
+        resolve(decoded[i]);
+      };
+      img.onerror = reject;
+      img.src = "data:image/png;base64," + deck.pics[i];
+    });
+    return opening[i];
+  }
+
+  function picturesOf(n) {
+    var out = [], layers = deck.slides[n].layers;
+    for (var i = 0; i < layers.length; i++) {
+      if (layers[i].times) out = out.concat(layers[i].pics); else out.push(layers[i].pic);
+    }
+    return out;
+  }
+
+  function ready(n) {
+    var need = picturesOf(n);
+    for (var i = 0; i < need.length; i++) if (!decoded[need[i]]) return false;
+    return true;
+  }
+
+  function open(n) {
+    if (n < 0 || n >= deck.slides.length) return Promise.resolve();
+    return Promise.all(picturesOf(n).map(openPicture));
+  }
+
+  var extras = deck.extras || {};
+  var extraNames = Object.keys(extras);
+
+  var show = null;
+  var lastState = null;
+  var raf = 0;
+
+  // The picture over the slide: the card of the keys, or the opening hint.
+  function overlay() {
+    if (show.card) return extras.card;
+    if (Date.now() - opened < HINT_MS) return extras.hint;
+    return null;
+  }
+
+  function draw() {
+    raf = 0;
+    var now = clock();
+    var over = overlay();
+    var state = show.state(now) + (over ? (over === extras.card ? "card" : "hint") : "");
+    if (state !== lastState) {
+      var frame = show.frame(now);
+      var data = image.data;
+      data.set(frame);
+      if (over && decoded[over.pic]) {
+        var p = decoded[over.pic];
+        // Laid over the frame by the same rule as a layer.
+        blit(data, p, over.x, over.y, 0, p.h);
+      }
+      smallCtx.putImageData(image, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(small, at.left, at.top, W * at.k, H * at.k);   // whole numbers: every pixel a block
+      lastState = state;
+    }
+    if (show.animating(clock())) wake();
+  }
+
+  function wake() { if (!raf) raf = requestAnimationFrame(draw); }
+
+  // -- moving between slides ----------------------------------------------------------------
+  function arrived() {
+    var s = deck.slides[show.n];
+    // Each text a sentence of its own, as a screen reader should read it.
+    said.textContent = s.texts.length ? s.texts.map(function (t) {
+      return /[.!?:;]$/.test(t) ? t : t + ".";
+    }).join(" ") : "Slide " + (show.n + 1);
+    var mark = "#" + (show.n + 1);
+    if (location.hash !== mark) {
+      try { history.replaceState(null, "", mark); } catch (e) { /* a page that may not change its address */ }
+    }
+    open(show.n + 1); open(show.n - 1);
+    wake();
+  }
+
+  // Do `act` once the slides it may move to are opened.
+  function when(act) {
+    var targets = [show.n - 1, show.n + 1, 0, deck.slides.length - 1];
+    var waiting = targets.filter(function (n) { return n >= 0 && n < deck.slides.length && !ready(n); });
+    var before = show.n;
+    var done = function () { act(); if (show.n !== before) arrived(); else wake(); };
+    if (!waiting.length) done();
+    else Promise.all(waiting.map(open)).then(done);
+  }
+
+  function fullScreen() {
+    var d = document, e = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    } else {
+      var go = e.requestFullscreen || e.webkitRequestFullscreen;
+      if (go) { var r = go.call(e); if (r && r.catch) r.catch(function () {}); }
+    }
+  }
+
+  document.addEventListener("keydown", function (ev) {
+    if (ev.ctrlKey || ev.altKey || ev.metaKey || !show) return;
+    if (ev.key === "f" || ev.key === "F") { fullScreen(); ev.preventDefault(); return; }
+    var k = ev.key;
+    when(function () { show.key(k, clock()); });
+    if (k === "?" || NEXT_KEYS.indexOf(k) >= 0 || BACK_KEYS.indexOf(k) >= 0 || k === "Home" || k === "End") {
+      ev.preventDefault();
+    }
+  });
+
+  canvas.parentNode.addEventListener("mousedown", function (ev) {
+    if (!show) return;
+    var b = ev.button === 0 ? 1 : ev.button === 2 ? 3 : 0;
+    if (b) when(function () { show.click(b, clock()); });
+  });
+  document.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+
+  // A tap goes on; a tap in the left third goes back. Nothing else.
+  var touch = null;
+  document.addEventListener("touchstart", function (ev) {
+    touch = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null;
+  }, { passive: true });
+  document.addEventListener("touchmove", function (ev) {
+    if (!touch) return;
+    var t = ev.touches[0];
+    if (Math.abs(t.clientX - touch.x) > 12 || Math.abs(t.clientY - touch.y) > 12) touch = null;
+  }, { passive: true });
+  document.addEventListener("touchend", function (ev) {
+    ev.preventDefault();               // no mouse button follows the tap
+    if (!touch || !show) return;
+    var b = touch.x < (stage.clientWidth || window.innerWidth) / 3 ? 3 : 1;
+    touch = null;
+    when(function () { show.click(b, clock()); });
+  }, { passive: false });
+
+  window.addEventListener("hashchange", function () {
+    var n = parseInt(location.hash.slice(1), 10) - 1;
+    if (show && n >= 0 && n < deck.slides.length && n !== show.n) {
+      open(n).then(function () { show.go(n, clock(), "cut"); arrived(); });
+    }
+  });
+
+  // The pointer goes after two seconds without moving: present mode has none.
+  var idleTimer = 0;
+  function stir() {
+    document.body.classList.remove("idle");
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () { document.body.classList.add("idle"); }, IDLE_MS);
+  }
+  document.addEventListener("mousemove", stir);
+
+  // -- the canvas's size ------------------------------------------------------------------------
+  // The canvas covers the window; it holds exactly the screen pixels the
+  // window has, as the browser reports them (or, where it cannot, its size
+  // times the display's scaling), and the frame is placed in it again
+  // whenever that changes: a resized window, full screen, the browser's
+  // zoom, a move to a screen of another scaling.
+  function resize(screenW, screenH) {
+    screenW = Math.max(1, screenW); screenH = Math.max(1, screenH);
+    if (canvas.width !== screenW || canvas.height !== screenH) {
+      canvas.width = screenW; canvas.height = screenH;
+    }
+    at = place(screenW, screenH);
+    lastState = null;
+    if (show) wake();
+  }
+
+  var exact = false;                  // the browser reports the screen pixels itself
+  if (typeof ResizeObserver !== "undefined") {
+    try {
+      new ResizeObserver(function (entries) {
+        var e = entries[entries.length - 1], box = e.devicePixelContentBoxSize && e.devicePixelContentBoxSize[0];
+        if (!box) return;
+        // Trusted where it agrees with the size times the scaling (a browser
+        // imitating a phone's screen may report its own pixels instead).
+        var dpr = window.devicePixelRatio || 1;
+        exact = Math.abs(box.inlineSize - canvas.clientWidth * dpr) <= 2 &&
+                Math.abs(box.blockSize - canvas.clientHeight * dpr) <= 2;
+        if (exact) resize(box.inlineSize, box.blockSize);
+        else measure();
+      }).observe(canvas, { box: "device-pixel-content-box" });
+    } catch (e) { /* an older browser: by the window's size, below */ }
+  }
+
+  var dprQuery = null;
+  function measure() {
+    var dpr = window.devicePixelRatio || 1;
+    if (!exact) resize(Math.round(stage.clientWidth * dpr), Math.round(stage.clientHeight * dpr));
+    if (window.matchMedia) {          // a change of scaling, which no resizing reports
+      if (dprQuery) {
+        if (dprQuery.removeEventListener) dprQuery.removeEventListener("change", measure);
+        else if (dprQuery.removeListener) dprQuery.removeListener(measure);
+      }
+      dprQuery = window.matchMedia("(resolution: " + dpr + "dppx)");
+      if (dprQuery.addEventListener) dprQuery.addEventListener("change", measure);
+      else if (dprQuery.addListener) dprQuery.addListener(measure);
+    }
+  }
+  window.addEventListener("resize", measure);
+  document.addEventListener("fullscreenchange", measure);
+  document.addEventListener("webkitfullscreenchange", measure);
+
+  // -- the start ----------------------------------------------------------------------------------
+  measure();
+  stir();
+  var start = parseInt(location.hash.slice(1), 10) - 1;
+  if (!(start >= 0 && start < deck.slides.length)) start = 0;
+  var first = extraNames.map(function (name) { return openPicture(extras[name].pic); });
+  Promise.all(first.concat([open(start)])).then(function () {
+    show = new Show(deck, decoded, start, clock());
+    arrived();
+    setTimeout(wake, HINT_MS - (Date.now() - opened) + 20);     // the hint goes
+  });
+})(typeof window !== "undefined" ? window : this);
+</script>
+</body>
+</html>

@@ -1,0 +1,843 @@
+"""Boxes that keep out of the way of what they change: a
+chooser opens clear of what it changes, its heading drags it (the dialogs'
+too), the Outline box holds a line's or a shape's outline in one place,
+and the Text style box a text's color, font, scale and alignment."""
+
+from dataclasses import replace
+
+import pytest
+
+from pixeldeck.doc.style import NO_COLOR
+from pixeldeck.editor.pickers.color import (CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, ColorPicker, DrawingColorsPicker,
+                                            ShapeColorPicker, hsv_rgb, none_swatch)
+from pixeldeck.editor.pickers.outline import OutlineBox
+from pixeldeck.editor.pickers.text import TextBox
+from pixeldeck.pixels import font as fonts
+from pixeldeck.editor.placing import box_spot, covered
+from pixeldeck.ui.boxtext import head_box
+
+from devtools.driver import Driver
+
+pytestmark = pytest.mark.commit
+
+
+def opened(d):
+    """The box on top, drawn once so that it has its place."""
+    d.app.frame()
+    return d.app.stack.top
+
+
+def center(box):
+    x, y, w, h = box
+    return x + w // 2, y + h // 2
+
+
+def screen_box(d, tag):
+    return d.app.editor.view.box(d.obj(tag).box())
+
+
+# -- 1. opening clear of what it changes ---------------------------------------------------
+@pytest.mark.parametrize("tag, keys, pointer", [("circle", "nc", (210, 50)), ("arrow", "lc", (60, 40)),
+                                                ("circle", "l", (210, 50)), ("star", "nd", (280, 60))])
+def test_a_box_opens_near_the_pointer_but_covers_none_of_what_it_changes(tag, keys, pointer):
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of(tag)).move(*pointer)
+    d.key("Alt+o", *keys)
+    p = opened(d)
+    assert covered(p.box, screen_box(d, tag)) == 0
+
+
+def test_with_no_clear_place_it_takes_the_one_that_covers_least():
+    # The rectangle, made large, is too big for the color chooser to miss
+    # anywhere: it covers a corner of it, less than it would at the pointer.
+    d = Driver().open_sample(4)
+    r = d.obj("rect")
+    d.session.commit_slide(d.session.current.replace_obj(replace(r, x=40, y=35, w=240, h=110)))
+    d.click(45, 40).move(130, 50).key("Alt+o", "n", "c")
+    p = opened(d)
+    rect = screen_box(d, "rect")
+    at_pointer = (130, 180 - 1 - p.box[3], p.box[2], p.box[3])
+    assert 0 < covered(p.box, rect) < covered(at_pointer, rect)
+    assert box_spot(100, 50, (40, 40), [(0, 0, 320, 180)]) == (40, 40)   # all covered alike: stays put
+
+
+def test_nothing_to_keep_clear_leaves_it_at_the_pointer():
+    assert box_spot(100, 50, (40, 30), []) == (40, 30)
+    assert box_spot(100, 50, (300, 170), []) == (219, 129)         # moved onto the screen
+
+
+# -- 2. the heading drags it -------------------------------------------------------------------
+def test_the_heading_drags_the_box_and_it_opens_there_again_until_the_program_quits():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("circle")).move(250, 60)
+    d.key("Alt+o", "l")
+    p = opened(d)
+    x, y = p.box[:2]
+    d.move(x + 100, y + 5)
+    assert d.app.pointer_kind() == "grab"                 # four arrows over the heading
+    d.drag((x + 100, y + 5), (101, 86))
+    assert p.box[:2] == (1, 81)
+    assert d.app.pointer_kind() == "grab"                 # still on it
+    d.move(1 + 60, 81 + 40)
+    assert d.app.pointer_kind() == "arrow"                # off it
+    d.key("Esc", "Esc").click(*d.pixel_of("arrow")).move(250, 20).key("Alt+o", "l")
+    again = opened(d)
+    assert isinstance(again, OutlineBox) and again is not p
+    assert again.box[:2] == (1, 81)                       # where it was put, the arrow being clear of it
+
+
+def test_dragging_the_heading_changes_nothing_in_the_box():
+    d = Driver().open_sample(4)
+    d.session.style = d.session.style.with_(ink=(255, 214, 64))
+    d.session.pencil_last = "bg"
+    d.key("Alt+t", "c")
+    p = opened(d)
+    assert p.which == 1                                 # the background is being changed
+    before = list(p.both)
+    x, y = p.box[:2]
+    d.drag((x + 30, y + 5), (x + 10, y + 5))            # a left press elsewhere would choose the foreground
+    assert (p.which, p.both) == (1, before)
+    assert p.box[:2] == (x - 20, y)
+
+
+def test_the_dithers_color_keys_in_its_heading_are_still_clicked():
+    d = Driver().open_sample(2)
+    d.click(*d.pixel_of("bar2")).move(8, 30).key("Alt+o", "n", "d")
+    p = opened(d)
+    x, y = p.box[:2]
+    d.click(x + 50 + 15, y + 5)                         # G's swatch
+    assert isinstance(d.app.stack.top, ColorPicker)
+
+
+def test_the_help_pointer_explains_the_heading():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
+    p = opened(d)
+    hx, hy, _w, _h = head_box(p.box)
+    assert d.app.thing_at(hx + 50, hy + 3)[0] == "box.heading"
+    assert d.app.thing_at(hx + 50, hy + 40)[0] == "picker.color"
+
+
+# -- 6. the dialogs move by their headings too ----------------------------------------------
+DIALOGS = {                     # how each opens, on slide 3 of a sample deck with changes
+    "FileDialog": ("Ctrl+o",),
+    "SlideList": ("Tab",),
+    "MessageBox": ("Ctrl+n",),  # Save, Discard or Cancel
+    "PreferencesBox": ("Alt+f", "p"),
+}
+
+
+@pytest.mark.parametrize("kind", list(DIALOGS))
+def test_a_dialog_opens_in_the_middle_its_heading_drags_it_and_it_opens_there_again(kind):
+    d = Driver().open_sample(2, modified=True)
+    d.key(*DIALOGS[kind])
+    p = opened(d)
+    assert type(p).__name__ == kind
+    x, y, w, h = p.box
+    assert abs(x + w // 2 - 160) <= 1 and abs(y + h // 2 - 90) <= 5      # the middle, as before
+    hx, hy, hw, _hh = p.heading()
+    d.move(hx + hw // 2, hy + 3)
+    assert d.app.pointer_kind() == "grab"
+    assert d.app.thing_at(hx + hw // 2, hy + 3)[0] == "box.heading"
+    d.drag((hx + hw // 2, hy + 3), (hx + hw // 2 - 3, hy + 3 + 20))
+    assert p.box[:2] == (x - 3, y + 20) and d.app.stack.top is p          # moved, and nothing chosen
+    d.key("Esc")
+    assert d.app.stack.top is d.app.editor
+    d.key(*DIALOGS[kind])
+    again = opened(d)
+    assert again is not p and again.box[:2] == (x - 3, y + 20)
+
+
+def test_the_file_dialogs_share_one_place_and_a_drag_never_picks_a_file():
+    d = Driver().open_sample(2)
+    d.key("Ctrl+o")
+    p = opened(d)
+    chosen = p.selected
+    hx, hy = p.heading()[:2]
+    d.drag((hx + 40, hy + 3), (hx + 10, hy + 3 + 30))
+    assert p.selected == chosen and d.app.stack.top is p
+    spot = p.box[:2]
+    d.key("Esc").key("Alt+f", "i")                       # Import: the same file list
+    assert opened(d).box[:2] == spot
+
+
+def test_a_question_dragged_out_of_the_way_still_answers_by_its_keys():
+    d = Driver().open_sample(2, modified=True)
+    d.key("Ctrl+n")
+    p = opened(d)
+    hx, hy = p.heading()[:2]
+    d.drag((hx + 30, hy + 3), (hx + 30, hy + 3 - 40))
+    d.key("d")                                            # Discard
+    assert d.app.stack.top is d.app.editor and d.session.path is None
+
+
+# -- 3. the Outline box -------------------------------------------------------------------------
+def test_the_outline_box_sets_width_dashes_and_arrows_as_one_step_shown_at_once():
+    d = Driver().open_sample(4)
+    line = d.obj("arrow")
+    d.click(*d.pixel_of("arrow")).key("Alt+o", "l")
+    p = opened(d)
+    assert isinstance(p, OutlineBox) and p.title == "LINE"
+    assert p.rows == ["color", "width", "dashes", "arrows"] and line.style.arrows_name() == "end"
+    d.key("4", "d", "Right", "Right", "a", "Right", "Right")   # 4 px, dashed, End to Start to Both
+    shown = d.session.slide.find(line.id).style
+    assert (shown.width, shown.dash, shown.arrow_start, shown.arrow_end) == (4, (4, 3), True, True)
+    assert d.obj("arrow") == line                        # not kept yet
+    d.key("Enter")
+    kept = d.obj("arrow").style
+    assert (kept.width, kept.dash, kept.arrow_start, kept.arrow_end) == (4, (4, 3), True, True)
+    d.key("Ctrl+z")
+    assert d.obj("arrow") == line                        # one undo step
+
+
+def test_esc_puts_back_everything_the_outline_box_changed():
+    d = Driver().open_sample(4)
+    before = d.session.deck
+    d.click(*d.pixel_of("circle")).key("Alt+o", "l", "6", "d", "Right")
+    assert opened(d).rows == ["color", "width", "dashes"]        # a circle has no arrow ends
+    d.key("Esc")
+    assert d.session.view == before and d.session.deck == before
+
+
+def test_on_several_objects_only_what_was_changed_is_set():
+    d = Driver().open_sample(4)
+    d.drag((183, 100), (312, 161))                      # three shapes
+    objs = d.session.selected()
+    widths = {o.id: o.style.width for o in objs}
+    d.key("Alt+o", "l", "d", "Right", "Enter")          # dotted, nothing else
+    after = {o.id: o.style for o in d.session.selected()}
+    assert all(st.dash == (1, 2) for st in after.values())
+    assert {i: st.width for i, st in after.items()} == widths
+
+
+def test_its_color_is_the_shape_chooser_for_a_shape_and_esc_there_puts_the_color_back():
+    d = Driver().open_sample(4)
+    rect = d.obj("rect")
+    d.click(*d.pixel_of("rect")).key("Alt+o", "l", "c")
+    assert isinstance(d.app.stack.top, ShapeColorPicker) and d.app.stack.top.which == 0
+    d.key("Right", "Esc")
+    box = d.app.stack.top
+    assert isinstance(box, OutlineBox) and box.values["ink"] == rect.style.ink and not box.touched
+    d.key("Enter")
+    assert d.obj("rect") == rect
+
+
+def test_a_click_chooses_in_a_row_and_on_the_color_opens_its_chooser():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("arrow")).key("Alt+o", "l")
+    p = opened(d)
+    x, y, w, h = p.cells[("width", 5)]
+    d.click(x + w // 2, y + h // 2)
+    assert p.values["width"] == 6 and p.rows[p.row] == "width"
+    x, y, w, h = p.cells[("color", 0)]
+    d.click(x + 3, y + 3)
+    assert type(d.app.stack.top) is ColorPicker and d.app.stack.top.title == "LINE COLOR"
+
+
+def test_with_a_drawing_tool_the_outline_box_styles_the_next_object():
+    d = Driver().key("l", "Alt+o", "l", "3", "a", "Right", "Enter")
+    assert not d.session.slide.objects
+    d.drag((10, 10), (60, 40))
+    st = d.session.slide.objects[0].style
+    assert (st.width, st.arrow_end, st.arrow_start) == (3, True, False)
+
+
+# -- 4. submenus open when clicked, not when the pointer passes -----------------------------------
+def test_the_pointer_only_highlights_a_submenu_entry_and_a_click_opens_and_closes_it():
+    d = Driver().open_sample(4)
+    # The circle: Order opens beside the menu, clear of it (with the arrow it
+    # would open below its entry, over Rotate, to keep clear of the arrow).
+    d.click(*d.pixel_of("circle")).key("Alt+o")
+    chain = d.app.stack.top
+    d.point_at("Order")
+    assert len(chain.levels) == 1 and chain.top.items[chain.top.selected].plain == "Order"
+    d.point_at("Rotate")
+    assert len(chain.levels) == 1                         # passing over opens nothing
+    d.open_at("Order")
+    assert len(chain.levels) == 2 and chain.levels[1].parent_index == 0
+    d.point_at("Rotate")
+    assert len(chain.levels) == 2                         # it stays open while the pointer moves on
+    d.open_at("Rotate")
+    assert len(chain.levels) == 2 and chain.levels[1].parent_index == 1   # another one instead
+    d.open_at("Rotate")
+    assert len(chain.levels) == 1                         # a second click closes it
+    d.key("Right")
+    assert len(chain.levels) == 2                         # the keys open it as before
+
+
+# -- 5. C colors the selection; new objects are selected -------------------------------------------
+def test_c_on_a_selected_shape_opens_its_chooser_on_the_fill_and_colors_it():
+    d = Driver().open_sample(4)
+    circle = d.obj("circle")
+    d.click(*d.pixel_of("circle")).key("c")
+    p = d.app.stack.top
+    assert isinstance(p, ShapeColorPicker) and p.which == 1 and p.title == "INTERIOR COLOR"
+    d.key("Left", "Enter")
+    assert d.obj("circle").style.fill != circle.style.fill and d.obj("circle").style.ink == circle.style.ink
+
+
+@pytest.mark.parametrize("tag, title", [("arrow", "LINE COLOR"), ("pixel", "TEXT COLOR")])
+def test_c_on_a_line_or_a_text_opens_its_color(tag, title):
+    d = Driver().open_sample(4 if tag == "arrow" else 0)
+    d.click(*d.pixel_of(tag)).key("c")
+    p = d.app.stack.top
+    assert type(p) is ColorPicker and p.title == title
+
+
+def test_c_opens_the_drawing_colors_with_nothing_colorable_selected_or_with_the_pencil():
+    from pixeldeck.editor.pickers.color import DrawingColorsPicker
+    d = Driver().open_sample(4)
+    d.key("c")
+    assert isinstance(d.app.stack.top, DrawingColorsPicker)       # nothing selected
+    d.key("Esc", "i").drag((20, 20), (60, 60))
+    d.key("c")
+    assert isinstance(d.app.stack.top, ShapeColorPicker)          # the new circle, selected
+    d.key("Esc", "p", "c")
+    assert isinstance(d.app.stack.top, DrawingColorsPicker)       # the pencil draws in the drawing colors
+
+
+def test_after_drawing_c_and_the_object_menu_restyle_the_new_object_and_the_next_follows():
+    d = Driver().key("r").drag((20, 20), (60, 50))
+    first = d.session.slide.objects[-1]
+    d.key("c", "Tab", "Tab", "Tab", "Down", "Enter")    # hollow: its outline, red one less
+    restyled = d.session.slide.find(first.id).style
+    assert restyled.ink == (254, 255, 255, 255)
+    d.key("r").drag((100, 100), (140, 130))
+    second = d.session.slide.objects[-1]
+    assert second.style.ink == restyled.ink and d.session.selection == {second.id}
+
+
+# -- 6. the shape chooser's Outline and Interior buttons -------------------------------------------------
+def test_the_outline_and_fill_buttons_are_clicked_or_reached_with_tab():
+    d = Driver().open_sample(4)
+    rect = d.obj("rect")
+    d.click(*d.pixel_of("rect")).key("c")
+    p = opened(d)
+    assert p.which == 1 and p.radios.index == 1                # on the fill
+    x, y, w, h = p.radios.boxes[0]
+    d.click(x + 4, y + 4)                                      # the Outline button
+    assert p.which == 0 and p.title == "OUTLINE COLOR" and p.color == rect.style.ink
+    assert p.focus == "which"                                  # the buttons have the keys now
+    d.key("Right")
+    assert p.which == 1 and p.title == "INTERIOR COLOR"
+    d.key(*["Tab"] * 6)                                        # round the six parts, back to them
+    assert p.focus == "which"
+    d.key("o")
+    assert p.radios.index == 0                                 # O and F move the buttons too
+
+
+def test_at_alpha_0_the_rectangle_and_the_brightness_strip_are_grayed_out():
+    """No color is not white: while A is 0 the rectangle and the brightness
+    strip are gray, and they take their colors back once A is raised."""
+    from pixeldeck.editor.pickers.color import HS_W, hs_box, strip_box
+    d = Driver().key("g")
+    d.click(200, 40).click(260, 50).click(240, 90).key("Enter")
+    d.key("c", "i")                                            # the interior: none, #FFFFFF 00
+    p = opened(d)
+    fx, fy, _fw, _fh = hs_box(*p.box[:2])
+    sx, sy, _sw, _sh = strip_box(*p.box[:2], 0)
+
+    def colors():
+        f = d.app.frame()
+        return [f.get(fx + i, fy) for i in (0, HS_W // 3, 2 * HS_W // 3)] + [f.get(sx + 2, sy)]
+
+    assert all(max(px[:3]) - min(px[:3]) <= 8 for px in colors())   # grays only (tinted like the box)
+    d.key("Tab", "Tab", "Up")                                  # to alpha, raised to 1
+    assert p.color[3] == 1
+    assert colors()[0][:3] == (255, 0, 0)                      # the rectangle's top left, red again
+
+
+def test_alpha_0_takes_a_color_away_and_clicks_go_through_it():
+    d = Driver().open_sample(4)
+    rect = d.obj("rect")
+    d.click(*d.pixel_of("rect")).key("c")                      # its fill
+    p = opened(d)
+    d.key("Tab", "Tab")                                        # the alpha strip
+    d.key(*["Shift+Down"] * 16, "Enter")
+    st = d.obj("rect").style
+    assert st.fill[3] == 0 and st.ink == rect.style.ink
+    x, y, w, h = rect.box()
+    d.key("Esc").click(x + w // 2, y + h // 2)                 # its middle: nothing there to click now
+    assert rect.id not in d.session.selection
+
+
+def none_spot(p):
+    """The middle of the chooser's no color swatch."""
+    sx, sy, sw, sh = none_swatch(*p.box[:2])
+    return sx + sw // 2, sy + sh // 2
+
+
+def test_n_gives_no_color_which_is_0_0_0_0_and_clicks_go_through_it():
+    d = Driver().open_sample(4)
+    rect = d.obj("rect")
+    d.click(*d.pixel_of("rect")).key("c")                      # its fill
+    p = opened(d)
+    d.key("n")
+    assert p.both[1] == NO_COLOR == (0, 0, 0, 0)
+    d.key("Enter")
+    st = d.obj("rect").style
+    assert st.fill == NO_COLOR and st.ink == rect.style.ink
+    x, y, w, h = rect.box()
+    d.key("Esc").click(x + w // 2, y + h // 2)                 # its middle: nothing there to click now
+    assert rect.id not in d.session.selection
+
+
+def test_the_no_color_swatch_left_click_sets_the_foreground_and_right_click_the_background():
+    d = Driver().open_sample(4)
+    d.session.bg_ink = (0, 0, 255, 255)
+    d.key("c")
+    p = opened(d)
+    assert isinstance(p, DrawingColorsPicker)
+    fg = p.both[0]
+    d.right_click(*none_spot(p))
+    assert p.both == [fg, NO_COLOR] and p.which == 1
+    d.key("x")                                                 # no color in front, the old foreground behind
+    d.key("Esc", "c")
+    p = opened(d)
+    d.click(*none_spot(p))
+    assert p.both[0] == NO_COLOR and p.which == 0 and p.on_none()
+    d.key("Enter")
+    assert d.session.style.ink == NO_COLOR
+
+
+def test_tab_reaches_the_two_squares_after_alpha_and_left_and_right_ring_one_for_n():
+    d = Driver().open_sample(4)
+    d.session.bg_ink = (0, 0, 255, 255)
+    d.key("c")
+    p = opened(d)
+    assert p.which == 0
+    d.key("Tab", "Tab", "Tab")
+    assert p.focus == "pair" and p.parts.focus.hints == (("←→", "fore/back"),)
+    d.key("Right")
+    assert p.which == 1
+    d.key("n")
+    assert p.both[1] == NO_COLOR and p.both[0] != NO_COLOR
+    d.key("Left")
+    assert p.which == 0
+    d.key("Tab")
+    assert p.focus == "values"
+    d.key("Esc", "c")
+    p = opened(d)
+    bx, by = p.box[:2]
+    d.click(bx + PAIR_X + PAIR_STEP + 12, by + PAIR_Y + PAIR_STEP + 12)    # the square behind: its keys too
+    assert p.which == 1 and p.focus == "pair"
+
+
+def test_right_from_a_reaches_the_no_color_swatch_space_sets_it_and_question_mark_explains_it():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect")).key("c")
+    p = opened(d)
+    d.key("Tab", "Tab", "Tab", "Right", "Right", "Right")     # the row of values, on A
+    assert not p.on_none()
+    d.key("Right")
+    assert p.on_none() and ("Space", "none") in p.values.hints
+    d.key("Up", "5")                                           # nothing to step or type on it
+    assert p.both[1] != NO_COLOR and p.value is None
+    d.key("Space")
+    assert p.both[1] == NO_COLOR
+    d.key("?")
+    box = d.app.stack.top
+    assert type(box).__name__ == "HelpBox" and box.title == "NO COLOR" and "eraser" in box.text
+    d.key("Esc", "Right")                                      # round to R again
+    assert p.channel == 0
+
+
+def test_the_help_pointer_on_the_no_color_swatch_explains_it():
+    d = Driver().open_sample(4)
+    d.key("c")
+    p = opened(d)
+    assert d.app.thing_at(*none_spot(p)) == ("picker.no_color", None)
+    d.key("k", "Enter")                                        # kept open, the keys the slide's
+    d.app.frame()
+    d.key("?").click(*none_spot(p))
+    box = d.app.stack.top
+    assert type(box).__name__ == "HelpBox" and "eraser" in box.text
+
+
+def test_no_color_keeps_the_ring_and_raising_alpha_brings_back_the_color_it_shows():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect")).key("c")
+    p = opened(d)
+    hsv = p.hsv()
+    d.key("n")
+    assert p.color == NO_COLOR and p.hsv() == hsv              # the ring and strips stay, grayed out
+    d.key("Tab", "Tab", "Up")                                  # the alpha strip, one up
+    assert p.color == hsv_rgb(*hsv) + (1,)
+
+
+def test_a_chooser_opened_on_no_color_starts_at_white_for_the_rectangle_and_strips():
+    d = Driver().key("r").drag((40, 40), (100, 90))           # hollow
+    d.key("c", "i")
+    p = opened(d)
+    assert p.color == NO_COLOR and p.hsv() == (0, 0, 255)
+    d.key("Tab", "Tab", "Tab", "Down")                         # R, one down, from the white shown
+    assert p.color == (254, 255, 255, 255)
+
+
+def test_no_color_ends_editing_a_custom_slot_which_keeps_its_color():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect")).key("c")
+    p = opened(d)
+    slot = p.custom_slots()[0]
+    assert slot is not None
+    p.take_slot(CUSTOM, 0, click=True)
+    assert p.editing == 0
+    d.key("n")
+    assert p.editing is None and p.custom_slots()[0] == slot and p.both[1] == NO_COLOR
+
+
+def test_a_hollow_shapes_outline_can_go_see_through_too():
+    d = Driver().key("r").drag((40, 40), (100, 90))           # hollow, just drawn and selected
+    d.key("c")
+    p = opened(d)
+    assert p.which == 0 and p.color[3] == 255 and p.both[1] is None
+    d.key("Tab", "Tab", *["Shift+Down"] * 16, "Enter")
+    st = d.session.selected()[0].style
+    assert st.ink[3] == 0 and st.fill is None                  # nothing of it shows; Ctrl+A still finds it
+
+
+# -- 5. the Text style box -------------------------------------------------------------------------
+def text_style(d) -> "TextBox":
+    d.key("Alt+o", "s")
+    p = opened(d)
+    assert isinstance(p, TextBox)
+    return p
+
+
+def test_the_text_style_box_sets_color_font_scale_and_justify_as_one_step_shown_at_once():
+    d = Driver().open_sample(1)
+    before = d.obj("line1")
+    d.click(*d.pixel_of("line1"))
+    p = text_style(d)
+    assert p.rows == ["color", "font", "wide", "tall", "spacing", "pixels", "justify"]
+    d.key("w", "Right", "h", "Right", "Right", "j", "Right", "s", "Right", "Right", "Right")
+    shown = d.session.slide.find(before.id)                  # on the slide while the box is open
+    assert (shown.sx, shown.sy, shown.align, shown.line_gap) == (2, 3, "center", 3)
+    assert d.session.deck.slides[1].find(before.id) == before    # not kept yet
+    d.key("f", fonts.picker_key("micro"), "Enter")         # the font picker, over the box
+    assert d.app.stack.top is p
+    d.key("Enter")
+    kept = d.obj("line1")
+    assert (kept.font, kept.sx, kept.sy, kept.align, kept.line_gap) == ("micro", 2, 3, "center", 3)
+    assert (d.session.font, d.session.sx, d.session.sy, d.session.line_gap) == ("micro", 2, 3, 3)   # the next text follows
+    d.key("Ctrl+z")
+    assert d.obj("line1") == before                           # one undo step
+
+
+def test_esc_puts_back_everything_and_esc_in_the_font_picker_puts_back_its_font():
+    d = Driver().open_sample(1)
+    before = d.obj("line1")
+    d.click(*d.pixel_of("line1"))
+    p = text_style(d)
+    d.key("f", fonts.picker_key("micro"))
+    assert d.session.slide.find(before.id).font == "micro"
+    d.key("Esc")
+    assert d.app.stack.top is p and p.values["font"] == before.font
+    assert d.session.slide.find(before.id).font == before.font
+    d.key("Ctrl+Shift+Right", "j", "Right", "Esc")
+    assert d.obj("line1") == before and d.session.slide.find(before.id) == before
+
+
+def test_on_several_texts_only_what_was_changed_is_set():
+    d = Driver().open_sample(1)
+    d.session.commit_slide(d.session.current.replace_obj(replace(d.obj("line2"), font="micro")))
+    d.click(*d.pixel_of("line1")).click(*d.pixel_of("line2"), shift=True)
+    text_style(d)
+    d.key("h", "Right", "Enter")
+    one, two = d.obj("line1"), d.obj("line2")
+    assert (one.sy, two.sy) == (2, 2) and (one.font, two.font) == ("console16", "micro")
+
+
+def test_a_group_of_texts_has_only_a_color_row():
+    d = Driver().open_sample(1)
+    d.click(*d.pixel_of("line1")).click(*d.pixel_of("line2"), shift=True).key("Ctrl+g")
+    p = text_style(d)
+    assert p.rows == ["color"]
+    d.key("f", "w", "Right")                                  # nothing to open or change
+    assert d.app.stack.top is p and not p.touched
+
+
+def test_clicks_choose_in_the_text_style_box():
+    d = Driver().open_sample(1)
+    d.click(*d.pixel_of("line1"))
+    p = text_style(d)
+    d.click(*center(p.cells[("justify", 2)]))
+    d.click(*center(p.cells[("wide", 1)]))
+    d.click(*center(p.cells[("spacing", -1)]))
+    assert (p.values["align"], p.values["sx"], p.values["line_gap"]) == ("right", 2, -1)
+    d.click(*center(p.cells[("color", 0)]))
+    assert isinstance(d.app.stack.top, ColorPicker)
+    d.key("Esc")
+    d.click(*center(p.cells[("font", 0)]))
+    assert d.app.stack.top.help_name == "picker.font"
+
+
+def test_with_the_text_tool_the_text_style_box_styles_the_next_text():
+    d = Driver().open_sample(4).key("t")
+    p = text_style(d)
+    assert p.rows == ["color", "font", "wide", "tall", "spacing", "pixels"]   # no justify for a text not typed yet
+    d.key("w", "Right", "Right", "s", "Left", "Left", "Enter")
+    assert (d.session.sx, d.session.line_gap) == (3, -2)
+    d.click(120, 140).type("HI").key("Enter").type("HO").key("Esc")
+    assert (d.session.deck.slides[4].objects[-1].sx, d.session.deck.slides[4].objects[-1].line_gap) == (3, -2)
+
+
+def test_edit_text_and_the_character_map_are_in_the_object_menu():
+    d = Driver().open_sample(1)
+    d.click(*d.pixel_of("line1")).key("Alt+o", "x")            # Edit te&xt
+    assert d.app.editor.typing is not None
+    d.key("Alt+o", "m")                                       # Character map, while typing
+    assert type(d.app.stack.top).__name__ == "CharMap"
+
+
+# -- 7. menus about the selection open clear of it --------------------------------------------------
+def context_menu(d):
+    d.app.frame()
+    top = d.app.stack.top
+    assert type(top).__name__ == "ContextMenu"
+    return top
+
+
+@pytest.mark.parametrize("slide, tag", [(4, "circle"), (4, "star"), (4, "arrow"), (6, "slime1")])
+def test_a_right_click_menu_on_an_object_covers_none_of_it(slide, tag):
+    d = Driver().open_sample(slide)
+    d.right_click(*center(screen_box(d, tag)))           # in the middle of it, where the menu used to open
+    menu = context_menu(d)
+    assert covered(menu.box, screen_box(d, tag)) == 0
+
+
+def test_its_submenus_and_the_object_menus_keep_clear_of_the_object_too():
+    d = Driver().open_sample(6)
+    gif = screen_box(d, "slime1")
+    d.right_click(*center(gif))
+    menu = context_menu(d)
+    d.open_at("Image").open_at("Interpolation")
+    assert len(menu.levels) == 3
+    assert all(covered(level.box(), gif) == 0 for level in menu.levels)
+    d.key("Esc", "Esc", "Esc")
+    d.key("Alt+o")
+    d.open_at("Image")
+    chain = d.app.stack.top
+    assert covered(chain.levels[1].box(), gif) == 0
+
+
+def test_a_menu_too_big_to_miss_the_object_covers_least_of_it():
+    d = Driver().open_sample(4)
+    rect = screen_box(d, "rect")
+    d.right_click(*center(rect))
+    assert 0 < covered(context_menu(d).box, rect) <= rect[2] * rect[3] // 3
+
+
+def test_on_empty_slide_the_menu_still_opens_at_the_pointer():
+    d = Driver().open_sample(4)
+    ed = d.app.editor
+    spot = next((x, y) for y in range(20, 60, 4) for x in range(2, 100, 4) if ed.hit(*ed.view.to_slide(x, y)) is None)
+    d.right_click(*spot)
+    assert context_menu(d).box[:2] == spot
+
+
+def test_the_file_menus_submenus_do_not_move_aside_for_the_selection():
+    # Only a menu about the selection keeps clear of it: Export opens beside File, as before.
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("circle")).key("Alt+f")
+    d.open_at("Export")
+    chain = d.app.stack.top
+    assert chain.levels[1].x == chain.levels[0].box()[0] + chain.levels[0].box()[2] - 1
+
+
+# -- 8. a right-click menu's heading drags it --------------------------------------------------------
+def test_a_right_click_menus_heading_drags_it_with_its_submenu_and_it_still_works():
+    d = Driver().open_sample(4)
+    d.right_click(*center(screen_box(d, "circle")))
+    menu = context_menu(d)
+    d.open_at("Order")
+    x, y, w, h = menu.box
+    hx, hy = menu.heading()[:2]
+    d.move(hx + 20, hy + 3)
+    assert d.app.pointer_kind() == "grab"
+    assert d.app.thing_at(hx + 20, hy + 3)[0] == "box.heading"
+    dx, dy = (30 if x < 120 else -30), (-12 if y > 20 else 12)
+    d.drag((hx + 20, hy + 3), (hx + 20 + dx, hy + 3 + dy))
+    assert menu.box[:2] == (x + dx, y + dy)
+    assert d.app.stack.top is menu and len(menu.levels) == 2       # still open, its submenu too
+    d.app.frame()
+    order_row = menu.levels[0].rows[menu.levels[1].parent_index]
+    assert menu.levels[1].box()[1] <= order_row[1] + 2              # beside or above its entry, moved along
+    before = [o.id for o in d.session.slide.objects]
+    d.open_at("Raise")
+    assert d.app.stack.top is d.app.editor
+    assert [o.id for o in d.session.slide.objects] != before        # the entry ran
+
+
+def test_a_dragged_right_click_menu_is_not_remembered():
+    d = Driver().open_sample(4)
+    d.right_click(*center(screen_box(d, "circle")))
+    menu = context_menu(d)
+    spot = menu.box[:2]
+    hx, hy = menu.heading()[:2]
+    d.drag((hx + 20, hy + 3), (hx + 20, hy + 3 + 25))
+    d.key("Esc")
+    d.right_click(*center(screen_box(d, "circle")))
+    assert context_menu(d).box[:2] == spot                          # by the circle again
+    assert not any("menu" in k for k in d.app.box_spots)
+
+
+def help_on(d, tag):
+    """The help pointer clicked on this object: its help box."""
+    d.key("?").click(*center(screen_box(d, tag)))
+    box = d.app.stack.top
+    assert type(box).__name__ == "HelpBox"
+    d.app.frame()
+    return box
+
+
+def test_a_help_boxs_heading_drags_it_off_what_it_covers_and_it_stays_open():
+    d = Driver().open_sample(4)
+    box = help_on(d, "circle")
+    x, y, w, h = box.box
+    hx, hy, hw, _hh = box.heading()
+    d.move(hx + hw // 2, hy + 3)
+    assert d.app.pointer_kind() == "grab"                       # four arrows over the heading
+    d.move(hx + hw // 2, y + h // 2)
+    assert d.app.pointer_kind() == "help"                       # the help pointer elsewhere in it, as before
+    dx, dy = (-40 if x > 100 else 40), (-20 if y > 60 else 20)
+    d.drag((hx + hw // 2, hy + 3), (hx + hw // 2 + dx, hy + 3 + dy))
+    assert box.box[:2] == (x + dx, y + dy) and d.app.stack.top is box      # moved, still open
+    d.app.frame()
+    assert box.box[:2] == (x + dx, y + dy)                      # and drawn there
+    d.click(x + dx + w // 2, y + dy + h // 2)
+    assert d.app.stack.top is box                               # a click in it is still a click on it
+    d.key("Esc")
+    box2 = help_on(d, "circle")
+    assert box2.box[:2] == (x, y)                               # opens by what it explains again
+    assert "help" not in "".join(d.app.box_spots)
+
+
+def test_search_helps_heading_drags_it_and_it_opens_there_again():
+    d = Driver().open_sample(4)
+    d.key("?", "/")
+    s = d.app.stack.top
+    assert type(s).__name__ == "HelpSearch"
+    x, y = s.box[:2]
+    hx, hy, hw, _hh = s.heading()
+    d.move(hx + 30, hy + 3)
+    assert d.app.pointer_kind() == "grab"
+    d.drag((hx + 30, hy + 3), (hx + 30 - 20, hy + 3 - 5))      # nearly as tall as the screen: up a little
+    assert s.box[:2] == (x - 20, y - 5) and d.app.stack.top is s and s.query == ""
+    d.key("Esc")
+    assert d.app.stack.top is not s
+    d.key("/")
+    again = d.app.stack.top
+    assert type(again).__name__ == "HelpSearch" and again is not s
+    assert again.box[:2] == (x - 20, y - 5)
+
+# -- 9. the Playback box ----------------------------------------------------------------------------
+def gif_box(d, tag="slime2"):
+    d.click(*d.pixel_of(tag)).move(150, 60).key("Alt+o", "i", "p")
+    p = opened(d)
+    assert type(p).__name__ == "PlaybackBox"
+    return p
+
+
+def play(d, tag):
+    """How the GIF plays as the slide shows it (a box's choice before Enter too)."""
+    g = d.session.slide.find(d.ids(tag)[0])
+    return (g.mode, g.speed, g.hold)
+
+
+def test_the_playback_box_sets_mode_speed_and_hold_as_one_step_shown_at_once():
+    d = Driver().open_sample(6)
+    mode, speed, hold = start = play(d, "slime2")
+    p = gif_box(d)
+    assert covered(p.box, screen_box(d, "slime2")) == 0
+    d.key("+", "+")                                       # the speed, from any row
+    assert play(d, "slime2")[1] == speed + 2              # shown on the slide at once
+    assert d.obj("slime2").speed == speed                 # not kept yet
+    d.key("p", "Right", "h", "Right")
+    assert play(d, "slime2") == ("once" if mode == "loop" else play(d, "slime2")[0], speed + 2, not hold)
+    changed = play(d, "slime2")
+    d.key("Enter")
+    assert d.app.stack.top is d.app.editor and play(d, "slime2") == changed
+    d.key("Ctrl+z")                                       # one step
+    assert play(d, "slime2") == start
+
+
+def test_esc_puts_back_everything_the_playback_box_changed():
+    d = Driver().open_sample(6)
+    start = play(d, "slime2")
+    gif_box(d)
+    d.key("+", "p", "Left", "h", "Right")
+    assert play(d, "slime2") != start
+    d.key("Esc")
+    assert play(d, "slime2") == start
+
+
+def test_the_speed_stops_at_its_ends_and_clicks_choose():
+    d = Driver().open_sample(6)
+    p = gif_box(d)
+    d.key(*["+"] * 9)
+    assert play(d, "slime2")[1] == 4
+    d.key(*["-"] * 9)
+    assert play(d, "slime2")[1] == -4
+    d.app.frame()
+    d.click(*center(p.cells[("mode", "pingpong")]))
+    d.click(*center(p.cells[("speed", 1)]))
+    assert play(d, "slime2")[:2] == ("pingpong", 1)
+
+
+def test_on_several_gifs_only_what_was_changed_is_set():
+    d = Driver().open_sample(6)
+    a, b = play(d, "slime2"), play(d, "slime4")
+    d.session.select(set(d.ids("slime2") + d.ids("slime4")))
+    d.move(150, 60).key("Alt+o", "i", "p", "h", "Right", "Enter")
+    assert play(d, "slime2") == (a[0], a[1], not a[2])     # the hold of the first, rotated
+    assert play(d, "slime4")[:2] == b[:2]                  # its own mode and speed kept
+
+
+def test_every_boxs_key_lines_fit_inside_it_ending_with_enter_esc_and_help():
+    """The keys at a box's foot, as drawn (capitalized), fit in it; a box
+    with several lines of them ends with Enter:OK Esc:Cancel ?:Help."""
+    from pixeldeck.editor.pickers import gradient, outline, photo, playback, recolor, text
+    from pixeldeck.ui.boxtext import OK_LINE, hints_w
+    boxes = [(c.width, c.keys) for c in (outline.OutlineBox, text.TextBox, recolor.ReplaceColorBox,
+                                           photo.PhotoBox, playback.PlaybackBox)]
+    boxes.append((gradient.W_, gradient.KEYS))
+    for width, keys in boxes:
+        assert all(hints_w(line) <= width - 8 for line in keys), (width, keys)
+        assert keys[-1] == OK_LINE
+
+
+def test_a_submenu_too_wide_for_either_side_hangs_below_its_entry_at_the_right_edge():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("pen2"))                           # (gray, and closed, with no bitmap selected)
+    d.key("Alt+t").open_at("Select pixels")
+    d.app.frame()
+    chain = d.app.stack.top
+    parent, sub = chain.levels
+    sx, sy, sw, sh = sub.box()
+    row = parent.rows[sub.parent_index]
+    assert sx + sw == 319                                  # against the right edge of the screen
+    assert sy >= row[1] + row[3] - 2                       # below its own entry, which stays whole
+    from pixeldeck.ui.menu import names_w
+    px = parent.box()[0]
+    covered = [i for n, i in enumerate(parent.items) if i is not None and n in parent.rows
+               and sy <= parent.rows[n][1] < sy + sh and px + 12 + i_width(i) > sx]
+    assert len(covered) <= 3, [i.plain for i in covered]   # at most the ends of three long names
+    assert names_w(parent.items) > sx - px                 # (it does not fit beside the names, or it would)
+
+
+def i_width(item) -> int:
+    from pixeldeck.ui import theme as T
+    return T.uifont().line_width(item.plain)
+
+
+def test_three_periods_are_calculators_one_ellipsis_glyph_in_menus_and_three_in_boxes():
+    from pixeldeck.ui import boxtext, theme as T, widgets as W
+    ui, nano = T.uifont(), boxtext.font()
+    assert W.spelled("Save as...", ui) == "Save as…" and W.text_w("Save as...") == ui.line_width("Save as…")
+    assert W.spelled("Save as...", nano) == "Save as..."              # Nano has no such glyph: 4 pixels do not hold three dots
+    assert boxtext.text_w("a...") == nano.line_width("a...")
+    d = Driver().open_sample(4)
+    d.key("Alt+f")
+    plain = Driver().open_sample(4).key("Alt+f")
+    assert d.frame() == plain.frame()                                   # (drawn, and nothing falls over)

@@ -1,0 +1,594 @@
+"""What the Edit, Tools and Object menus do to the selection: the clipboard,
+moving and rotating, groups, style, the text scale and font, GIF playback.
+
+Each is a few lines over the plain functions of edit/ (ops.py, rotating.py,
+clipboard.py): find what to act on, call the function, keep the result as
+one undo step. What opens a picker is here too.
+"""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from ..doc import pdeck
+from ..doc.objects import Bitmap
+from ..doc.objects.base import ARROWS, DASHES, FILL, GIF, TEXT, TEXT_INK, WIDTH
+from ..doc.style import NO_COLOR, visible
+from ..edit import clipboard, ops, rotation
+from ..pixels.geom import clip
+from ..ui import theme as T
+from ..ui.widgets import HELP
+from .actions.object import ink_names, ink_title
+from .dialogs.message import MessageBox, note
+from .pickers.base import previewing
+from .pickers.color import ColorPicker, DrawingColorsPicker, ShapeColorPicker
+from .pickers.dither import DitherPicker
+from .pickers.outline import OutlineBox
+from .pickers.playback import PlaybackBox
+from .pickers.recolor import ReplaceColorBox
+from .pickers.text import TextBox
+
+
+OFF_PICTURE = "The selected pixels are not over the picture."
+TOO_LONG = "The text on the clipboard is too long for one text object. Nothing was pasted."
+
+
+class ObjectOps:
+    def __init__(self, ed):
+        self.ed = ed
+        self.offered_png = None      # the picture this program last put on the system clipboard
+        self.rotations = None            # rotations in a row on one selection (edit/rotation.py)
+
+    @property
+    def session(self):
+        return self.ed.session
+
+    @property
+    def app(self):
+        return self.ed.app
+
+    # -- selection and clipboard ------------------------------------------------------------
+    def typing(self):
+        """The text being typed, if one is: the clipboard keys are then about
+        its characters."""
+        t = self.ed.typing
+        return t if t is not None and t.obj is not None else None
+
+    def inner(self):
+        """What the clipboard keys are about before the selected objects,
+        innermost first: the characters of the text being typed
+        (tools/text.py), else what Select pixels has lifted or chosen while
+        it is the tool (editor/pixelsel.py); None for the objects. Either
+        copies, cuts, deletes and rotates what it holds itself."""
+        t = self.typing()
+        if t is not None:
+            return t
+        px = self.ed.pixels
+        if self.session.tool == "marquee" and (px.lifted is not None or px.region is not None):
+            return px
+        return None
+
+    def select_all(self) -> None:
+        """Ctrl+A: while a text is typed, its characters; in a picture being
+        edited with a tool that works on its pixels (the Pencil, Floodfill
+        or Select pixels in any shape: a bitmap drawn in, a GIF's frame
+        being edited, or a picture Select pixels has in hand), all its
+        pixels, Select pixels then being the tool, in the shape it had
+        last, so that what is selected can be moved, copied, deleted or
+        filled (with the Pencil it would only fence the strokes in);
+        anywhere else, every object on the slide."""
+        s, ed = self.session, self.ed
+        if self.typing():
+            self.typing().select_all()
+            return
+        if ed.tool.draws_in_bitmaps and ed.pixels.select_whole():
+            if s.tool != "marquee":
+                ed.set_tool("marquee")     # what is selected stays (`Editor.set_tool`)
+            return
+        s.select(o.id for o in s.slide.visible_objects())
+
+    def select_none(self) -> None:
+        self.session.select(())
+
+    def offer(self, img_at, objs=()) -> None:
+        """Put a picture on the system clipboard for other programs, with
+        the objects `objs` inside it for another Pixel Deck (clipboard.py,
+        `offered`)."""
+        if img_at is None:
+            return
+        self.offered_png = clipboard.offered(img_at[0], objs)
+        self.app.platform.put_clipboard_image(self.offered_png)
+
+    def copy(self) -> None:
+        """Ctrl+C: the selected objects (or, with Select pixels, the picture's
+        own pixels in its region, see-through where the region leaves out).
+        Other programs get them as a picture."""
+        s = self.session
+        inner = self.inner()
+        if inner is not None:
+            inner.copy(self)
+            return
+        s.clipboard = tuple(s.selected())
+        self.offer(clipboard.flatten(s.clipboard), s.clipboard)
+
+    def copy_bitmap(self) -> None:
+        """Copy as bitmap: the selected objects drawn into one bitmap,
+        see-through around them; pasting gives that bitmap."""
+        self.copy_pixels(clipboard.flatten(self.session.selected()))
+
+    def screenshot(self) -> None:
+        """Edit > Screenshot: the whole screen as it is shown, menus and the
+        pointer included, as a 320x180 bitmap for Paste."""
+        self.copy_pixels(clipboard.slide_pixels(self.app.frame(), clipboard.SLIDE))
+
+    def copy_pixels(self, got) -> None:
+        if got is not None:
+            self.session.clipboard = (Bitmap.from_image(*got, 0),)
+            self.offer(got)
+
+    def copy_text(self, text: str) -> bool:
+        """Characters onto the system clipboard as text. False if there are
+        none: then what was copied before stays."""
+        if text:
+            self.app.platform.put_clipboard_text(text)
+        return bool(text)
+
+    def cut(self) -> None:
+        inner = self.inner()
+        if inner is not None:
+            inner.cut(self)
+            return
+        self.copy()
+        self.delete()
+
+    def delete(self) -> None:
+        s = self.session
+        inner = self.inner()
+        if inner is not None:
+            inner.delete(self)
+        elif s.selected():
+            s.commit_slide(ops.delete(s.current, s.selection), ())
+
+    def clear_marquee(self, copied: bool) -> None:
+        """Del or Ctrl+X while Select pixels has a region: the pixels in it
+        are cleared in the picture at hand, as one undo step. It never
+        deletes an object. Where it can clear nothing, it says why."""
+        if self.ed.pixels.paint(NO_COLOR):
+            return
+        ending = "The pixels were copied; nothing was cleared." if copied else "Nothing was changed."
+        self.app.stack.push(note(self.ed, "SELECT PIXELS", f"{OFF_PICTURE} {ending}", "tool.marquee"))
+
+    def pick_pixels_color(self) -> None:
+        """C while Select pixels has a region: the selected pixels filled
+        with one color, shown as it is chosen; Enter keeps it as one undo
+        step, the same for a bitmap and a GIF's frame. It starts from the
+        foreground drawing color."""
+        ed, s = self.ed, self.session
+        chosen = ed.pixels
+        chosen.put_down()
+        if chosen.over_picture() is None:
+            self.app.stack.push(note(ed, "SELECT PIXELS", f"{OFF_PICTURE} Nothing was changed.", "tool.marquee"))
+            return
+
+        def apply(col):
+            slide = chosen.painted_slide(col)
+            s.set_preview(s.base.with_slide(s.slide_no, slide) if slide is not None else None)
+
+        def done(col):
+            chosen.paint(col)
+
+        fg = tuple(s.style.ink) if s.style.ink is not None else tuple(T.INK)
+        self.app.stack.push(ColorPicker(ed, "FILL WITH COLOR", fg, self.app.picker_at(), apply, done,
+                                        s.cancel_preview))
+
+    def paste(self, at=None) -> None:
+        """Ctrl+V, in this order: a picture another program put on the
+        system clipboard since this program last copied; text that is there,
+        as a new text object in the current font, color and scale; or else
+        what this program copied (which took the system clipboard over, so
+        no older text is left on it).
+        `at`: the slide pixel to paste at (Paste here), else the middle of
+        the slide, or beside the originals."""
+        s = self.session
+        if at is None and (self.ed.gif_editing is not None or self.ed.pixels.pastes_here()):
+            self.paste_into_picture()
+            return
+        if self.typing():
+            # While a text is typed, Ctrl+V types the system clipboard's
+            # text at the cursor, as one undo step, and nothing else.
+            if not self.typing().paste(clipboard.clean_text(self.app.platform.get_clipboard_text())):
+                self.app.stack.push(note(self.ed, "CANNOT PASTE", TOO_LONG))
+            return
+        data = self.app.platform.get_clipboard_image()
+        ours = data is not None and data == self.offered_png
+        if data is not None and not ours:
+            objs = clipboard.objects_in(data)       # objects copied in another Pixel Deck
+            if objs is not None:
+                self.add_copies(list(objs), *ops.paste_offset(s.current, objs, at))
+                return
+            if clipboard.a_picture(data):
+                # Looked at beside the program, and through the PICTURE box if
+                # it is too large or has many colors (editor/files.py).
+                self.ed.files.bring_in(lambda: clipboard.still_or_asset(data), "pasted.png", "pasted", at,
+                                       failed=lambda _e: self.paste_rest(at, ours))
+                return
+        self.paste_rest(at, ours)
+
+    def paste_rest(self, at, ours: bool) -> None:
+        """Paste, when no picture from another program is pasted: text from
+        the system clipboard, or else what this program copied."""
+        s = self.session
+        obj = None
+        # Our own picture on the system clipboard means nothing newer was copied
+        # elsewhere. Reading text then would read the picture's bytes as text
+        # (tkinter does that), so it is not read.
+        if not ours:
+            text = clipboard.clean_text(self.app.platform.get_clipboard_text())
+            if text:
+                obj = clipboard.pasted_text(text, s.font, s.sx, s.sy, s.style.with_(), s.new_id(), at, s.smooth,
+                                            s.line_gap)
+                if not pdeck.fits(obj):            # too large: a deck that held it could not be opened again
+                    self.app.stack.push(note(self.ed, "CANNOT PASTE", TOO_LONG))
+                    return
+        if obj is not None:
+            s.commit_slide(s.current.add(obj), {obj.id})
+            return
+        objs = list(s.clipboard)
+        if objs:
+            self.add_copies(objs, *ops.paste_offset(s.current, objs, at))
+
+    def paste_into_picture(self) -> None:
+        """Ctrl+V while a GIF's frames are edited, or with the Pencil, Floodfill
+        or Select pixels in a bitmap: the picture lands in the frame showing,
+        or in the bitmap, as pixels Select pixels has lifted (it becomes the
+        tool), which the arrow keys and a drag
+        move and Enter puts down. It keeps its place when that is over the
+        picture, else it lands in the picture's middle."""
+        s, ed = self.session, self.ed
+        data = self.app.platform.get_clipboard_image()
+        objs = list(s.clipboard)
+        if data is not None and data != self.offered_png:
+            obj = clipboard.pasted(data, 0)
+            objs = [obj] if obj is not None else objs
+        got = clipboard.flatten(objs, whole=True)
+        if ed.gif_editing is not None:
+            ed.gif_editing.stop()
+        pic = s.working if ed.sketching is not None else None
+        if got is None or pic is None:
+            return
+        img, x, y = got
+        if clip((x, y, img.w, img.h), pic.box()) is None:
+            fx, fy, fw, fh = pic.box()
+            x, y = fx + (fw - img.w) // 2, fy + (fh - img.h) // 2
+        if s.tool != "marquee":
+            ed.set_tool("marquee")
+            if ed.sketching is None:                   # the Pencil's or Floodfill's bitmap: still at hand
+                ed.work_in(s.selected()[0])
+        ed.pixels.lift_pasted(img, x, y)
+
+    def duplicate(self) -> None:
+        self.add_copies(self.session.selected(), ops.PASTE_OFFSET, ops.PASTE_OFFSET)
+
+    def add_copies(self, objs, dx: int, dy: int) -> None:
+        s = self.session
+        s.commit_slide(*ops.add_copies(s.current, objs, dx, dy, s.new_id()))
+
+    def move_selection(self, dx: int, dy: int) -> None:
+        """An arrow key: the selection moves a pixel. A run of presses the
+        same way is one undo step (`Session.commit_nudge`)."""
+        s = self.session
+        s.commit_nudge(ops.move(s.current, s.selection, dx, dy), (dx, dy), self.ed.app.now)
+
+    # -- rotating and groups -----------------------------------------------------------------
+    def rotate_selection(self, angle: int = 0, flip: str = "") -> None:
+        """Rotate each selected object about its own middle, or mirror it
+        ("across": left to right, "down": top to bottom)."""
+        s = self.session
+        inner = self.inner()
+        if inner is not None and inner.rotate(angle // 90, flip):
+            return                                 # the marquee's pixels, not the object
+        slide, self.rotations = rotation.rotate(s.current, s.slide_no, s.selected(), self.rotations, angle, flip)
+        s.commit_slide(slide)
+
+    def can_group(self) -> bool:
+        return ops.can_group(self.session.selected())
+
+    def group_or_ungroup(self) -> None:
+        """Ctrl+G: several objects become one group; a group on its own comes
+        apart again."""
+        s = self.session
+        got = ops.group_or_ungroup(s.current, s.selection, s.new_id())
+        if got is not None:
+            s.commit_slide(*got)
+
+    def merge(self) -> None:
+        """Object > Fuse into bitmap: the selection becomes one bitmap."""
+        s = self.session
+        got = ops.merge(s.current, s.selection, s.new_id())
+        if got is not None:
+            s.commit_slide(*got)
+
+    def to_bitmaps(self) -> None:
+        """Object > Image > Convert to bitmap: each selected photo becomes a
+        bitmap that looks just as it does, to draw in; its colors can no
+        longer be chosen again, nor its dither follow its size."""
+        s = self.session
+        s.commit_slide(ops.to_bitmaps(s.current, s.selection))
+
+    def ask_to_convert(self, then: Callable[[bool], None]) -> None:
+        """A photo is about to be drawn in: ask first, since it must become
+        a bitmap for that. `then(True)` once it is one; `then(False)` if
+        the author would rather keep it a photo."""
+        def chosen(n):
+            if n == 0:
+                self.to_bitmaps()
+            then(n == 0)
+        self.app.stack.push(MessageBox(
+            self.ed, "CONVERT TO BITMAP?",
+            "A photo cannot be edited. Convert it to a bitmap to edit it.",
+            ["&Convert", "&Keep photo"], chosen, [("←→", "choose"), ("Enter", "ok"), HELP],
+            help_name="dialog.convert"))
+
+    # -- style --------------------------------------------------------------------------------
+    def style_target(self, prop: str = ""):
+        """The style the Object menu shows as chosen: that of the first
+        selected object (or group member) that has the property `prop`."""
+        for top in self.session.selected():
+            for o in top.walk():
+                if o.members() is None and o.style is not None and (not prop or prop in o.props()):
+                    return o.style
+        return self.session.style
+
+    def remember_style(self, obj) -> None:
+        """A new object takes the style of the last object drawn or styled."""
+        if obj is None:
+            return
+        s = self.session
+        d = obj.defaults()
+        if "style" in d:
+            s.style = d["style"]
+        if "ink" in d:
+            s.style = s.style.with_(ink=d["ink"])
+        s.font, s.sx, s.sy = d.get("font", s.font), d.get("sx", s.sx), d.get("sy", s.sy)
+        s.smooth = d.get("smooth", s.smooth)
+        s.line_gap = d.get("line_gap", s.line_gap)
+
+    def restyled_slide(self, prop: str, **kw):
+        s = self.session
+        return ops.restyle(s.current, s.selection, prop, **kw)
+
+    def restyle(self, **kw) -> None:
+        s = self.session
+        prop = {"width": "width", "dash": "dashes", "arrow_start": "arrows"}[next(iter(kw))]
+        slide, last = self.restyled_slide(prop, **kw)
+        s.style = s.style.with_(**kw)
+        if last is not None:
+            self.remember_style(last)
+            s.commit_slide(slide)
+
+    def restyling(self, prop: str, values: Callable):
+        """(apply, done, cancel) for a picker that restyles the selection:
+        `values(*chosen)` gives the style values to set on every selected
+        object that has the property `prop`."""
+        return self.restyling_with(lambda slide, sel, v: ops.restyle(slide, sel, prop, **v), values)
+
+    def restyling_with(self, restyle: Callable, values: Callable = lambda v: v, to_style: Callable = lambda v: v):
+        """`restyling`, for a box that sets several properties at once:
+        `restyle(slide, selection, values)` (edit/ops.py) gives the slide
+        and the last object restyled; what `to_style(values)` keeps of them
+        becomes the style of the next object too."""
+        s = self.session
+
+        def restyled(*chosen):
+            return restyle(s.current, s.selection, values(*chosen))
+
+        def remember(*chosen):
+            s.style = s.style.with_(**to_style(values(*chosen)))
+            self.remember_style(restyled(*chosen)[1])
+
+        return previewing(s, lambda *chosen: s.base.with_slide(s.slide_no, restyled(*chosen)[0]), remember)
+
+    def pick_style_color(self, which: str, prop: str) -> None:
+        """The ink ("ink") or fill ("fill") color of the selected objects
+        that have the property `prop` (the outline's: WIDTH, the fill's:
+        FILL, a text's: TEXT_INK). Where there is none (a hollow shape, from
+        a deck saved with one) the chooser starts fully see-through, and Enter
+        with nothing changed leaves it so."""
+        kind = self.shape_kind()
+        if kind is not None and prop in (WIDTH, FILL):
+            self.pick_shape_colors(kind, 0 if which == "ink" else 1)
+            return
+        old = getattr(self.style_target(prop), which)
+        title = ink_title(self.ed, prop) if which == "ink" else "INTERIOR COLOR"
+        self.app.stack.push(ColorPicker(self.ed, title, old, self.app.picker_at(),
+                                        *self.restyling(prop, lambda col: {which: col})))
+
+    def shape_kind(self):
+        """"rect", "circle" or "polygon" if what the color is chosen for has
+        both an outline and a fill (every selected object or group member is
+        a rectangle, circle or closed polygon, or the tool makes one); then
+        one chooser does both. None otherwise."""
+        if FILL in self.ed.next_props():
+            makes = [self.ed.tool.makes]
+        else:
+            makes = [type(o) if FILL in o.props() else None
+                     for top in self.session.selected() for o in top.walk() if o.members() is None]
+        if not makes or None in makes:
+            return None
+        kinds = {cls.TYPE for cls in makes}
+        kind = kinds.pop() if len(kinds) == 1 else "rect"
+        return kind
+
+    def selection_color_kind(self):
+        """What `C` colors in the selection: "text" when it is all texts,
+        "shape" when it is all rectangles, circles and closed polygons (their
+        outline and fill, in one chooser), "ink" when it has lines or shapes
+        among other things (their ink); None when nothing selected has a
+        color of its own (bitmaps, GIFs)."""
+        objs = [o for top in self.session.selected() for o in top.walk() if o.members() is None]
+        if not objs:
+            return None
+        if all(TEXT_INK in o.props() for o in objs):
+            return "text"
+        if all(FILL in o.props() for o in objs):
+            return "shape"
+        if any(WIDTH in o.props() for o in objs):
+            return "ink"
+        return None
+
+    def pick_selection_color(self) -> None:
+        """`C` with something selected: its color. A shape's chooser starts on
+        the fill (on the outline of a hollow one); O and I switch."""
+        what = self.selection_color_kind()
+        if what == "text":
+            self.pick_style_color("ink", TEXT_INK)
+        elif what == "shape":
+            kind = self.shape_kind()
+            self.pick_shape_colors(kind, 1 if visible(self.style_target(FILL).fill) else 0)
+        elif what == "ink":
+            self.pick_style_color("ink", WIDTH)
+
+    def pick_shape_colors(self, kind: str, which: int) -> None:
+        """Outline > Color and Interior > Color of a shape: one chooser for both."""
+        st = self.style_target(FILL)
+
+        def values(outline, fill, touched):
+            return {k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1)) if n in touched}
+
+        self.app.stack.push(ShapeColorPicker(self.ed, kind, st.ink, st.fill, which, self.app.picker_at(),
+                                             *self.restyling(FILL, values)))
+
+    def pick_outline(self) -> None:
+        """Object > Outline... (Line... for lines): the outline's color,
+        width, dashes and arrow ends in one box, for the selected objects
+        that have each, or for the next object the tool makes."""
+        ed, s = self.ed, self.session
+        nxt = ed.next_props()
+
+        def has(prop):
+            return prop in nxt or any(prop in o.props() for o in ed.targets())
+
+        rows = ["color", "width"] + [row for row, prop in (("dashes", DASHES), ("arrows", ARROWS)) if has(prop)]
+        kind = self.shape_kind()
+        start = self.style_target(WIDTH).with_(
+            fill=self.style_target(FILL).fill if kind is not None else None,
+            dash=self.style_target(DASHES).dash,
+            arrow_start=self.style_target(ARROWS).arrow_start, arrow_end=self.style_target(ARROWS).arrow_end)
+        line = ink_names(ed) == {"Line"}
+        kw = dict(color_title=ink_title(ed, WIDTH), kind=kind)
+        title = "LINE" if line else "OUTLINE"
+        if WIDTH in nxt:                         # the style of the next object: nothing on the slide changes
+            def keep(values):
+                s.style = s.style.with_(**values)
+            ed.app.stack.push(OutlineBox(ed, title, start, rows, self.app.picker_at(), done=keep, **kw))
+            return
+
+        ed.app.stack.push(OutlineBox(ed, title, start, rows, self.app.picker_at(),
+                                     *self.restyling_with(ops.restyle_outline), **kw))
+
+    def pick_dither(self) -> None:
+        st = self.style_target()
+        self.app.stack.push(DitherPicker(
+            self.ed, st.fill or st.ink or T.INK, st.fill2, st.pattern, self.app.picker_at(),
+            *self.restyling("dither", lambda a, b, p: {"fill": a, "fill2": b, "pattern": p})))
+
+    def pick_drawing_colors(self) -> None:
+        """Tools > Colors: the foreground (what new things are drawn in, and the
+        pencil's left button) and the background (the pencil's right button),
+        in one chooser. If it is open already, kept open beside the slide,
+        it is given the keys."""
+        s = self.session
+        open_ = self.app.stack.find(DrawingColorsPicker)
+        if open_ is not None:
+            open_.take_keys()
+            return
+        fg = s.style.ink or T.INK
+
+        def done(fg, bg, which):
+            s.style = s.style.with_(ink=fg)
+            s.bg_ink = bg
+            s.pencil_last = "fg" if which == 0 else "bg"
+
+        self.app.stack.push(DrawingColorsPicker(self.ed, fg, s.bg_ink, 0 if s.pencil_last == "fg" else 1,
+                                                self.app.picker_at(), done))
+
+    # -- text and GIFs ------------------------------------------------------------------------
+    def text_scale(self, dx, dy) -> None:
+        s = self.session
+        if self.ed.typing is not None:
+            obj = self.ed.typing.obj
+            if obj is not None:
+                new = ops.scaled_text(obj, dx, dy)
+                self.ed.typing.set_obj(new)
+                s.sx, s.sy = new.sx, new.sy
+            return
+        if TEXT in self.ed.next_props():       # the scale of the next text
+            s.sx, s.sy = ops.scaled(s.sx, s.sy, dx, dy)
+            return
+        slide, last = ops.text_scale(s.current, s.selection, dx, dy)
+        if last is not None:
+            s.sx, s.sy = last.sx, last.sy
+            s.commit_slide(slide)
+
+    def pick_text(self) -> None:
+        """Object > Text style...: the color, font, scale and alignment of the
+        selected texts in one box (a group of texts: its color), or the
+        color, font and scale of the next text the Text tool makes."""
+        ed, s = self.ed, self.session
+        if TEXT_INK in ed.next_props():          # the style of the next text: nothing on the slide changes
+            def keep(values):
+                if "ink" in values:
+                    s.style = s.style.with_(ink=values["ink"])
+                s.font, s.sx, s.sy = values.get("font", s.font), values.get("sx", s.sx), values.get("sy", s.sy)
+                s.smooth = values.get("smooth", s.smooth)
+                s.line_gap = values.get("line_gap", s.line_gap)
+            start = dict(ink=s.style.ink, font=s.font, sx=s.sx, sy=s.sy, smooth=s.smooth, line_gap=s.line_gap,
+                         align="left")
+            ed.app.stack.push(TextBox(ed, start, ["color", "font", "wide", "tall", "spacing", "pixels"],
+                                      self.app.picker_at(), done=keep))
+            return
+        texts = [o for o in s.selected() if TEXT in o.props()]   # not those inside a group
+        first = texts[0] if texts else None
+        start = dict(ink=self.style_target(TEXT_INK).ink,
+                     font=first.font if first else s.font, sx=first.sx if first else s.sx,
+                     sy=first.sy if first else s.sy, smooth=first.smooth if first else s.smooth,
+                     line_gap=first.line_gap if first else s.line_gap, align=first.align if first else "left")
+        rows = ["color"] + (["font", "wide", "tall", "spacing", "pixels", "justify"] if first else [])
+
+        def only_ink(values):                    # a text's font and scale are no part of a style
+            return {"ink": values["ink"]} if "ink" in values else {}
+
+        ed.app.stack.push(TextBox(ed, start, rows, self.app.picker_at(),
+                                  *self.restyling_with(ops.restyle_text, to_style=only_ink)))
+
+    def pick_recolor(self) -> None:
+        """Object > Image > Replace color...: every pixel of one color made
+        another, in the selected bitmaps and in every frame of the selected
+        GIFs, as one step. It starts from the two drawing colors: the left
+        button's (which Ctrl+click with the Pencil takes from the picture)
+        becomes the right button's."""
+        s = self.session
+        fg = tuple(s.style.ink) if s.style.ink is not None else tuple(T.INK)
+        counted = {}
+
+        def count(old, new):                   # how many pixels have the color `old`
+            if old not in counted:
+                counted[old] = ops.recolor(s.current, s.selection, old, old)[1]
+            return counted[old]
+
+        box = ReplaceColorBox(self.ed, fg, tuple(s.bg_ink), self.app.picker_at(), count, *previewing(
+            s, lambda old, new: s.base.with_slide(s.slide_no, ops.recolor(s.current, s.selection, old, new)[0])))
+        self.app.stack.push(box)
+        box.changed()                          # shown on the slide from the start
+
+    def pick_playback(self) -> None:
+        """Object > Image > GIF playback...: how the selected GIFs play, their
+        way of playing, speed and the frame they hold, in one box, starting
+        from the first of them. Hold offers the frames every one of them has."""
+        s = self.session
+        gifs = [o for o in s.selected() if GIF in o.props()]
+        first = gifs[0]
+        start = dict(mode=first.mode, speed=first.speed, hold=first.hold)
+        self.app.stack.push(PlaybackBox(self.ed, start, self.app.picker_at(), *previewing(
+            s, lambda values: s.base.with_slide(s.slide_no, ops.set_gif(s.current, s.selection, **values))),
+            frames=min(o.frame_count() for o in gifs)))

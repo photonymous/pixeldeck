@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Run a tier of the tests and enforce its time limit (PLAN.md, section 4.0).
+
+    ./check          Quick: after every change, 2 seconds
+    ./check commit   Pre-commit: before a commit, 15 seconds
+    ./check full     Full: before a release, no limit
+
+The limit covers the whole command, from pressing Enter to the result.
+Extra arguments are passed to pytest.
+
+The tests run in several processes at once, half as many as the machine
+reports CPUs (most report two for each core): 16 where 32 are reported.
+`-j N` as the first argument after the tier, `PIXELDECK_CHECK_JOBS`, or
+`"jobs"` in `check.local` sets how many; 1 runs them in this one process,
+as pytest alone does. Each process takes its share of the tests
+(tests/sharing.py), dealt out by how long each took the last time, which
+`check.times` beside this script keeps (out of the repository).
+
+The limits are those of the machine the tiers were set on. A slower one
+(a laptop) multiplies them, and the Quick tier's 30 ms for a single test,
+by a factor of its own: `PIXELDECK_CHECK_SCALE`, or else `"scale"` in
+`check.local` beside this script, a JSON file kept out of the repository:
+
+    {"scale": 3}
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+START = time.perf_counter()
+ROOT = os.path.dirname(os.path.abspath(__file__))
+TIERS = {
+    "quick": (2.0, ["-m", "not commit and not full"]),
+    "commit": (15.0, ["-m", "not full"]),
+    "full": (None, []),
+}
+
+
+TIMES = os.path.join(ROOT, "check.times")
+ONE_PROCESS = {"--pdb", "--trace", "-s", "--capture=no", "--collect-only", "--co"}   # need the terminal or one list
+
+
+def local(name: str, env: str, default):
+    """A setting of this machine: the environment variable `env`, or else
+    `name` in check.local."""
+    value = os.environ.get(env)
+    if value is None:
+        try:
+            with open(os.path.join(ROOT, "check.local"), encoding="utf-8") as fp:
+                value = json.load(fp).get(name, default)
+        except (OSError, ValueError, AttributeError):
+            value = default
+    return value
+
+
+def machine_scale() -> float:
+    """How much slower this machine is allowed to be (1: not at all)."""
+    try:
+        scale = float(local("scale", "PIXELDECK_CHECK_SCALE", 1))
+    except (TypeError, ValueError):
+        return 1.0
+    return scale if scale > 0 else 1.0
+
+
+def cpus() -> int:
+    try:
+        return len(os.sched_getaffinity(0))
+    except AttributeError:
+        return os.cpu_count() or 1
+
+
+def jobs(asked=None) -> int:
+    """How many processes run the tests: half the CPUs reported, unless
+    asked otherwise."""
+    value = asked if asked is not None else local("jobs", "PIXELDECK_CHECK_JOBS", None)
+    try:
+        n = int(value) if value is not None else cpus() // 2
+    except (TypeError, ValueError):
+        n = cpus() // 2
+    return max(1, n)
+
+
+def run_shared(cmd, n: int, env: dict, least: float) -> int:
+    """`cmd` in n processes at once, each its share of the tests; what they
+    did told as one run, naming the slowest tests that took `least` seconds
+    or more."""
+    folder = tempfile.mkdtemp(prefix="pixeldeck-check-")
+    try:
+        procs = []
+        for k in range(n):
+            out = open(os.path.join(folder, f"{k}.out"), "w+", encoding="utf-8")
+            report = os.path.join(folder, f"{k}.json")
+            penv = dict(env, PIXELDECK_SHARE=f"{k}/{n}", PIXELDECK_SHARE_REPORT=report, PIXELDECK_TIMES=TIMES)
+            procs.append((subprocess.Popen(cmd, cwd=ROOT, env=penv, stdout=out, stderr=subprocess.STDOUT),
+                          out, report))
+        reports, failed = [], 0
+        for proc, out, report in procs:
+            code = proc.wait()
+            out.seek(0)
+            text = out.read()
+            out.close()
+            got = None
+            try:
+                with open(report, encoding="utf-8") as fp:
+                    got = json.load(fp)
+            except (OSError, ValueError):
+                pass
+            bad = got is None or any(got["counts"].get(k) for k in ("failed", "error"))
+            if code not in (0, 1, 5) or bad:          # 5: no test fell to it; 1 with none failed: slow ones
+                failed = 1
+                print(text, end="" if text.endswith("\n") else "\n")
+            elif code == 1 and not got["slow"]:
+                failed = 1
+                print(text, end="" if text.endswith("\n") else "\n")
+            if got is not None:
+                reports.append(got)
+        return tell(reports, n, failed, least)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def tell(reports, n: int, failed: int, least: float) -> int:
+    """The processes' reports as one: the slowest tests, the Quick tests
+    over their limit, how many of each outcome. The times are kept for the
+    next dealing."""
+    counts, times, slow = {}, {}, []
+    for r in reports:
+        for k, v in r["counts"].items():
+            counts[k] = counts.get(k, 0) + v
+        times.update(r["times"])
+        slow += r["slow"]
+    kept = {}
+    try:
+        with open(TIMES, encoding="utf-8") as fp:
+            kept = json.load(fp)
+    except (OSError, ValueError):
+        pass
+    kept.update({k: round(v, 4) for k, v in times.items()})
+    with open(TIMES, "w", encoding="utf-8") as fp:
+        json.dump(kept, fp, indent=0, sort_keys=True)
+    longest = sorted(((t, k) for k, t in times.items() if t >= least), reverse=True)[:5]
+    if longest:
+        print(f"slowest {len(longest)} tests (setup, run and teardown):")
+        for t, k in longest:
+            print(f"  {t:.2f}s {k}")
+    if slow:
+        limit = float(os.environ.get("PIXELDECK_CHECK_SCALE") or 1) * 30
+        print(f"Quick tests over {limit:g} ms (move them to the commit tier):")
+        for d, k in sorted(slow, reverse=True):
+            print(f"  {d * 1000:6.1f} ms  {k}")
+        failed = 1
+    if reports:
+        r = reports[0]
+        counts["deselected"] = r["left_out"]
+    said = ", ".join(f"{counts[k]} {k}" for k in ("failed", "passed", "skipped", "xfailed", "error", "deselected")
+                     if counts.get(k))
+    ran = any(counts.get(k) for k in ("failed", "passed", "skipped", "xfailed", "error"))
+    print(f"{said if ran else 'no tests ran' + (', ' + said if said else '')} ({n} processes)")
+    return failed if ran else failed or 5          # 5: pytest's own "no tests ran"
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    tier = "quick"
+    if args and args[0] in TIERS:
+        tier = args.pop(0)
+    asked = None
+    if args and args[0].startswith("-j"):
+        flag = args.pop(0)
+        asked = flag[2:] or (args.pop(0) if args else None)
+    base, select = TIERS[tier]
+    scale = machine_scale()
+    limit = None if base is None else base * scale
+    env = dict(os.environ, PIXELDECK_TIER=tier, PIXELDECK_CHECK_SCALE=repr(scale),
+               PYTHONDONTWRITEBYTECODE="")
+    least = 0.05 if tier != "quick" else 0.02       # the slowest tests are named if they took this long
+    n = 1 if ONE_PROCESS & set(args) else jobs(asked)
+    pytest = [sys.executable, "-W", "ignore", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    if n > 1:
+        code = run_shared(pytest + [*select, *args], n, env, least)
+    else:
+        durations = ["--durations=5", f"--durations-min={least}"]
+        code = subprocess.run(pytest + durations + [*select, *args], cwd=ROOT, env=env).returncode
+    took = time.perf_counter() - START
+    over = limit is not None and took > limit
+    note = f" = {base:g} s x {scale:g} on this machine" if limit and scale != 1 else ""
+    print(f"check {tier}: {took:.2f} s" + (f" (limit {limit:g} s{note})" if limit else ""))
+    if over:
+        print(f"check {tier}: FAILED, over its time limit of {limit:g} s")
+        return 1
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

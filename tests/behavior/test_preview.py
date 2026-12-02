@@ -1,0 +1,101 @@
+"""Held Space: the slide as presenting would show it, at the zoom and scroll
+being worked at, and nothing else (specification, section 12)."""
+
+import pytest
+
+from pixeldeck.doc.render import render_slide
+from pixeldeck.pixels.events import KeyUp
+
+from devtools.driver import Driver
+
+pytestmark = pytest.mark.commit
+
+
+def presented(d):
+    """The current slide as presenting shows it, through the editor's view."""
+    ed = d.app.editor
+    return ed.view.apply(render_slide(d.session.kept_slide(), ed.elapsed())).to_bytes()
+
+
+def let_go(d):
+    d.app.handle(KeyUp("Space"))
+    return d
+
+
+def test_held_space_shows_only_the_slide_and_letting_go_brings_everything_back():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect")).move(*d.pixel_of("star"))        # a selection, hover ants, the pointer
+    editing = d.frame()
+    assert editing != presented(d)
+    d.key("Space")
+    assert d.frame() == presented(d)                               # no ants, no handle, no pointer, no readout
+    d.key("Space", "Space")                                        # the held key repeating
+    d.move(10, 10).wheel(10, 10, -1)                               # the mouse moving, the wheel: nothing
+    assert d.app.previewing and d.frame() == presented(d) and d.app.editor.view.k == 1
+    let_go(d)
+    assert not d.app.previewing and d.frame() != presented(d)
+    assert d.session.selected()[0] == d.obj("rect") and d.session.tool == "select"
+
+
+def test_the_preview_keeps_the_zoom_and_scroll():
+    d = Driver().open_sample(4)
+    d.wheel(200, 60, -1, times=3)
+    assert d.app.editor.view.k == 4
+    d.key("Space")
+    assert d.frame() == presented(d) and d.app.editor.view.k == 4
+
+
+def test_a_gif_being_edited_plays_in_the_preview_and_its_editing_goes_on():
+    d = Driver().open_sample(6)
+    d.click(*d.pixel_of("slime2")).at(1200).key("Enter")
+    ge = d.app.editor.gif_editing
+    frame = ge.working.frame
+    d.key("Space")
+    shots = set()
+    for t in range(1200, 1200 + 8 * 800, 400):
+        d.at(t)
+        assert d.frame() == presented(d)
+        shots.add(d.frame())
+    assert len(shots) > 1                                          # it moves
+    let_go(d)
+    assert d.app.editor.gif_editing is ge and ge.working.frame == frame and not ge.playing
+
+
+def test_a_rotated_bitmap_drawn_in_upright_shows_rotated_in_the_preview():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v", "Ctrl+r", "p")
+    ed = d.app.editor
+    assert ed.sketching.one_to_one
+    upright = d.session.working
+    d.key("Space")
+    kept = d.session.kept_slide().find(upright.id)
+    assert kept.angle == 90 and d.frame() == presented(d)
+    let_go(d)
+    assert ed.sketching.one_to_one and d.session.working == upright
+
+
+def test_space_types_in_a_text_and_belongs_to_an_open_box():
+    d = Driver().open_sample(3)
+    x, y = d.pixel_of("wide")
+    d.at(1000).click(x, y).at(1100).click(x, y).at(1200)             # typing in it
+    d.key("Space")
+    assert not d.app.previewing and " " in d.app.editor.typing.obj.text
+    d.key("Esc", "Esc").key("Alt+f")                                # a menu open
+    d.key("Space")
+    assert not d.app.previewing
+
+
+def test_slide_preview_in_the_menu_shows_it_until_the_next_key_or_click():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect"))
+    d.key("Alt+s", "w")
+    assert d.app.previewing and d.frame() == presented(d)
+    d.click(*d.pixel_of("star"))                                    # ends it, and does nothing else
+    assert not d.app.previewing and d.session.selected()[0] == d.obj("rect")
+
+
+def test_a_click_ends_a_preview_whose_release_went_missing():
+    d = Driver().open_sample(4)
+    d.key("Space")
+    d.click(*d.pixel_of("star"))
+    assert not d.app.previewing and not d.session.selection

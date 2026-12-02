@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+tests/golden/failures/
+*.part
+check.local
+movies/out/
+
+dist/
+check.times

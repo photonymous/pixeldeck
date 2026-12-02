@@ -1,0 +1,58 @@
+Notices for some of the bundled fonts
+
+Four of the fonts in this folder come from sources whose notices must
+travel with every copy. Each was converted from its source's bitmap font
+file into Pixel Deck's own format; the shapes of the glyphs are unchanged.
+The notices follow, word for word as their sources give them.
+
+
+== 1. typewriter11.json.gz, typewriter14.json.gz, sansb11.json.gz
+   (Typewriter 6x6, Typewriter 9x9, Sans Bold 8)
+
+  Copyright 1984-1989, 1994 Adobe Systems Incorporated.
+  Copyright 1988, 1994 Digital Equipment Corporation.
+
+  Adobe is a trademark of Adobe Systems Incorporated which may be
+  registered in certain jurisdictions.
+  Permission to use these trademarks is hereby granted only in
+  association with the images described in this file.
+
+  Permission to use, copy, modify, distribute and sell this software
+  and its documentation for any purpose and without fee is hereby
+  granted, provided that the above copyright notices appear in all
+  copies and that both those copyright notices and this permission
+  notice appear in supporting documentation, and that the names of
+  Adobe Systems and Digital Equipment Corporation not be used in
+  advertising or publicity pertaining to distribution of the software
+  without specific, written prior permission.  Adobe Systems and
+  Digital Equipment Corporation make no representations about the
+  suitability of this software for any purpose.  It is provided "as
+  is" without express or implied warranty.
+
+
+== 2. console16.json.gz
+   (Console 7x10)
+
+Copyright © 2000, 2001 by Dmitry Bolkhovityanov.  All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is fur-
+nished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FIT-
+NESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+XFREE86 PROJECT BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CON-
+NECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Except as contained in this notice, the name of Dmitry Bolkhovityanov
+shall not be used in advertising or otherwise to promote the sale, use
+or other dealings in this Software without prior written authorization
+from the Dmitry Bolkhovityanov.

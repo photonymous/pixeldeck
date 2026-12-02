@@ -1,0 +1,163 @@
+[
+ {
+  "key": "tiny3x5",
+  "label": "Tiny Caps 3x5",
+  "note": "tiny",
+  "line_h": 6,
+  "m_width": 4
+ },
+ {
+  "key": "tiny4x6",
+  "label": "Tiny 3x5",
+  "note": "tiny",
+  "line_h": 6,
+  "m_width": 4
+ },
+ {
+  "key": "fixed5x7",
+  "label": "Fixed 4x6",
+  "note": "fixed",
+  "line_h": 7,
+  "m_width": 5
+ },
+ {
+  "key": "fixed5x8",
+  "label": "Fixed 5x6",
+  "note": "fixed",
+  "line_h": 8,
+  "m_width": 5
+ },
+ {
+  "key": "lcd",
+  "label": "LCD 5x7",
+  "note": "5x7",
+  "line_h": 8,
+  "m_width": 6
+ },
+ {
+  "key": "micro",
+  "label": "Micro 7x7",
+  "note": "8-bit",
+  "line_h": 8,
+  "m_width": 8
+ },
+ {
+  "key": "console8",
+  "label": "Console 7x7",
+  "note": "console",
+  "line_h": 8,
+  "m_width": 8
+ },
+ {
+  "key": "arcade",
+  "label": "Arcade 7x7",
+  "note": "arcade",
+  "line_h": 8,
+  "m_width": 8
+ },
+ {
+  "key": "fixed6x10",
+  "label": "Fixed 5x7",
+  "note": "5x7",
+  "line_h": 10,
+  "m_width": 6
+ },
+ {
+  "key": "typewriter11",
+  "label": "Typewriter 6x6",
+  "note": "typewriter",
+  "line_h": 11,
+  "m_width": 6
+ },
+ {
+  "key": "fixed6x13",
+  "label": "Fixed 5x9",
+  "note": "fixed",
+  "line_h": 13,
+  "m_width": 6
+ },
+ {
+  "key": "fixed7x13",
+  "label": "Fixed 6x9",
+  "note": "fixed",
+  "line_h": 13,
+  "m_width": 7
+ },
+ {
+  "key": "sansb11",
+  "label": "Sans Bold 8",
+  "note": "sans",
+  "line_h": 13,
+  "m_width": 10
+ },
+ {
+  "key": "typewriter14",
+  "label": "Typewriter 9x9",
+  "note": "typewriter",
+  "line_h": 15,
+  "m_width": 9
+ },
+ {
+  "key": "fixed9x15",
+  "label": "Fixed 8x10",
+  "note": "fixed",
+  "line_h": 15,
+  "m_width": 9
+ },
+ {
+  "key": "console16",
+  "label": "Console 7x10",
+  "note": "console",
+  "line_h": 16,
+  "m_width": 8
+ },
+ {
+  "key": "calculator",
+  "label": "Calculator 5x7",
+  "note": "calculator display",
+  "line_h": 8,
+  "m_width": 6
+ },
+ {
+  "key": "nano",
+  "label": "Nano 3x5",
+  "note": "3x5",
+  "line_h": 6,
+  "m_width": 4
+ },
+ {
+  "key": "sans8",
+  "label": "Sans 5x6",
+  "note": "sans",
+  "line_h": 8,
+  "m_width": 6
+ },
+ {
+  "key": "condensed",
+  "label": "Condensed 5x10",
+  "note": "condensed",
+  "line_h": 12,
+  "m_width": 6
+ },
+ {
+  "key": "italic",
+  "label": "Italic 9x7",
+  "note": "italic",
+  "line_h": 13,
+  "m_width": 8
+ },
+ {
+  "key": "serif",
+  "label": "Serif 9x8",
+  "note": "serif",
+  "line_h": 14,
+  "m_width": 10
+ },
+ {
+  "key": "display",
+  "label": "Display 19x16",
+  "note": "display",
+  "line_h": 22,
+  "m_width": 19
+ }
+]

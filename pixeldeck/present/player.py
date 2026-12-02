@@ -1,0 +1,105 @@
+"""Present mode: the slide and nothing else, no interface, no pointer.
+
+A slide's transition plays when the deck moves on from that slide to the
+next one (and, going back, the transition between the two plays again).
+Jumps to the first or last slide cut. Going forward from the last slide
+does nothing.
+
+`?` shows a card of the keys over the slide, and `?` takes it away. While it
+shows, the keys and buttons that move between slides do nothing, so that
+reading it loses no place; `Esc` still returns to the editor. The slide
+goes on playing under it.
+"""
+
+from __future__ import annotations
+
+from typing import Optional
+
+from ..doc.deck import Deck
+from ..doc.render import render_slide
+from ..pixels.events import LEFT, RIGHT, Key, MouseDown
+from ..pixels.geom import clamp
+from ..pixels.surface import Surface
+from . import transitions
+
+NEXT_KEYS = {"PgDn", "Right", "Down", "Space", "Enter", " "}
+PREVIOUS_KEYS = {"PgUp", "Left", "Up", "Backspace"}
+
+# The card `?` shows: every key and button of present mode (the app draws
+# it over the frame, as a help box).
+CARD_TITLE = "PRESENTING"
+CARD_TEXT = "The keys and mouse buttons:"
+CARD_KEYS = [("PgDn → ↓ Space Enter", "next"), ("PgUp ← ↑ Backspace", "back"),
+             ("Home End", "first, last slide"), ("Click", "next"), ("Right-click", "back"),
+             ("Esc", "back to editing")]
+CARD_CLOSE = ("?", "close")
+CARD_W = 160
+
+
+class Player:
+    def __init__(self, deck: Deck, start: int, now: int):
+        self.deck = deck
+        self.n = clamp(start, 0, len(deck.slides) - 1)
+        self.shown_at = now
+        self.transition: Optional[tuple] = None    # (name, from slide, from frame, started)
+        self.finished = False
+        self.card = False                          # the keys' card (`?`) is showing
+
+    def go(self, n: int, now: int, transition: str) -> None:
+        if n == self.n or not 0 <= n < len(self.deck.slides):
+            return
+        before = self.frame_of(self.n, now)
+        self.n = n
+        self.shown_at = now
+        self.transition = (transition, before, now) if transition != "cut" else None
+
+    def handle(self, ev, now: int) -> bool:
+        """False when present mode should end."""
+        if isinstance(ev, Key):
+            k = ev.key
+            if k == "Esc":
+                return False
+            if k == "?":
+                self.card = not self.card
+            elif self.card:
+                pass                               # the card keeps the place: nothing moves
+            elif k in NEXT_KEYS:
+                self.next(now)
+            elif k in PREVIOUS_KEYS:
+                self.previous(now)
+            elif k == "Home":
+                self.go(0, now, "cut")
+            elif k == "End":
+                self.go(len(self.deck.slides) - 1, now, "cut")
+        elif isinstance(ev, MouseDown) and not self.card:
+            if ev.button == LEFT:
+                self.next(now)
+            elif ev.button == RIGHT:
+                self.previous(now)
+        return True
+
+    def next(self, now: int) -> None:
+        if self.n + 1 < len(self.deck.slides):
+            self.go(self.n + 1, now, self.deck.slides[self.n].transition)
+
+    def previous(self, now: int) -> None:
+        if self.n > 0:
+            self.go(self.n - 1, now, self.deck.slides[self.n - 1].transition)
+
+    def frame_of(self, n: int, now: int) -> Surface:
+        return render_slide(self.deck.slides[n], now - self.shown_at)
+
+    def frame(self, now: int) -> Surface:
+        """The slide as it is now, mid-transition if one is playing."""
+        current = self.frame_of(self.n, now)
+        if self.transition is not None:
+            name, before, started = self.transition
+            t = now - started
+            if t >= transitions.DURATION_MS:
+                self.transition = None
+            else:
+                return transitions.frame(name, before, current, t)
+        return current
+
+    def animating(self) -> bool:
+        return self.transition is not None

@@ -1,0 +1,575 @@
+# Zero to hero: the thoughts of a first-time user, in the order
+# they come.
+#
+# This is their inner monologue. Nobody is being addressed; we are
+# listening in. They have a meeting in nine minutes, no slides, bad
+# numbers and a laptop with one program on it. They do not know the
+# program, so they guess, get it wrong and work it out, and they are dry
+# about all of it: wit, not gags. They never explain a feature to us; what
+# they press and what happens is on the screen, and the thought is their
+# reaction to it.
+#
+# Three threads run through it, and a new line should pull on one of them
+# rather than start a fourth: the clock (nine minutes at the start, six
+# when the title slide is done, fifty seconds to spare at the end: the
+# movie is about as long as that), the numbers (Q3 was bad, so the slides
+# must be beautiful, and the chart must be helped), and work as it is
+# (Finance, Legal, IT, the reorg, the rebrand, the all-hands).
+#
+# This file holds only the words; when each thought comes and what
+# happens meanwhile is in scenes.py. Edit the words freely, by these rules:
+#
+# - Change only the text under each "== name" line. Keep every name and
+#   every comment line (starting with #) as it is; the comments say what
+#   is on screen while the thought shows.
+# - The screen is 320 pixels wide and every character is 6 pixels; keep
+#   lines to about 26 characters and a thought to at most 4 lines. A line
+#   break in the text is a line break in the bubble. A few thoughts are
+#   one or two long lines instead, where a box or the robot leaves room
+#   only under it; their comments say so.
+# - *word* draws that word in blue, for stress. Use it rarely.
+# - Plain characters only: no curly quotes, no dashes other than -, no
+#   emoji. `make check MOVIE=zero2hero` names any character the font
+#   cannot draw.
+# - A thought stays up as long as it takes to read (a second, then about
+#   17 characters a second: `settings` in scenes.py), so shorter thoughts
+#   make a quicker movie.
+#
+# PACING. To give the viewer more time, add a line that is only a time:
+#
+#     == moon.dots
+#     # On screen: ...
+#     +3.1s                      <- before the words: wait 3.1 s more, then
+#     Black dots, white dots,       show the thought
+#     still the moon.
+#     +1.5s                      <- after the words: the thought stays up
+#                                   1.5 s longer, and everything waits
+#
+# - Times only add (`+2s`, `+0.5s`); either line may be left out.
+# - A name with NO words is a pause: a moment where something has just
+#   finished and nothing is said (its comment says what is on screen).
+#   Give it time the same way, with one `+2s` line under its comment.
+# - The two lines under this comment set the whole movie's pace:
+#   `reading` is how fast a thought is read (it stays a second, then that
+#   many characters a second: a smaller number keeps every thought up
+#   longer), and `beat` is the short pause after each thing that happens
+#   (a bigger number slows everything that is done).
+# - To find a moment seen in the video: `make script MOVIE=zero2hero` lists
+#   every thought and pause with its time in the movie (`3:09
+#   [chart.flip]`) and whatever time is added to it.
+# - Then `make zero2hero` renders the movie again.
+#
+# After editing: `make check MOVIE=zero2hero` (names, characters, whether
+# each bubble still fits where it is put), `make script MOVIE=zero2hero`
+# (the whole movie as a script to read, every thought timed, with what is
+# on screen: out/zero2hero-script.txt) and `make notes MOVIE=zero2hero`
+# (a picture of every thought in place: out/zero2hero-notes.png).
+
+reading: 17 characters a second
+beat: 0.45s
+
+== dark.black
+# On screen: nothing at all, a black screen, before the program draws.
+All-hands in nine minutes.
+Slides: none.
+Laptop: a loaner.
+
+== dark.hint
+# On screen: the black slide of a new deck, and its hint line in the
+# bottom-left corner: Alt:Menu bar  ?:Help.
+I guess MS Office was too
+expensive. "Alt: menu
+bar. ?: help." I've read
+longer fortune cookies.
+
+== dark.rightclick
+# On screen: a right-click on the empty slide has opened its menu, headed
+# SLIDE 1 OF 1: Paste here, Select all, Background color, dither,
+# gradient, image, Transition, Title, New slide after, Slide list.
+# (Next, Background gradient... is clicked, without a word.) The menu
+# leaves 120 pixels beside it: keep these lines to 16 characters.
+Right-click. The
+universal sign
+for "okay, what
+*can* you do?"
+
+== sky.plan
+# On screen: the GRADIENT box: 2 stops, both #000000, at 0 and at 179.
+Our numbers are bad, so
+the slides must be
+*beautiful*. Magicians
+call it misdirection.
+
+== sky.hex
+# On screen: C opens the stop's color chooser; # and 0B1030 are typed
+# into its heading, and the top of the slide turns navy. (Then stop 2
+# becomes F08A5D, and the slide fades from navy to orange in dither bands.)
+It takes hex codes.
+0B1030: the exact color
+of going home early.
+
+== sky.more
+# On screen: A adds a stop between the two, made 3A2A6B (purple); A
+# again, B8447A (pink): four stops, a dusk.
+A adds a stop. Purple.
+Then pink. The sun is
+setting on the fiscal
+year. Good riddance.
+
+== sky.done
+# On screen: Enter: the box closes on the whole sky, its colors running
+# into each other in bands of dither.
+And it *dithers*. I
+guess "fake it 'till
+you make it" applies
+to gradients too.
+
+== title.tiny
+# On screen: a right-click on the slide, Title..., Q3 REVIEW typed
+# into the small box and Enter: the title is on the slide, top left, in
+# the small interface font.
+Q3 REVIEW
+Interesting choice
+for default font.
+
+== title.font
+# On screen: a right-click on the title, Text style...; F opened the font
+# list over the box, and 8 picked Arcade 7x7, which the title now is.
+Arcade 7x7. I wonder
+if the "GAME OVER"
+vibe is too on-the-nose.
+
+== title.big
+# On screen: Ctrl+Shift+arrows (the font list's heading said so) make
+# the title 2x, then 3x, wide and tall. (Then C and FFE9B0 make it cream,
+# without a word.)
+Bigger. *Bigger.* The more
+title, the less room for
+numbers. That's just
+geometry.
+
+== title.styled
+# On screen: the title, finished: Q3 REVIEW in Arcade, three times its
+# size, cream, on the dusk sky. Nothing is said. (A pause: no words.)
+
+== moon.import
+# On screen: Ctrl+I opens SELECT IMAGE OR GIF FILE; P jumps to Pictures/, Enter opens
+# it; m jumps to moon.jpg, previewed beside the list; Enter imports it. It
+# lands on the slide, 150 pixels across, with the JPEG COLORS box by it.
+Ctrl+I. My moon
+drawing. Proof that
+I accomplished something
+this quarter.
+
+== moon.bits
+# On screen: in the JPEG COLORS box, B&W is ticked, and - steps the
+# colors down from 8 bits to 1: the moon in 256 grays, 128, 64 ... 4, 2.
+256 grays. 16. 4. *Two.*
+The budget option. I'm
+told to get used to those.
+
+== moon.dots
+# On screen: the moon in black and white alone, dithered: every shade of
+# it made of dots.
+Black dots, white dots,
+still the moon. The dots
+do all the work.
+I relate to the dots.
+
+== moon.shrink
+# On screen: Enter keeps it; its corner is dragged in, and the moon gets
+# smaller, dithered afresh at every size, to 66 pixels across.
+Shrink it, and it dithers
+itself again to fit.
+Nobody asked it to.
+Promote the moon.
+
+== moon.convert
+# On screen: U (Select pixels, by color), and a box asks: CONVERT TO
+# BITMAP? Photos cannot be edited. Convert to bitmap to edit. Convert,
+# Keep photo. (Next, Enter converts it, without a word.)
+"Photos cannot be edited.
+Convert?" It *asks* first.
+My phone updates with
+less warning.
+
+== moon.cut
+# On screen: a click on the black round the moon: marching ants round
+# the black alone. Del: the black is gone, the sky shows round the moon;
+# it is dragged to the top right.
+I selected outer space
+and pressed Del. NASA
+does this the hard way.
+
+== moon.placed
+# On screen: the moon, cut out, in its place at the top right. Nothing
+# is said. (A pause: no words.)
+
+== hills.poly
+# On screen: G, the Polygon tool; a ridge clicked point by point across
+# the slide. (Then C gives it a purple outline, and a right-click, Interior,
+# Color... makes it nearly black, without a word.)
+Click, click, click.
+A mountain range in
+twelve clicks. Geology took
+longer, and had no deadline.
+
+== hills.dup
+# On screen: Ctrl+D copies the mountains; Object > Rotate > Flip
+# horizontal flips the copy over.
+Ctrl+D, and flip it.
+A second range: the first
+one, backwards.
+Like the reorg.
+
+== hills.dither
+# On screen: a right-click on the copy, Interior, Dither...: the DITHER box,
+# 16 patterns; 4 picks one, G and H set its two colors, two purples. Then
+# it is dragged up, and [ puts it behind the first range: far mountains.
+Sixteen dither patterns.
+This one says "far away,
+and not my problem".
+
+== hills.ranges
+# On screen: the far range has just gone behind the near one: two
+# ranges of mountains. Nothing is said. (A pause: no words.)
+
+== hills.stars
+# On screen: P, the Pencil, and C for its color, pale yellow; clicks
+# leave one-pixel stars in the sky.
+A star is one pixel.
+No salary, no questions.
+The ideal hire.
+
+== hills.done
+# On screen: the finished title slide: the title, the moon behind the
+# mountains, the stars.
+That's the title slide.
+Six minutes left.
+Nobody panic. By nobody,
+I mean me.
+
+== chart.add
+# On screen: Ctrl+M adds slide 2, which keeps slide 1's sky; the readout
+# says 2/2.
+Ctrl+M. Slide two keeps
+the sky. Now the part
+I was dreading: the data.
+
+== chart.title
+# On screen: a right-click, Title..., GROWTH typed and Enter: it is
+# on the slide in the first title's font, size, color and place.
+GROWTH. Already in the
+title's font and spot.
+It learns faster than I do.
+
+== chart.q1
+# On screen: R, the Rectangle tool, and a tall bar dragged out; a
+# right-click on it, Interior, Color..., FFD447: gold.
+Q1. A good quarter.
+
+== chart.q2
+# On screen: a second bar, shorter; it comes out gold, as the first was
+# made.
+Q2. A learning quarter.
+
+== chart.q3
+# On screen: a third bar, shorter still: three bars, falling.
+Q3. A quarter.
+
+== chart.labels
+# On screen: T, a click under the first bar, Q1 typed: it comes out at
+# the title's size, and Ctrl+Shift+arrows take it one size down. A click
+# under each of the others: Q2, Q3.
+Label everything.
+Transparency matters.
+It says so on a poster
+in the break room.
+
+== chart.stairs
+# On screen: three labeled bars: Q1 tall, Q2 middling, Q3 short.
+It's a staircase.
+Down. To a basement.
+
+== chart.flip
+# On screen: S, the Select tool; a box dragged round the three bars and
+# not their labels (the readout says 3 OBJECTS); Ctrl+G makes them a
+# group. (Next, a right-click on it, Rotate, Flip horizontal, without a
+# word: the bars rise, over the same labels.)
+Select the bars. *Only*
+the bars. Ctrl+G.
+Flip horizontal...
+
+== chart.flipped
+# On screen: the bars have just been flipped and now rise, the menu
+# gone, the group still selected. (A pause: no words.)
+
+== chart.growth
+# On screen: the same three bars, the other way round, rising, over Q1,
+# Q2, Q3. ("Reorg" calls back hills.dup.)
+Same bars. Same labels.
+Nothing added, nothing
+removed. That's not
+fraud. That's a reorg.
+
+== chart.arrow
+# On screen: L, the Line tool, a line dragged up across the bars; a
+# right-click on it, Line...: the LINE box; 3 makes it 3 pixels wide, and
+# in its Arrows row an arrowhead is put on its end.
+And an arrow, for the
+executives. They like
+being told where to look.
+
+== chart.arrowed
+# On screen: the arrow, finished, 3 pixels wide with its head, over the
+# rising bars. (A pause: no words.)
+
+== chart.confess
+# On screen: T, a click at the bottom left, and *BARS typed: it comes out
+# in letters 14 pixels high, the size of the labels.
+A disclaimer that size
+is called a confession.
+
+== chart.legal
+# On screen: Ctrl+Shift+arrows shrink it to 1x while it is typed; the
+# rest is typed: *BARS ARRANGED FOR MORALE. A right-click on it, Text
+# style..., F, 1: Nano 3x5, the smallest font there is.
+Legal requires a
+disclaimer. Legal never
+said what *size*.
+
+== robot.add
+# On screen: Ctrl+M: slide 3, the sky, empty.
+Slide three. Every deck
+needs an AI slide now.
+I don't make the rules.
+I barely follow them.
+
+== robot.zoom
+# On screen: P, the Pencil; the pointer at the top of the slide, where
+# the sky is plain; the wheel zooms in to 8x, every pixel a block.
+The wheel zooms in.
+Pixels the size of bricks.
+Even I can't miss.
+
+== grid.plan
+# On screen: C, 2A3A7A, a dull blue; one stroke down and across: an L,
+# 16 pixels each way, the left side and the foot of a small square.
+No sunset on this one.
+AI needs a *grid*.
+Investors trust a grid.
+
+== grid.tiled
+# On screen: Tiled has just been chosen: the small square shows
+# repeated all round itself, a grid. (A pause: no words.)
+
+== grid.wrap
+# On screen: Tools > Tiled: the square shows faintly repeated all round
+# itself, its L's joining into a grid. + makes the tip 3x3, and one click
+# on its corner puts a dot on all four corners at once. (Then F, C,
+# 101840 and a click flood it dark blue, without a word.)
+Tiled: what leaves by one
+edge comes back by the
+other. 
+
+== grid.done
+# On screen: File > Export > Selection as image..., grid typed, Enter;
+# Tiled off again; S, Del takes the square away; the wheel zooms out; a
+# right-click, Background image...; the list opens in Pictures/, Enter
+# goes up a folder, g jumps to grid.png, previewed, and Enter: the whole
+# slide is graph paper.
+One small square, repeated
+until it looks like
+a plan.
+
+== robot.eyes
+# On screen: P, the wheel in again, in the middle of the slide; C, a
+# pale yellow; a box with round corners drawn in one stroke: a head. +
+# makes the pencil's tip 3x3; two clicks, two eyes, the right one a row
+# lower than the left. (Next, Ctrl+Z twice takes them away, without a
+# word.)
+One eye came out lower.
+He looks skeptical. We
+have Finance for that.
+
+== robot.search
+# On screen: ? and then /: the SEARCH HELP box; "symmetry" is typed, and
+# the list under it shrinks to one topic, Mirror. (Enter then reads it: a
+# help box, MIRROR.) This thought is ONE line, under the box: the box
+# leaves no room for more.
+"Symmetry". I can't draw it, but I can spell it.
+
+== robot.help
+# On screen: the help box MIRROR, found by searching for "symmetry":
+# three paragraphs of small print. Time here is time to read it. (A
+# pause: no words.)
+
+== robot.mirror
+# On screen: Tools > Mirror > Horizontal; a dotted line down the middle of
+# the head. One click on the left makes both eyes; then an antenna, ears
+# and a mouth, each drawn on the left and appearing on the right.
+I draw the left half.
+It draws the right half.
+That *is* our AI strategy.
+
+== robot.fill
+# On screen: F, the Floodfill tool; C, 2E8B9A; one click inside the head floods
+# it teal. (Then C, FFD447, and a click on an eye: both turn gold.)
+F fills him in a click.
+Teal. It tested well with
+a focus group I made up.
+
+== robot.colored
+# On screen: the robot, teal with gold eyes and a gold antenna, before
+# it gets a second frame. (A pause: no words.)
+
+== robot.frame
+# On screen: Object > Image > Add frame: the readout says GIF 16x15 FRAME
+# 2/2, a frame bar hangs under the robot, and a note says EDITING GIF.
+# This thought and the next are TWO long lines, under the frame bar.
+Add frame. He's not a drawing now.
+He's a *GIF*. That's a promotion.
+
+== robot.shut
+# On screen: frame 2: P, and Ctrl+click on the teal takes it (the
+# pointer is a dropper); two strokes of it over each eye leave a slit.
+Frame two: eyes shut. His first
+all-hands, and already a natural.
+
+== robot.strobe
+# On screen: Space is held: the slide as it will play, no marks; the
+# robot blinks five times a second.
+Hold Space to preview.
+He blinks five times a
+second. Like me, asked
+for a quick status.
+
+== robot.time
+# On screen: , goes back to frame 1; Object > Image > Frames > Frame
+# time..., 1400 typed; Space held again: he looks, and now and then
+# blinks.
+Frame one: 1400 ms.
+Now he blinks like
+someone with nothing
+to hide.
+
+== robot.brand
+# On screen: Object > Image > Replace color...: the REPLACE COLOR box,
+# From the teal, To nothing yet; T, B8447A: the robot's teal is rose, in
+# both frames, 168 pixels. TWO long lines, under the frame bar.
+Replace color: teal out, brand rose, both frames.
+Our last rebrand took an agency a year.
+
+== robot.branded
+# On screen: the REPLACE COLOR box has just closed: the robot is rose.
+# (A pause: no words.)
+
+== robot.grow
+# On screen: Esc ends the editing; the wheel zooms out, and the robot is
+# 16 pixels wide. S, and its corner is dragged out: it grows in whole
+# sizes only, to 6x.
+He only grows by whole
+pixels. 2x, 3x, 6x.
+No blur. He has standards.
+
+== robot.once
+# On screen: a right-click on the robot, Image, GIF playback...: the GIF
+# PLAYBACK box: Play (Loop, Once, Ping-pong), Speed, Hold. Once is
+# chosen: he shuts his eyes and plays no more.
+Play once: he shuts his
+eyes and that's that.
+Asleep in an all-hands.
+Relatable, but no.
+
+== robot.slow
+# On screen: Loop again; - makes the speed 1/2x: a slow blink.
+Half speed. A slow blink
+means trust. I learned
+that from a cat, not
+from management.
+
+== robot.title
+# On screen: a right-click, Title..., AI STRATEGY: the title, on
+# the grid, over the robot. From here on, a thought over this slide is
+# TWO long lines under the robot (up to 50 characters each), so that it
+# covers none of him.
+AI STRATEGY, over a robot I drew in two minutes.
+I've seen worse roadmaps.
+
+== robot.copy
+# On screen: a click on the title and Enter: typing in it again; F2: the
+# CHARACTERS box, every character of its font; two steps right, to the
+# copyright sign, and Enter types it: AI STRATEGY and the sign.
+Copyrighted. Anyone else who wants a strategy
+will have to get their own. So will we.
+
+== robot.done
+# On screen: the finished third slide, AI STRATEGY with its copyright
+# sign, the robot blinking slowly, the last thought gone. (A pause: no
+# words.)
+
+== show.list
+# On screen: Tab opens the slide list: Q3 REVIEW, GROWTH, AI STRATEGY,
+# each with its transition, and a preview of the one highlighted. (Next,
+# T on slide 1 chooses Push and T on slide 2 Blinds, without a word.)
+Three slides. A trilogy:
+hope, lies, and a robot.
+
+== show.transitions
+# On screen: the slide list, slide 1 now marked push and slide 2
+# blinds. (A pause: no words.)
+
+== show.present
+# On screen: F5: presenting from slide 1, full screen, no interface at
+# all.
+F5. No menus, no pointer.
+Just the moon and my
+reputation.
+
+== show.card
+# On screen: ? while presenting: a card in the middle of the slide,
+# PRESENTING, the keys and mouse buttons, the last of them Esc:Back to
+# editing. (? again takes it away.)
+Even here, ? answers:
+A hotkeys list.
+Esc is "back to editing".
+I'd have said "retreat".
+
+== show.chart
+# On screen: Right: slide 1 is pushed off by the chart.
+Growth. Don't look at
+it for too long.
+
+== show.robot
+# On screen: Right: the chart goes in blinds; the robot's slide, the
+# robot blinking.
+Questions? Ask the robot. He's the only
+one here with a strategy.
+
+== end.save
+# On screen: Esc, back to the editor; Ctrl+S, the SAVE AS box,
+# q3-review-final-v2 typed; Enter saves it. TWO long lines, under the
+# box, as every thought over this slide is.
+"q3-review-final-v2". I know how this goes.
+I'm saving us the steps.
+
+== end.html
+# On screen: File > Export > Deck as HTML...: the EXPORT HTML box, which
+# says WEB PAGE, fits any screen, 3 slides, GIFs play; Enter writes
+# q3-review-final-v2.html.
+Export: deck as HTML. One file, any browser.
+I can present from the parking lot. Engine on.
+
+== end.hero
+# On screen: the editor, the deck saved; the pointer rests.
+Nine minutes ago I had a black screen. Now:
+a moon, a robot, and plausible deniability.
+
+== end.next
+# On screen: the same; the movie ends here.
+Fifty seconds to spare. I could add one more
+slide. No. That's how Q3 happened.
+
+== end.last
+# On screen: the last picture of the movie, the last thought gone. (A
+# pause: no words.)
