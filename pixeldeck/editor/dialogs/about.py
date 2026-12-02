@@ -32,7 +32,7 @@ from ..working import Job
 from .message import MessageBox
 
 TITLE = "ABOUT PIXEL DECK"
-ABOUT = f"Pixel Deck {__version__}\nSlide decks in pixel art.\nMIT license\ngithub.com/photonymous/pixeldeck"
+ABOUT = "Pixel Deck {}\nSlide decks in pixel art.\nMIT license\ngithub.com/photonymous/pixeldeck"
 PACKAGE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 POLL_MS = 100
 KEYS = [("←→", "choose"), ("Enter", "ok"), ("Esc", "close"), HELP]
@@ -41,10 +41,15 @@ TIMEOUT = 10                       # seconds the check waits for an answer
 
 class AboutBox(MessageBox):
     def __init__(self, ed, latest: Optional[Callable[[], str]] = None,
-                 make_installer: Optional[Callable[[], installer.Installer]] = None):
+                 make_installer: Optional[Callable[[], installer.Installer]] = None,
+                 version: Optional[str] = None):
         """`latest` asks for the newest version, `make_installer` makes the
-        installer that updates (both stand-ins in the tests)."""
-        super().__init__(ed, TITLE, ABOUT, [], lambda n: None, KEYS, help_name="dialog.about")
+        installer that updates (both stand-ins in the tests). `version` is
+        the version shown and compared, this copy's own unless given: the
+        approved screens show a fixed one, so a release changes no screen."""
+        self.version = version or __version__
+        self.about = ABOUT.format(self.version)
+        super().__init__(ed, TITLE, self.about, [], lambda n: None, KEYS, help_name="dialog.about")
         self.latest_version = latest or (lambda: installer.latest_version(timeout=TIMEOUT))
         self.make_installer = make_installer or (lambda: installer.Installer(say=lambda line: None))
         self.job: Optional[Job] = None
@@ -54,21 +59,21 @@ class AboutBox(MessageBox):
     # Each state: its text, and its choices with what each does.
     def show(self, state: str, detail: str = "") -> None:
         self.state = state
-        v, new = __version__, self.latest
+        v, new, about = self.version, self.latest, self.about
         text, choices = {
-            "start": (ABOUT, [("Check for &updates", self.check), ("&Close", None)]),
-            "checking": (f"{ABOUT}\nChecking for updates...", [("&Close", None)]),
-            "current": (f"{ABOUT}\nPixel Deck {v} is up to date.", [("&Close", None)]),
-            "newer": (f"{ABOUT}\nVersion {new} is available.", [("&Update now", self.update), ("&Later", None)]),
-            "manual": (f"{ABOUT}\nVersion {new} is available. This copy was not set up by the installer, so "
+            "start": (about, [("Check for &updates", self.check), ("&Close", None)]),
+            "checking": (f"{about}\nChecking for updates...", [("&Close", None)]),
+            "current": (f"{about}\nPixel Deck {v} is up to date.", [("&Close", None)]),
+            "newer": (f"{about}\nVersion {new} is available.", [("&Update now", self.update), ("&Later", None)]),
+            "manual": (f"{about}\nVersion {new} is available. This copy was not set up by the installer, so "
                        "update it the same way it was installed; for a git checkout, run git pull.",
                        [("&Close", None)]),
-            "offline": (f"{ABOUT}\nThe update server could not be reached. Check the internet connection.",
+            "offline": (f"{about}\nThe update server could not be reached. Check the internet connection.",
                         [("Check &again", self.check), ("&Close", None)]),
-            "updating": (f"{ABOUT}\nInstalling version {new}...", [("&Close", None)]),
-            "updated": (f"{ABOUT}\nVersion {new} is installed. To use the new version, quit Pixel Deck "
+            "updating": (f"{about}\nInstalling version {new}...", [("&Close", None)]),
+            "updated": (f"{about}\nVersion {new} is installed. To use the new version, quit Pixel Deck "
                         "and start it again.", [("&Quit now", self.quit_now), ("&Later", None)]),
-            "failed": (f"{ABOUT}\n{detail}", [("&Close", None)]),
+            "failed": (f"{about}\n{detail}", [("&Close", None)]),
         }[state]
         self.text = text
         self.choices = [label for label, _do in choices]
@@ -121,7 +126,7 @@ class AboutBox(MessageBox):
                 self.show("offline")
                 return
             self.latest = job.result
-            if installer.version_key(self.latest) <= installer.version_key(__version__):
+            if installer.version_key(self.latest) <= installer.version_key(self.version):
                 self.show("current")
             elif self.make_installer().installed_here(PACKAGE):
                 self.show("newer")

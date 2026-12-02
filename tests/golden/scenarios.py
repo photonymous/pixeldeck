@@ -1304,9 +1304,14 @@ def _():
     return recent_driver().open_sample(0).key("Alt+f", "p")
 
 
+SHOWN_VERSION = "0.1.0"    # the version the About screens show, so that a release changes no screen
+
+
 def about_box(latest=None, installed=True):
-    """File > About Pixel Deck..., over the sample deck; `latest`: what the
-    check finds (None: not checked), the network and the installer stood in for."""
+    """File > About Pixel Deck..., over the sample deck, showing
+    SHOWN_VERSION; `latest`: what the check finds (None: not checked), the
+    network and the installer stood in for. The menu's way to the box is
+    tests/behavior/test_about.py's."""
     from pixeldeck.editor.dialogs.about import AboutBox
 
     class Installed:
@@ -1314,10 +1319,9 @@ def about_box(latest=None, installed=True):
             return installed
 
     d = recent_driver().open_sample(0)
-    d.key("Alt+f").key("b") if latest is None else None
+    box = AboutBox(d.app.editor, latest=lambda: latest, make_installer=Installed, version=SHOWN_VERSION)
+    d.app.stack.push(box)
     if latest is not None:
-        box = AboutBox(d.app.editor, latest=lambda: latest, make_installer=Installed)
-        d.app.stack.push(box)
         d.key("u")
     d.app.frame()
     return d
@@ -1338,8 +1342,7 @@ def _():
 @golden("about_current")
 def _():
     # Checked: this is the latest.
-    from pixeldeck import __version__
-    return about_box(__version__)
+    return about_box(SHOWN_VERSION)
 
 
 LIGHT = {"mode": "light"}
