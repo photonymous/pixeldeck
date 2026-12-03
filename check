@@ -16,12 +16,25 @@ as pytest alone does. Each process takes its share of the tests
 (tests/sharing.py), dealt out by how long each took the last time, which
 `check.times` beside this script keeps (out of the repository).
 
-The limits are those of the machine the tiers were set on. A slower one
-(a laptop) multiplies them, and the Quick tier's 30 ms for a single test,
-by a factor of its own: `PIXELDECK_CHECK_SCALE`, or else `"scale"` in
-`check.local` beside this script, a JSON file kept out of the repository:
+The limits were set on the reference machine at 16 processes. Before the
+tests run, a short benchmark (devtools/bench.py) deals a fixed batch of
+work out among the same number of processes as the tests. It measures the
+processes' startup time, the time of one unit of work, and the time that
+the slowest process works. devtools/bench.json keeps the last five of each.
+
+- The Quick tier's 30 ms limit for a single test is multiplied by this
+  machine's median unit time divided by the reference machine's.
+- The tier's limit is multiplied by this machine's median batch time
+  divided by the reference machine's. The batch time is the startup time
+  plus the work time.
+
+`PIXELDECK_CHECK_SCALE`, or `"scale"` in `check.local` (a JSON file beside
+this script, kept out of the repository), sets the factor by hand instead:
 
     {"scale": 3}
+
+`PIXELDECK_CHECK_LABEL`, or `"label"` in `check.local`, gives this machine
+a readable name in devtools/bench.json.
 """
 
 import json
@@ -31,6 +44,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+from devtools import bench
 
 START = time.perf_counter()
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -58,13 +73,48 @@ def local(name: str, env: str, default):
     return value
 
 
-def machine_scale() -> float:
-    """How much slower this machine is allowed to be (1: not at all)."""
+def manual_scale():
+    """The factor set by hand for this machine, or None if none is set."""
+    value = local("scale", "PIXELDECK_CHECK_SCALE", None)
     try:
-        scale = float(local("scale", "PIXELDECK_CHECK_SCALE", 1))
+        scale = float(value)
     except (TypeError, ValueError):
-        return 1.0
-    return scale if scale > 0 else 1.0
+        return None
+    return scale if scale > 0 else None
+
+
+def measure_machine(n: int):
+    """Run the benchmark at n processes and store its result. Return the
+    factor for the 30 ms limit of a single test and the factor for the
+    tier's limit, and print what they are based on."""
+    try:
+        got = bench.measure(n)
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f"bench: failed, so the limits are not scaled ({e})")
+        return 1.0, 1.0
+    data = bench.load()
+    kept = bench.record(data, bench.machine_id(), bench.describe(), n, got,
+                        local("label", "PIXELDECK_CHECK_LABEL", None))
+    try:
+        bench.save(data)
+    except OSError as e:
+        print(f"bench: cannot write {bench.FILE} ({e})")
+    units, batches = kept["unit_ms"], bench.batches(kept)
+    my_unit, my_batch = bench.median(units), bench.median(batches)
+    said = (f"bench: unit {my_unit:.2f} ms, batch {my_batch:.1f} ms "
+            f"(medians of the last {len(units)} at {n} processes)")
+    ref = bench.reference(data)
+    if ref is None:
+        print(said + "; there is no reference result, so the limits are not scaled")
+        return 1.0, 1.0
+    ref_jobs, ref_unit, ref_batch = ref
+    print(said + f"; reference: unit {ref_unit:.2f} ms, batch {ref_batch:.1f} ms at {ref_jobs} processes")
+    for name, times in (("unit", units), ("batch", batches)):
+        spread = bench.spread(times)
+        if len(times) >= 3 and spread > bench.SPREAD_WARNING:
+            print(f"bench: WARNING: the last {len(times)} {name} times typically differ from their median by "
+                  f"{spread:.0%}, so the time limits may be too tight or too loose")
+    return my_unit / ref_unit, my_batch / ref_batch
 
 
 def cpus() -> int:
@@ -119,12 +169,12 @@ def run_shared(cmd, n: int, env: dict, least: float) -> int:
                 print(text, end="" if text.endswith("\n") else "\n")
             if got is not None:
                 reports.append(got)
-        return tell(reports, n, failed, least)
+        return tell(reports, n, failed, least, float(env["PIXELDECK_TEST_SCALE"]))
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
 
-def tell(reports, n: int, failed: int, least: float) -> int:
+def tell(reports, n: int, failed: int, least: float, test_scale: float) -> int:
     """The processes' reports as one: the slowest tests, the Quick tests
     over their limit, how many of each outcome. The times are kept for the
     next dealing."""
@@ -149,7 +199,7 @@ def tell(reports, n: int, failed: int, least: float) -> int:
         for t, k in longest:
             print(f"  {t:.2f}s {k}")
     if slow:
-        limit = float(os.environ.get("PIXELDECK_CHECK_SCALE") or 1) * 30
+        limit = test_scale * 30
         print(f"Quick tests over {limit:g} ms (move them to the commit tier):")
         for d, k in sorted(slow, reverse=True):
             print(f"  {d * 1000:6.1f} ms  {k}")
@@ -174,12 +224,16 @@ def main() -> int:
         flag = args.pop(0)
         asked = flag[2:] or (args.pop(0) if args else None)
     base, select = TIERS[tier]
-    scale = machine_scale()
+    n = 1 if ONE_PROCESS & set(args) else jobs(asked)
+    test_scale, scale = measure_machine(n)
+    manual = manual_scale()
+    if manual is not None:
+        print(f"check: the limits are scaled by {manual:g}, as set by hand for this machine")
+        test_scale = scale = manual
     limit = None if base is None else base * scale
-    env = dict(os.environ, PIXELDECK_TIER=tier, PIXELDECK_CHECK_SCALE=repr(scale),
+    env = dict(os.environ, PIXELDECK_TIER=tier, PIXELDECK_TEST_SCALE=repr(test_scale),
                PYTHONDONTWRITEBYTECODE="")
     least = 0.05 if tier != "quick" else 0.02       # the slowest tests are named if they took this long
-    n = 1 if ONE_PROCESS & set(args) else jobs(asked)
     pytest = [sys.executable, "-W", "ignore", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
     if n > 1:
         code = run_shared(pytest + [*select, *args], n, env, least)
@@ -188,10 +242,10 @@ def main() -> int:
         code = subprocess.run(pytest + durations + [*select, *args], cwd=ROOT, env=env).returncode
     took = time.perf_counter() - START
     over = limit is not None and took > limit
-    note = f" = {base:g} s x {scale:g} on this machine" if limit and scale != 1 else ""
-    print(f"check {tier}: {took:.2f} s" + (f" (limit {limit:g} s{note})" if limit else ""))
+    note = f" = {base:g} s x {scale:.2f} on this machine" if limit and scale != 1 else ""
+    print(f"check {tier}: {took:.2f} s" + (f" (limit {limit:.2f} s{note})" if limit else ""))
     if over:
-        print(f"check {tier}: FAILED, over its time limit of {limit:g} s")
+        print(f"check {tier}: FAILED, over its time limit of {limit:.2f} s")
         return 1
     return code
 

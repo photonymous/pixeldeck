@@ -3,8 +3,8 @@
 Tests marked `commit` run in `./check commit` and `./check full`; tests marked
 `full` only in `./check full`. Everything else is Quick. In the Quick tier a
 single test may take at most 30 ms; the run fails otherwise and names it.
-A slower machine's `./check` scales that, as it scales the tiers' limits
-(PIXELDECK_CHECK_SCALE).
+`./check` scales that limit by this machine's speed relative to the
+reference machine (PIXELDECK_TEST_SCALE; check, devtools/bench.py).
 
 `./check` runs the tests in several processes at once, each its own share
 of them (tests/sharing.py); the hooks here take a process's share and
@@ -22,7 +22,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-QUICK_TEST_LIMIT = 0.030 * float(os.environ.get("PIXELDECK_CHECK_SCALE") or 1)
+QUICK_TEST_LIMIT = 0.030 * float(os.environ.get("PIXELDECK_TEST_SCALE")
+                                 or os.environ.get("PIXELDECK_CHECK_SCALE") or 1)
 _slow = []
 
 

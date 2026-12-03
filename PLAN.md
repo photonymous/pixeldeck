@@ -367,10 +367,58 @@ The limits are enforced, not merely hoped for:
   the command prints the slowest tests.
 - A single Quick test may take at most 30 ms. A test that needs more time
   belongs in Pre-commit; the run fails and names the test.
-- The limits apply to the machine on which the tiers were calibrated. A
-  slower machine multiplies the limits, including the 30 ms, by its own
-  factor: `PIXELDECK_CHECK_SCALE`, or `{"scale": 3}` in `check.local` next
-  to `check` (kept out of the repository).
+- The limits apply to the reference machine, on which the tiers were
+  calibrated, at 16 processes. A benchmark scales the limits for other
+  machines and other numbers of processes:
+  - The benchmark (`devtools/bench.py`) is a small imitation of a test
+    run. Before the tests run, `./check` deals a fixed batch of 128 units
+    of work out among as many processes as the tests will use. The work
+    is standard-library Python of the kinds that Pixel Deck does. The
+    processes start, wait until all of them are ready, and then begin
+    their work at the same moment. The benchmark takes about 0.04 s at 16
+    processes and about 0.25 s at one process.
+  - The benchmark measures three times. The startup time is how long a
+    process takes from its start until it is ready to work. The unit time
+    is how long one unit of work takes in a process while all the
+    processes are working. The work time is how long the slowest process
+    takes over its share of the batch. Startup is measured separately
+    from work because startup is the less steady part, and it would
+    otherwise dominate so short a benchmark.
+  - While the processes wait for each other, they stay busy. Processes
+    that sleep and then wake at the same moment start on a few crowded
+    cores, and their work is measured as much slower than it is.
+  - `devtools/bench.json` is tracked by Git. For each machine and number
+    of processes, it keeps the last five of each time. `./check` uses
+    their medians. A machine is identified by a hash of its operating
+    system's machine ID, so the file contains no host name or user name.
+    `PIXELDECK_CHECK_LABEL` or `{"label": "laptop"}` in `check.local`
+    gives a machine a readable name.
+  - The 30 ms limit for a single test is multiplied by this machine's
+    unit time divided by the reference machine's unit time.
+  - A tier's limit is multiplied by this machine's batch time divided by
+    the reference machine's batch time. The batch time is the startup
+    time plus the work time: the time of a small test run. A machine
+    with slower cores, or with fewer processes, takes longer over the
+    batch and receives a proportionally higher limit.
+  - With fewer processes than the reference machine, the Quick limit is
+    up to twice as generous as on the reference machine. Starting the
+    processes and collecting the tests take most of the Quick tier's
+    time, and that time does not grow as the batch time grows. The
+    Pre-commit limit stays proportional to the tier's time at every
+    number of processes.
+  - If the last five unit times or batch times typically differ from
+    their median by more than 10% (the median absolute deviation),
+    `./check` prints a warning, because the limits are then less
+    reliable. A single outlier does not cause the warning.
+  - `PIXELDECK_CHECK_SCALE`, or `{"scale": 3}` in `check.local` next to
+    `check` (kept out of the repository), replaces both computed factors
+    with a fixed factor.
+  - `python3 devtools/bench.py --reference 16` makes the current machine,
+    at 16 processes, the reference. A change of reference calls for new
+    base limits.
+  - A change to the workload must raise `VERSION` in `devtools/bench.py`,
+    which discards all stored results. A unit test checks the workload's
+    checksum to catch an accidental change.
 - The tests run in several processes in parallel, half as many as the
   number of CPUs the machine reports (most machines report two per core):
   16 of 32, or 8 of 16. `-j N` after the tier name, `PIXELDECK_CHECK_JOBS`
@@ -378,9 +426,9 @@ The limits are enforced, not merely hoped for:
   runs all tests in one process. Every process collects all the tests and
   keeps its own share (`tests/sharing.py`): consecutive tests in one file
   are grouped into runs, and the runs are distributed by how long they
-  took last time (`check.times`, kept out of the repository). The three
-  tiers took 1.6, 10.2 and 12.9 s in one process and 0.55, 2.1 and 2.3 s
-  in 16 processes. A test must meet the 30 ms limit when the tests before
+  took last time (`check.times`, kept out of the repository). On the reference
+  machine, including the benchmark, the three tiers took 2.5, 20.8 and
+  30.0 s in one process and 0.70, 3.3 and 3.6 s in 16 processes. A test must meet the 30 ms limit when the tests before
   it in its own file have run first, but no others. A test that was quick
   only because another file had already generated its images belongs in
   Pre-commit.
