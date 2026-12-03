@@ -31,6 +31,7 @@ from .boxes import Movable
 from .tools.pixshapes import SHAPES
 from .placing import BOX_CLEAR, box_spot
 from .tools import TOOLS
+from .tools.base import TIP_SIZES
 
 SEP = None
 
@@ -80,7 +81,7 @@ SUBMENUS = {
     "background": ["bg.color", "bg.dither", "bg.gradient", "bg.image", SEP, "bg.apply_all"],
     "transition": [transition_action(t.name) for t in TRANSITIONS] + [SEP, "trans.apply_all"],
     "pixels": [f"pixels.{shape.name}" for shape in SHAPES] + [SEP, "pixels.invert", "pixels.fill"],
-    "tip": [f"tip.{r}" for r in range(5)],
+    "tip": [f"tip.{r}" for r in range(len(TIP_SIZES))],
     "mirror": ["mirror.across", "mirror.down", SEP, "mirror.center"],
     "order": ["obj.top", "obj.raise", "obj.lower", "obj.bottom"],
     "rotate": ["rotate.right", "rotate.left", "rotate.half", SEP, "rotate.across", "rotate.down"],

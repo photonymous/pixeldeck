@@ -24,6 +24,7 @@ from ..editor.dialogs.message import MessageBox, error
 from ..editor.editor import Editor
 from ..editor.menus import BarMenu
 from ..editor.title import TitleMenu
+from ..editor.tools.base import tip_size
 from ..pixels import scale as scaling
 from ..pixels.events import MODIFIERS, RELEASED, CloseRequested, FocusLost, Key, KeyUp, Leave, MouseDown, MouseMove, MouseUp, Wheel
 from ..pixels.surface import H, W, Image, Surface
@@ -371,12 +372,12 @@ class App:
         if aim.pointer in ("tip", "brush"):
             view = self.editor.view          # the tip's real size at the current zoom; Select pixels'
             color = self.editor.pencil_color() if aim.pointer == "tip" else None   # Brush paints no color
-            pointers.tip_ring(c, *view.block(*view.to_slide(x, y)), self.editor.tip_now(), view.k, color)
+            pointers.tip_ring(c, *view.block(*view.to_slide(x, y)), tip_size(self.editor.tip_now()), view.k, color)
         elif aim.grabber is not None:
             aim.grabber(c)                   # drawn on the ants or the outline it grabs
         else:
             pointers.draw(c, x, y, aim.pointer if aim.pointer in pointers.POINTERS else "cross",
-                          self.session.tip)
+                          tip_size(self.session.tip))
 
     # -- modes --------------------------------------------------------------------------------
     @property

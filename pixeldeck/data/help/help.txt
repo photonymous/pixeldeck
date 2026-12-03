@@ -262,7 +262,7 @@ Selects pixels inside a freehand outline: drag around the desired area, and rele
 == pixels.brush
 also: selection brush, paint selection, select single pixel, one pixel, quick mask
 gray: Select one bitmap, GIF, or photo to select pixels in it.
-Selects pixels by painting over them: clicking selects pixels under the brush tip, and dragging selects every pixel the tip passes over. The tip is a square from 1 to 9 pixels wide, independent of the Pencil tip size; press + and - to resize it. The pointer previews the current tip size.
+Selects pixels by painting over them: clicking selects pixels under the brush tip, and dragging selects every pixel the tip passes over. The tip is a square 1, 2, 3, 5, 7, or 9 pixels wide, independent of the Pencil tip size; press + and - to resize it. The 2-pixel tip has no center pixel, so it covers the pixel under the pointer and the pixels above and to the left of it. The pointer previews the current tip size.
 Each stroke adds to the existing selection so you can build it incrementally; Ctrl+drag or right-drag subtracts from the selection anywhere, like an eraser. Press Esc to clear the selection and start over. Each stroke is recorded as one undo step.
 When the entire tip lies over selected pixels, the pointer changes to a four-arrow move pointer, and dragging lifts and moves the selected pixels. To keep painting instead, start the stroke with the tip partly outside the selection. A selection narrower than the tip cannot be grabbed this way; reduce the tip size or use the arrow keys to lift and move it. Once pixels are lifted (or pasted), dragging any of them moves them, and painting beside them places them. Use Ctrl+Shift+drag or Ctrl+Shift with an arrow key to move only the selection outline.
 
@@ -374,7 +374,7 @@ Starts a new sketch bitmap for your next Pencil stroke, sized to fit what you dr
 
 == draw.tip
 also: brush size, pen size, pencil size
-Sets the Pencil tip width to a square from 1 to 9 pixels across. While using the Pencil tool, press + or - to adjust it. In the menu, press Space or click to select the highlighted size while keeping the menu open so you can test different sizes; press Enter or the size's number key to select it and close the menu. When the Select pixels Brush is active, this sets the independent Brush tip size instead. The cursor previews the exact tip size with a contrasting outline so it remains visible over any color.
+Sets the Pencil tip width to a square 1, 2, 3, 5, 7, or 9 pixels across. The 2-pixel tip has no center pixel, so it covers the pixel under the pointer and the pixels above and to the left of it. While using the Pencil tool, press + or - to adjust it. In the menu, press Space or click to select the highlighted size while keeping the menu open so you can test different sizes; press Enter or the size's number key to select it and close the menu. When the Select pixels Brush is active, this sets the independent Brush tip size instead. The cursor previews the exact tip size with a contrasting outline so it remains visible over any color.
 
 # ---------------------------------------------------------------- Object
 == obj.color

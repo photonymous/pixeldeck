@@ -118,10 +118,10 @@ def commit_cases() -> Iterator[Tuple[str, str]]:
         s = Surface()
         pointers.draw(s, 100, 100, kind)
         yield f"pointer {kind}", digest(s.to_bytes())
-    for r in range(5):
+    for r in range(5):                     # the odd sizes, 1x1 to 9x9, by their radius
         for color in ((255, 255, 255), (20, 30, 200), (230, 180, 60)):
             s = Surface()
-            pointers.tip_ring(s, 50, 50, r, 1, color)
+            pointers.tip_ring(s, 50, 50, 2 * r + 1, 1, color)
             yield f"pencil tip {r} {color}", digest(s.to_bytes())
 
 

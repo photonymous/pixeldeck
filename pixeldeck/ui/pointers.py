@@ -159,7 +159,7 @@ for _kind, ((_hx, _hy), _rows) in list(POINTERS.items()):
 POINTERS["text"] = ((0, 0), [])
 
 
-def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 0) -> None:
+def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 1) -> None:
     if kind == "tip":
         tip_ring(c, x, y, tip)
         return
@@ -179,14 +179,15 @@ def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 0) -> None:
         c.put(px, py, arrow_color(ch, col) if kind in ("arrow", "help", "dropper") else contrasting(col))
 
 
-def tip_ring(c: Surface, x: int, y: int, radius: int, zoom: int = 1, color=T.WHITE) -> None:
-    """Pencil pointer: the tip itself, in its real shape and size, in the
-    left button's color (a checker for a see-through one), inside a one-pixel ring that leaves the
-    corners out. The ring is a thin line (`contrasting`), so it shows on
-    anything. `color` None: the ring alone (Select pixels' Brush). `zoom`: how many canvas pixels one slide pixel covers;
-    (x, y) is then the top-left canvas pixel of the slide pixel."""
+def tip_ring(c: Surface, x: int, y: int, size: int, zoom: int = 1, color=T.WHITE) -> None:
+    """Pencil pointer: the tip itself, `size` pixels across, in its real
+    shape, in the left button's color (a checker for a transparent one),
+    inside a one-pixel ring that leaves the corners out. The ring is a thin
+    line (`contrasting`), so it shows on anything. `color` None: the ring
+    alone (Select pixels' Brush). `zoom`: how many canvas pixels one slide
+    pixel covers; (x, y) is then the top-left canvas pixel of the slide pixel."""
     tip = set()
-    for dx, dy in shapes.pencil_tip(2 * radius + 1):
+    for dx, dy in shapes.pencil_tip(size):
         for i in range(zoom):
             for j in range(zoom):
                 tip.add((x + dx * zoom + i, y + dy * zoom + j))

@@ -208,7 +208,7 @@ def test_which_actions_leave_typing_and_drawing_alone_is_a_decision():
                           "draw.mirror", "mirror.across", "mirror.down", "mirror.center", "draw.tiled",   # the drawing aids
                           "obj.recolor",                  # a GIF's colors, replaced while it is edited
                           "slide.preview"}                # the slide as presented, a look and no more
-                         | {f"tip.{r}" for r in range(5)} | frames | zoom)
+                         | {f"tip.{r}" for r in range(6)} | frames | zoom)
     for n in typing:                         # none of their keys is a key that types
         a = ACTIONS[n]
         if a.bind and a.shortcut:

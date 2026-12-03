@@ -115,8 +115,8 @@ def _():
 def _():
     d = Driver().open_sample(4, modified=True)
     d.key("Alt+t", "p")              # the Pencil tool
-    d.key("Alt+t", "z", "2")            # tip radius 2
-    return d.key("Alt+t").open_at("Tip size").point_at("3  7 px")
+    d.key("Alt+t", "z", "5")            # the 5x5 tip
+    return d.key("Alt+t").open_at("Tip size").point_at("7 px")
 
 
 def object_menu(slide: int, tag: str, *path: str, at: int = 0) -> Driver:
@@ -382,7 +382,7 @@ def _():
 def _():
     d = Driver().open_sample(4)
     d.session.style = Style(ink=GOLD)
-    d.session.tip = 2
+    d.session.tip = 3
     pts = squiggle(200, 280, 20, 4, 6.0, 1.5)
     d.key("p").down(*pts[0])
     for p in pts[1:]:
@@ -432,7 +432,7 @@ def _():
     # The pencil comes to the bottom-right corner; the readout has moved to the bottom-left.
     d = Driver().open_sample(4)
     d.session.style = Style(ink=GOLD)
-    d.session.tip = 1
+    d.session.tip = 2
     pts = squiggle(250, 306, 168, 3, 5.0, 1.0)
     d.key("p").down(*pts[0])
     for p in pts[1:]:
@@ -466,7 +466,7 @@ def _():
     # A box drawn with the pencil on slide 5, and its inside flooded with the Floodfill tool.
     d = Driver().open_sample(4)
     d.session.style = Style(ink=CREAM)
-    d.session.tip = 1
+    d.session.tip = 2
     d.key("p")
     corners = [(250, 96), (300, 96), (300, 106), (250, 106), (250, 96)]
     for a, b in zip(corners, corners[1:]):
@@ -1503,7 +1503,7 @@ def colors_kept_open() -> Driver:
     from pixeldeck.editor.pickers.color import keep_box, swatch_spot
     d = Driver().open_sample(4)
     d.session.style = Style(ink=CORAL)
-    d.session.tip = 2
+    d.session.tip = 3
     d.key("p").move(250, 30).key("c")
     d.app.frame()
     picker = d.app.stack.top

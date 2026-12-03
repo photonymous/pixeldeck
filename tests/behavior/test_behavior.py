@@ -948,7 +948,7 @@ def test_the_wheel_over_a_menu_scrolls_it_and_does_not_zoom():
 def test_the_pencil_pointer_shows_the_tip_at_its_zoomed_size():
     from pixeldeck.pixels import shapes
     d = Driver().open_sample(0)
-    d.session.tip = 1
+    d.session.tip = 2
     d.session.style = Style(ink=(255, 214, 64))
     d.key("p").move(161, 91).wheel(161, 91, -1, times=2)        # 3x, a 3 px round tip
     v = d.app.editor.view
@@ -1130,19 +1130,23 @@ def test_plus_and_minus_change_the_pencil_tip_and_the_draw_menu_shows_them():
     d = Driver().open_sample(4)
     d.click(*d.pixel_of("rect"))                      # a selection does not take the keys
     d.key("p")
-    d.session.tip = 1
-    d.type("+")
-    assert d.session.tip == 2
-    d.type("=+++")
-    assert d.session.tip == 4                         # 9x9 at most
+    sizes = []
+    for _ in range(7):                                # 9x9 at most
+        sizes.append(d.app.editor.tool.status(d.app.editor))
+        d.type("=")
+    assert sizes == ["PENCIL 1x1", "PENCIL 2x2", "PENCIL 3x3", "PENCIL 5x5", "PENCIL 7x7", "PENCIL 9x9",
+                     "PENCIL 9x9"]
     d.type("-")
-    assert d.session.tip == 3
+    assert d.session.tip == 4
     d.type("_-----")
     assert d.session.tip == 0
     d.key("Alt+t")
     tip = [i for i in d.app.stack.top.top.items if i is not None and i.plain == "Tip size"][0]
     assert tip.key == "+ -"
-    d.key("z", "3")                                   # the same sizes, as a list
+    d.key("z")                                        # the same sizes, as a list
+    assert [i.plain for i in d.app.stack.top.top.items if i is not None] == \
+        ["1 px", "2 px", "3 px", "5 px", "7 px", "9 px"]
+    d.key("5")                                        # each size's key is its own number
     assert d.session.tip == 3 and d.app.stack.top is d.app.editor
 
 

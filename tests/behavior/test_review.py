@@ -103,7 +103,7 @@ def test_a1_with_no_bitmap_selected_there_is_no_marquee_for_del_to_meet():
 
 def test_a1_a_stretched_bitmap_is_cleared_in_its_own_pixels_shown_upright():
     d = Driver()
-    d.key("p", "+").drag((20, 25), (40, 25)).key("s")   # 3 pixels tall, so its walls can be grabbed
+    d.key("p", "+", "+").drag((20, 25), (40, 25)).key("s")   # 3 pixels tall, so its walls can be grabbed
     d.drag((41, 25), (51, 25), ctrl=True)            # its right side, freely: stretched
     stretched = d.session.selected()[0]
     assert not stretched.as_drawn
@@ -336,7 +336,7 @@ def test_d2_the_hint_is_never_part_of_the_slide():
 # -- B11. "EDITING 1:1" -------------------------------------------------------------------------
 def test_b11_the_note_for_a_stretched_bitmap_under_the_pencil_reads_editing_1_to_1():
     d = Driver()
-    d.key("p", "+").drag((20, 25), (40, 25)).key("s")   # 3 pixels tall, so its walls can be grabbed
+    d.key("p", "+", "+").drag((20, 25), (40, 25)).key("s")   # 3 pixels tall, so its walls can be grabbed
     d.drag((41, 25), (51, 25), ctrl=True).key("p").move(100, 60)     # stretched, then the pencil
     ed = d.app.editor
     assert ed.sketching.one_to_one and ed.note() == "EDITING 1:1"
@@ -735,7 +735,7 @@ def test_b3_the_pencil_pointer_for_a_see_through_color_is_a_checker_in_its_ring(
     the tip shows it as a small checker, so it never disappears."""
     from pixeldeck.ui.pointers import CHECKER, contrasting
     d = Driver().open_sample(4)
-    d.session.tip = 1
+    d.session.tip = 2
     above = d.app.frame().get(150, 98)
     d.key("p", "x").move(150, 100)
     assert d.session.style.ink == (0, 0, 0, 0)
@@ -920,7 +920,7 @@ def a_ring():
     """A sketch of a 3 px ring, 21x21 at (40, 40), selected, with the Floodfill tool."""
     d = Driver()
     d.session.style = Style(ink=(255, 0, 0))
-    d.session.tip = 1
+    d.session.tip = 2
     d.key("p")
     for a, b in (((41, 41), (59, 41)), ((59, 41), (59, 59)), ((59, 59), (41, 59)), ((41, 59), (41, 41))):
         d.drag(a, b)

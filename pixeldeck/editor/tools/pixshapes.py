@@ -23,6 +23,7 @@ from ...pixels.shapes import line_points, stroke_mask
 from .. import marks
 from ..aim import Aim
 from ..pixelsel import combined, own_pixels
+from .base import tip_size
 from .drag import Drag
 
 
@@ -171,7 +172,7 @@ class Brush(Shape):
     @staticmethod
     def size(ed) -> int:
         """Its tip, pixels across."""
-        return 2 * ed.session.brush_tip + 1
+        return tip_size(ed.session.brush_tip)
 
     @classmethod
     def readout_of(cls, ed):

@@ -906,7 +906,7 @@ def squiggle(x0: int, x1: int, base: int, amp: float, period: float, wobble: flo
 def pencil() -> Page:
     d = demo(without=("moon", "slime"))
     d.session.style = Style(ink=GOLD)
-    d.session.tip = 1
+    d.session.tip = 2
     pts = squiggle(196, 290, 70, 8, 7.0, 2.0)
     d.key("p", "+").down(*pts[0])
     for q in pts[1:]:

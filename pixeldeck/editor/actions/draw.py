@@ -1,6 +1,7 @@
 from ...edit import folds
 from ...pixels import shapes
 from ..tools import TOOLS
+from ..tools.base import TIP_SIZES
 from ..tools.pixshapes import SHAPES
 from .registry import action
 
@@ -80,13 +81,13 @@ action("draw.tiled", "Til&ed", checked=lambda ed: ed.session.tiled, toggle=True,
        run=lambda ed: ed.toggle_aid("tiled"), while_sketching=True, half_view=False)
 
 
-def _dot_sample(radius):
+def _dot_sample(d):
     def draw(c, x, y, color):
-        c.paint_mask(shapes.stroke_mask([(x + 8, y + 4)], 2 * radius + 1, square=True), color)
+        c.paint_mask(shapes.stroke_mask([(x + 8, y + 4)], d, square=True), color)
     return draw
 
 
-for _r in range(5):
-    action(f"tip.{_r}", f"&{_r}  {2 * _r + 1} px", checked=lambda ed, r=_r: ed.tip_now() == r,
-           run=lambda ed, r=_r: ed.set_tip(r), sample=_dot_sample(_r), sample_w=16, help="draw.tip",
+for _r, _d in enumerate(TIP_SIZES):
+    action(f"tip.{_r}", f"&{_d} px", checked=lambda ed, r=_r: ed.tip_now() == r,
+           run=lambda ed, r=_r: ed.set_tip(r), sample=_dot_sample(_d), sample_w=16, help="draw.tip",
            while_sketching=True, half_view=False)

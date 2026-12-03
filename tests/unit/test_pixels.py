@@ -229,30 +229,31 @@ def test_the_pencil_pointer_looks_the_same_wherever_it_is():
     """It must not change as the mouse moves."""
     from pixeldeck.pixels.surface import Surface
     from pixeldeck.ui import pointers
-    for radius in range(5):
+    for size in (1, 2, 3, 5, 7, 9):
         for zoom in (1, 3):
             looks = set()
             for x, y in ((20, 20), (21, 20), (21, 21), (30, 37)):
                 s = Surface(60, 60, (9, 9, 9))
-                pointers.tip_ring(s, x, y, radius, zoom)
+                pointers.tip_ring(s, x, y, size, zoom)
                 looks.add(frozenset(((i - x, j - y), s.get(i, j)) for j in range(60) for i in range(60)
                                     if s.get(i, j) != (9, 9, 9)))
-            assert len(looks) == 1, (radius, zoom)
+            assert len(looks) == 1, (size, zoom)
 def test_the_pencil_pointer_has_an_outline_without_corners():
     """The 3x3 tip from the request: a one-pixel ring, corners left out, the
-    color under it, lightened or darkened, whatever the pencil's color."""
+    color under it, lightened or darkened, whatever the pencil's color. The
+    2x2 tip has no middle pixel: the pixel pointed at is its lower-right one."""
     from pixeldeck.pixels.surface import Surface
     from pixeldeck.ui import pointers
     for color, under in (((127, 127, 127), (9, 9, 9)), ((128, 128, 128), (9, 9, 9)),
                          ((0, 0, 255), (200, 100, 140)), ((255, 255, 0), (200, 100, 140))):
-        ring = pointers.contrasting(under)
-        s = Surface(20, 20, under)
-        pointers.tip_ring(s, 10, 10, 1, 1, color)
-        art = {"#": ring, "0": color, " ": under}
-        rows = [" ### ", "#000#", "#000#", "#000#", " ### "]
-        for j, row in enumerate(rows):
-            for i, ch in enumerate(row):
-                assert s.get(8 + i, 8 + j) == art[ch], (color, i, j)
+        art = {"#": pointers.contrasting(under), "0": color, " ": under}
+        for size, rows in ((3, [" ### ", "#000#", "#000#", "#000#", " ### "]),
+                           (2, [" ## ", "#00#", "#00#", " ## "])):
+            s = Surface(20, 20, under)
+            pointers.tip_ring(s, 10, 10, size, 1, color)
+            for j, row in enumerate(rows):
+                for i, ch in enumerate(row):
+                    assert s.get(8 + i, 8 + j) == art[ch], (color, size, i, j)
 
 
 

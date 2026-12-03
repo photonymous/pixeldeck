@@ -166,7 +166,7 @@ def test_a_fold_shows_on_a_drawing_of_any_color_even_the_keys_own():
     """Each of its pixels black on a light one, white on a dark one."""
     d = Driver()
     d.session.style = Style(ink=T.HOT)
-    d.key("p", "+", "+", "+", "+")
+    d.key("p", "+", "+", "+", "+", "+")                          # a 9x9 tip
     for y in range(52, 100, 6):
         d.drag((52, y), (100, y))                                  # a solid yellow block
     d.key("Alt+t", "m", "h", "Alt")
@@ -299,7 +299,7 @@ def test_over_a_corner_its_two_arms_lie_on_the_ants():
 
 def test_against_the_corner_of_the_screen_the_grabber_is_still_there():
     d = Driver()
-    d.key("p", "+", "+").drag((2, 2), (40, 30))                    # a sketch from the very corner
+    d.key("p", "+", "+", "+").drag((2, 2), (40, 30))                    # a sketch from the very corner
     pic = d.session.selected()[0]
     assert pic.box()[:2] == (0, 0)
     d.move(0, 0)

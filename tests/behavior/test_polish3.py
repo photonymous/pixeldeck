@@ -63,7 +63,7 @@ def test_1_with_one_file_there_it_is_named_and_with_none_nothing_is_asked():
 def test_2_equals_makes_the_tip_bigger_as_plus_does_for_the_pencil_and_the_brush():
     d = Driver().open_sample(0)
     d.key("p", "=")
-    assert d.session.tip == 1                            # 1x1 to 3x3
+    assert d.session.tip == 1                            # 1x1 to 2x2
     d.down(40, 100).key("=").up(40, 100)                 # in the middle of a stroke too
     assert d.session.tip == 2
     d.key("b", "=", "=")                                 # the Brush of Select pixels has its own tip

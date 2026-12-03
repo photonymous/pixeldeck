@@ -50,7 +50,7 @@ from ...ui import theme as T
 from ...ui.widgets import HELP
 from ..aim import Aim
 from ..editing import PictureEditing
-from .base import Tool, tip_key
+from .base import Tool, tip_key, tip_size
 from .drag import Drag
 from .fold import DragsFold
 from .walls import DragsWalls, WallDrag
@@ -122,9 +122,10 @@ class Stroke(Drag):
     def stroked(self, ed):
         s = ed.session
         path = shapes.polyline_points(self.points) if len(self.points) > 1 else [self.points[0]]
-        if s.tip == 0:
+        d = tip_size(s.tip)
+        if d == 1:
             path = shapes.pixel_perfect(path)  # 1 pixel wide: no doubled corners
-        mask = shapes.stroke_mask(path, 2 * s.tip + 1, square=True)
+        mask = shapes.stroke_mask(path, d, square=True)
         if self.base is not None:
             pts = ed.aided(mask, self.base)
             clip = ed.drawing_clip()
@@ -222,7 +223,7 @@ class PencilTool(DragsFold, DragsWalls, Tool):
         self.ended = None         # (bitmap id, slide pixel): where the last stroke ended
 
     def status(self, ed):
-        d = 2 * ed.session.tip + 1
+        d = tip_size(ed.session.tip)
         return f"PENCIL {d}x{d}"
 
     def gesture_hints(self, ed):

@@ -439,9 +439,9 @@ def grid(sink):
     pen(t, [(0, 0), (0, 15), (15, 15)], ms=70, of=TILE).beat(2)     # down its left side and along its foot
     tiled(t).beat(2).pause("grid.tiled")            # it shows repeated all round itself
     t.note("grid.wrap", at="bl")
-    t.key("+").beat(0.5)
+    t.key("+", "+").beat(0.5)                       # a 3x3 tip
     dab(t, 0, 15, of=TILE).beat(2.5)                # one dot on its corner is a dot on all four
-    t.key("-").beat(0.4)
+    t.key("-", "-").beat(0.4)
     t.key("f").beat(0.5).key("c").beat(0.8)
     hex_color(t, GRID_PAPER).beat(0.4)
     dab(t, 8, 7, of=TILE).beat(2)
@@ -471,7 +471,7 @@ def robot(sink):
     t.key("c").beat(0.8)
     hex_color(t, STAR).beat(0.5)
     pen(t, HEAD).beat(0.6)
-    t.key("+").beat(0.5)                            # a 3x3 tip: an eye a click
+    t.key("+", "+").beat(0.5)                       # a 3x3 tip: one click makes one eye
     dab(t, 4, 7).beat(0.3)
     dab(t, 11, 8).beat(0.6)                         # the other one, a row low
     t.glide(*spot(t, 8, 15), 500)
@@ -489,7 +489,7 @@ def robot(sink):
     dab(t, 4, 7).beat(0.8)                          # both eyes at once
     t.note("robot.mirror", at="bl")
     dab(t, 7, -1).beat(0.4)                         # the antenna's ball
-    t.key("-").beat(0.4)
+    t.key("-", "-").beat(0.4)
     pen(t, [(7, 1), (7, 2)]).beat(0.2)              # its stem
     pen(t, [(0, 7), (0, 8)]).beat(0.2)              # ears
     pen(t, [(5, 10), (7, 10)]).beat(2.5)            # a mouth

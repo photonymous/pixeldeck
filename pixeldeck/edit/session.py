@@ -103,10 +103,10 @@ class Session:
         self.smooth = False                  # and Soft or Hard (doc/objects/text.py)
         self.line_gap = 0                    # and the space between its lines, in slide pixels
         self.tool = "select"
-        self.tip = 0                         # pencil tip radius, 0-4
+        self.tip = 0                         # pencil tip size, an index into tools/base.py's TIP_SIZES
         self.pixel_shape = "marquee"         # how Select pixels chooses: marquee, lasso, brush, contiguous,
                                              # anywhere
-        self.brush_tip = 0                   # Select pixels' Brush tip radius, 0-4: its own, not the pencil's
+        self.brush_tip = 0                   # Select pixels' Brush tip size, the same way: its own, not the pencil's
         self.tiled = False                   # the bitmap drawn in is a tile (Tools > Tiled)
         self.bg_ink = NO_COLOR               # background color: the pencil's right button. It starts
                                              # fully see-through, so the right button erases

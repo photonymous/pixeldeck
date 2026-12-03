@@ -365,7 +365,7 @@ Investors trust a grid.
 
 == grid.wrap
 # On screen: Tools > Tiled: the square shows faintly repeated all round
-# itself, its L's joining into a grid. + makes the tip 3x3, and one click
+# itself, its L's joining into a grid. + twice makes the tip 3x3, and one click
 # on its corner puts a dot on all four corners at once. (Then F, C,
 # 101840 and a click flood it dark blue, without a word.)
 Tiled: what leaves by one
@@ -385,7 +385,7 @@ a plan.
 == robot.eyes
 # On screen: P, the wheel in again, in the middle of the slide; C, a
 # pale yellow; a box with round corners drawn in one stroke: a head. +
-# makes the pencil's tip 3x3; two clicks, two eyes, the right one a row
+# twice makes the pencil's tip 3x3; two clicks, two eyes, the right one a row
 # lower than the left. (Next, Ctrl+Z twice takes them away, without a
 # word.)
 One eye came out lower.

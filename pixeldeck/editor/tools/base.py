@@ -15,7 +15,16 @@ from ..outline import outline_of
 from .drag import Drag
 
 TIP_KEYS = {"+": 1, "=": 1, "-": -1, "_": -1}
-TIP_MAX = 4                    # a tip's radius, 0 to this: 1x1 to 9x9
+# The tip sizes, pixels across, of the Pencil and of Select pixels' Brush.
+# `session.tip` and `session.brush_tip` are indexes into this list. An even
+# tip has no middle pixel: the pixel pointed at is its lower-right one.
+TIP_SIZES = (1, 2, 3, 5, 7, 9)
+TIP_MAX = len(TIP_SIZES) - 1
+
+
+def tip_size(index: int) -> int:
+    """A tip's size, pixels across, from its index in `TIP_SIZES`."""
+    return TIP_SIZES[index]
 
 
 def tip_key(ed, ev) -> bool:

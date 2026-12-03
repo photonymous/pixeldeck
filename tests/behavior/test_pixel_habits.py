@@ -68,10 +68,12 @@ def test_2_3_a_1x1_pencil_stroke_has_no_doubled_corners():
 
 def test_2_3_a_bigger_tip_and_a_straight_line_are_drawn_as_before():
     d = Driver().open_sample(0)
-    d.key("p", "+")
+    d.key("p", "+").click(100, 100)                          # 2x2: the pixel pointed at, and those
+    assert drawn(d) == {(99, 99), (100, 99), (99, 100), (100, 100)}         # above and left of it
+    d.key("n", "+")                                          # 3x3
     stairs(d)
     assert len(drawn(d)) == 4 * 4 + 1 + 4                   # each step of the 3x3 square, all of it
-    d.key("n", "-").click(100, 100).click(110, 103, shift=True)
+    d.key("n", "-", "-").click(100, 100).click(110, 103, shift=True)
     assert len(drawn(d)) == 11                               # Shift+click: a straight line, every pixel
 
 
@@ -773,7 +775,7 @@ def test_a_click_on_a_choice_picks_it_and_leaves_the_menu_open_and_its_letter_cl
     x, y, _w, _h = sub.rows[sub.items.index(next(i for i in sub.items if i and i.name == "tip.3"))]
     d.click(x + 12, y + 5)
     assert d.session.tip == 3 and d.app.stack.top.top is sub and checks(sub) == ["tip.3"]
-    d.key("1")                                                 # its letter: picked, and the menus close
+    d.key("2")                                                 # its letter: picked, and the menus close
     assert d.session.tip == 1 and not isinstance(d.app.stack.top, MenuChain)
 
 

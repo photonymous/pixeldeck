@@ -1098,8 +1098,9 @@ class Editor(Layer):
         return s.tool == "marquee" and SHAPE[s.pixel_shape].tip
 
     def tip_now(self) -> int:
-        """The tip radius Tools > Tip size shows: the Brush's while it is in
-        hand, the Pencil's else."""
+        """The tip size that Tools > Tip size shows, as an index into
+        TIP_SIZES: the Brush's tip while the Brush is active, and the
+        Pencil's tip otherwise."""
         return self.session.brush_tip if self.brushing() else self.session.tip
 
     def set_tip(self, r: int) -> None:

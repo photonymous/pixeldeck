@@ -164,7 +164,7 @@ def test_the_brush_paints_pixels_in_from_a_single_one_and_ctrl_takes_them_away()
     d.drag((43, 42), (45, 42))                                    # from beside it: paints on, lifts nothing
     assert d.app.editor.lifted() is None
     assert sorted(region(d).points()) == [(x, 42) for x in range(42, 46)]
-    d.key("+").click(41, 45)                                      # a 3x3 tip, added again
+    d.key("+", "+").click(41, 45)                                 # a 3x3 tip, added again
     assert region(d).has(40, 44) and region(d).has(42, 46) and region(d).has(44, 42)
     d.down(42, 42, ctrl=True).move(44, 42, ctrl=True).up(44, 42)  # Ctrl takes away, 3 across
     assert not region(d).has(43, 42) and not region(d).has(45, 41) and region(d).has(40, 44)
@@ -174,10 +174,13 @@ def test_the_brush_paints_pixels_in_from_a_single_one_and_ctrl_takes_them_away()
 
 def test_the_brush_tip_is_its_own_and_stays_on_the_picture():
     d = with_picture()
-    d.key("b", "+", "+")
+    d.key("b", "+")
     ed = d.app.editor
-    assert (d.session.brush_tip, d.session.tip) == (2, 0)
-    assert ed.tool.status(ed) == "BRUSH 5x5" and ed.tip_now() == 2
+    d.click(43, 43)                                               # 2x2: the pixel pointed at, and those
+    assert region(d).box == (42, 42, 2, 2) and ed.tool.status(ed) == "BRUSH 2x2 2x2"    # above and left of it
+    d.key("Esc", "+", "+")
+    assert (d.session.brush_tip, d.session.tip) == (3, 0)
+    assert ed.tool.status(ed) == "BRUSH 5x5" and ed.tip_now() == 3
     assert ed.pointer(100, 100) == "brush"
     d.click(40, 40)                                               # the picture's corner: cut to it
     assert region(d).box == (40, 40, 3, 3)
@@ -972,7 +975,7 @@ def test_the_brush_still_paints_beside_lifted_pixels_and_on_pixels_that_are_not_
     assert ed.pointer(42, 42) == "brush"                          # Ctrl takes away, on them too
     d.move(46, 46).drag((46, 46), (47, 46))                       # a stroke beside them puts them down and paints
     assert ed.lifted() is None and region(d).has(46, 46) and region(d).has(41, 41)
-    d.key("+").move(42, 42)                                       # a 3x3 tip over the 3x3 not lifted: it moves them
+    d.key("+", "+").move(42, 42)                                  # a 3x3 tip over the 3x3 not lifted: it moves them
     assert ed.pointer(42, 42) == "move"
     d.move(43, 43)                                                # partly off what is chosen: the tip, painting
     assert ed.pointer(43, 43) == "brush"
@@ -984,7 +987,7 @@ def test_the_brush_still_paints_beside_lifted_pixels_and_on_pixels_that_are_not_
 def test_the_brush_drags_chosen_pixels_when_the_whole_tip_is_on_them():
     d = with_picture()
     ed = d.app.editor
-    d.key("q").drag((41, 41), (45, 45)).key("b", "+")             # 5x5 chosen, a 3x3 Brush
+    d.key("q").drag((41, 41), (45, 45)).key("b", "+", "+")        # 5x5 chosen, a 3x3 Brush
     d.move(43, 43)
     assert ed.pointer(43, 43) == "move"                           # the whole tip on chosen pixels
     d.move(41, 43)
@@ -1006,7 +1009,7 @@ def test_the_brush_drags_chosen_pixels_when_the_whole_tip_is_on_them():
 def test_the_brush_paints_where_the_tip_is_not_all_on_chosen_pixels():
     d = with_picture()
     ed = d.app.editor
-    d.key("q").drag((42, 41), (42, 47)).key("b", "+")             # a column 1 px wide, a 3x3 Brush
+    d.key("q").drag((42, 41), (42, 47)).key("b", "+", "+")        # a column 1 px wide, a 3x3 Brush
     d.move(42, 44)
     assert ed.pointer(42, 44) == "brush"                          # thinner than the tip: never taken hold of
     d.drag((42, 44), (42, 45))
