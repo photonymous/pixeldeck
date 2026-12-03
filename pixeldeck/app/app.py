@@ -355,9 +355,10 @@ class App:
     def editor_pointer(self) -> Optional[Tuple[int, int]]:
         """Where the pointer is, if it is the editor's to show something
         by: it shows (it is hidden while a text is typed and when it has
-        been still a while), the editor is in front, and the pointer is not
-        over a box kept open beside it."""
-        if not self.pointer_visible or self.stack.front is not self.editor or self.over_beside() is not None:
+        been still a while), the editor is in front, the pointer is not
+        over a box kept open beside it, and it is not the help pointer."""
+        if not self.pointer_visible or self.stack.front is not self.editor or self.over_beside() is not None \
+                or self.editor.help.active_pointer() is not None:
             return None
         return self.pointer_pos
 
@@ -395,7 +396,8 @@ class App:
 
     def bar_can_show(self) -> bool:
         """Can a tapped Alt leave the bar visible? Only over the editor
-        itself, with no menu, box or help in front of it."""
+        itself, with no menu, box or box of help in front of it. The help
+        pointer does not count: the keys are the editor's while it is out."""
         return self.mode == "editor" and self.stack.front is self.editor
 
     def alt_tapped(self) -> None:

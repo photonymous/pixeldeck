@@ -35,13 +35,19 @@ class KeyPointer:
         right one, exactly: pressed is a button pressed (with Shift, a
         straight line; with Ctrl, the color under the pointer), let go
         (`key_up`) is it let go. A held key's repeats press nothing more.
-        True if the key was taken."""
+        While the help pointer is out, the key is its click instead: `;`
+        explains what the pointer is on, and `'` opens the right-click
+        menu. True if the key was taken."""
         if not self.active():
             return False
         if ev.key in NUDGE_KEYS and not ev.mods:
             self.move(*NUDGE_KEYS[ev.key])
             return True
         if ev.key in (";", "'") or (ev.key in (":", '"') and ev.shift):
+            if self.ed.help.active_pointer() is not None:
+                if not self.ed.app.key_repeat:      # the help pointer's click (`HelpPointer.handle`)
+                    self.ed.app.stack.handle(MouseDown(*self.here(), KEY_BUTTONS[ev.key]))
+                return True
             if not ev.key in self.held and not self.ed.app.key_repeat:
                 button = KEY_BUTTONS[ev.key]
                 if button not in self.held.values() and not self.ed.app.buttons:
@@ -92,4 +98,7 @@ class KeyPointer:
         cx, cy = v.pt(sx, sy)
         app.pointer_pos, app.pointer_visible, app.pointer_moved_at = (cx, cy), True, app.now
         app.platform.move_pointer(cx, cy)
-        self.ed.handle(MouseMove(cx, cy))
+        if self.ed.help.active_pointer() is not None:
+            app.stack.handle(MouseMove(cx, cy))      # the help pointer's: the slide is not hovered
+        else:
+            self.ed.handle(MouseMove(cx, cy))

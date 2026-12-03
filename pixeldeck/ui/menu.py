@@ -363,6 +363,7 @@ class MenuChain(Layer):
     """
 
     modal = True
+    under_help = True     # opened while the help pointer is out, it opens beneath it: a click explains an entry
     clear_margin = 0
     top_y = 0             # no submenu goes above this row (a bar menu's: the menu bar stays in sight)
     name: Optional[str] = None    # a bar menu's name ("File"), which is its help topic

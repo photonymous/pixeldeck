@@ -198,8 +198,9 @@ class Readout:
         edited leave it free: the tool's gesture hint that may have moved it
         is not shown then."""
         self.watch()
-        if self.ed.app.stack.front is not self.ed:
-            if self.ed.app.stack.find(helpmod.HelpPointer) is None and self.shown():
+        pointer_out = self.ed.app.stack.find(helpmod.HelpPointer) is not None
+        if self.ed.app.stack.front is not self.ed or pointer_out:
+            if not pointer_out and self.shown():
                 hint = self.hint()
                 taken = self.hint_places(hint)[self.hint_at] if hint else []
                 clear = self.ed.editing_boxes() + self.ed.beside_boxes()

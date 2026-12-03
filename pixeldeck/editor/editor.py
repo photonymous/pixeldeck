@@ -638,10 +638,7 @@ class Editor(Layer):
             self.tool.press(self, sx, sy, ev)
             return
         if ev.button == RIGHT:
-            if self.tool.busy:
-                self.tool.cancel(self)
-            self.put_down_lifted()
-            self.context_menu(ev.x, ev.y)
+            self.open_context_menu(ev.x, ev.y)
             return
         if ev.button != LEFT:
             return
@@ -656,6 +653,14 @@ class Editor(Layer):
     # -- menus ---------------------------------------------------------------------------
     def bar_places(self) -> dict:
         return self.barkeys.places()
+
+    def open_context_menu(self, x: int, y: int) -> None:
+        """A right-click that opens the right-click menu: what the tool is
+        doing is canceled, and lifted pixels are placed, first."""
+        if self.tool.busy:
+            self.tool.cancel(self)
+        self.put_down_lifted()
+        self.context_menu(x, y)
 
     def context_menu(self, x: int, y: int) -> None:
         s = self.session

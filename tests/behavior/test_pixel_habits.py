@@ -282,6 +282,14 @@ def test_2_1_semicolon_held_as_a_button_with_ctrl_is_not_another_key():
     assert d.app.pointer_kind() == "dropper"
     d.app.handle(KeyUp(";"))
     d.app.handle(KeyUp("Ctrl"))
+    steps = len(d.session.history.undo_stack)
+    d.key("?").at(3000).key("Right")                    # under the help pointer the arrows still move it,
+    d.app.handle(Key("Ctrl"))
+    d.at(4000)
+    assert d.app.pointer_pos == (11, 10) and d.app.pointer_kind() == "help"     # and Ctrl is no dropper
+    d.app.handle(KeyUp("Ctrl"))
+    d.key(";")                                          # `;` is the help pointer's click: it explains
+    assert type(d.app.stack.top).__name__ == "HelpBox" and len(d.session.history.undo_stack) == steps
 
 
 # -- 2.4 Moving a Marquee region ------------------------------------------------------------------------

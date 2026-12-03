@@ -129,7 +129,9 @@ bottom.
     the bar and has no other effect;
   - the window losing keyboard focus (`Alt`+`Tab`) hides the bar.
   The bar stays visible only over the editor itself: a tap while a box, a
-  right-click menu or help is in front leaves nothing visible.
+  right-click menu or a help box is in front leaves nothing visible. The
+  help pointer does not count, because the keys work as usual while it
+  is active (section 14).
 - **`Alt`+letter** opens that menu immediately (`Alt`+`F` opens File). This
   also works with a second press of `Alt` while a tap is keeping the bar
   visible. If a menu is already open, it switches to the other menu. Mouse
@@ -4377,11 +4379,39 @@ the user, checked in this order:
 | A menu is open | Explains the highlighted entry, or the menu itself if no entry is highlighted. | `help_menu_item` |
 | A GIF's frames are being edited | Changes the mouse pointer into the help pointer, so that the user can click the frame bar and the note. | |
 | A menu is open, with a gray entry highlighted | First says what the entry requires, then explains it (section 11.1). In a right-click menu with nothing highlighted, explains how menus work, under the menu's own heading (`SLIDE 1 OF 1`). | `help_gray_entry` |
-| No menu is open (whether or not something is selected) | Changes the mouse pointer into the help pointer. The first thing clicked explains itself: an object explains itself and lists what can be done to it. `Click:explain`, `/:search help`, `Esc:cancel`. A selection does not change this, because a newly drawn object is always selected (section 6). | `help_pointer`, `help_clicked`, `help_selected_object` |
+| No menu is open (whether or not something is selected) | Changes the mouse pointer into the help pointer. A left click explains what it is on: an object explains itself and lists what can be done to it. `Click:explain`, `/:search help`, `Esc:cancel`. A selection does not change this, because a newly drawn object is always selected (section 6). | `help_pointer`, `help_clicked`, `help_selected_object` |
 | Presenting | Shows the card of present mode's keys (section 10). | `present_keys` |
 
 Anything can be clicked with the help pointer, including parts of the
 interface such as the deck name or the status readout.
+
+While the help pointer is active, every key does what it normally does,
+and only the mouse buttons behave differently. The help pointer stays
+active until it is closed:
+
+- **The keys work as usual.** A tool key changes the tool, `PgDn` shows
+  the next slide, and holding `Space` shows the preview. Holding `Alt`
+  shows the menu bar, and tapping `Alt` leaves the bar visible.
+  `Alt`+letter or `↓` opens a menu, `↑` and `↓` highlight its entries,
+  and `→` opens a submenu. The menu opens beneath the help pointer, and
+  moving the pointer over an entry highlights it.
+- **A left click explains** whatever it is on, including a menu's name
+  on the menu bar, a menu entry, and an entry that has a submenu. The
+  click does not run the entry or open the menu, and the menu stays
+  open.
+- **A right-click opens the right-click menu**, whatever tool is active.
+  While a menu is open, a right-click explains, as a left click does.
+- **With the Pencil or Floodfill**, the arrow keys move the pointer, and
+  `;` explains what is under the pointer. `'` opens the right-click
+  menu. Holding `Ctrl` does not switch the pointer to the eyedropper.
+- **The help pointer keeps three keys.** `/` opens Search help, also
+  while a GIF's frames are being edited. `?` explains the highlighted
+  entry when a menu is open, and otherwise closes the help pointer.
+  `Esc` closes the innermost open item first (section 3), so a menu that
+  is open over the slide closes before the help pointer does.
+- **A key that opens a dialog or a picker closes the help pointer**, for
+  example `Ctrl+O` or `C`, and so does a menu entry that opens one.
+- While a help box is open, the keys are the help box's (below).
 
 A **help box** has a yellow frame, a heading (`?` and the name of the
 item it explains), `Esc:close`, a few lines of plain text, and the

@@ -21,6 +21,7 @@ from pixeldeck.edit.history import DEPTH
 from pixeldeck.pixels import png
 from pixeldeck.pixels.geom import inside, union
 from pixeldeck.ui.boxtext import help_box_size, help_scroll_track
+from pixeldeck.ui.menu import MenuChain
 from pixeldeck.ui.widgets import scrolled_to
 
 from devtools import files as F
@@ -656,6 +657,18 @@ def test_11_open_recent_opens_the_deck():
 
 
 # -- 14. Help ---------------------------------------------------------------------------------
+def menu_row(d, label):
+    """The middle of the open menu row with this label (the help pointer
+    is on top of the menus, so `Driver.point_at` does not find them)."""
+    d.frame()
+    for level in reversed(d.app.stack.find(MenuChain).levels):
+        for n, item in enumerate(level.items):
+            if item is not None and item.plain == label and n in level.rows:
+                x, y, w, h = level.rows[n]
+                return x + w // 2, y + h // 2
+    raise AssertionError(f"no open menu row {label!r}")
+
+
 def test_14_question_mark_explains_menu_entry_then_object_then_becomes_the_pointer():
     d = Driver().open_sample(4)
     d.key("Alt+f", "Down", "?")
@@ -663,13 +676,39 @@ def test_14_question_mark_explains_menu_entry_then_object_then_becomes_the_point
     d.key("Esc", "Esc", "Esc")
     d.click(*d.pixel_of("star")).explain_selected()          # ? is the help pointer, also with a selection
     assert d.app.stack.top.title.startswith("POLYGON")
-    d.key("Esc").key("Ctrl+a")
+    d.key("Esc").key("Ctrl+a")                               # the keys work as usual under the help pointer
+    assert isinstance(d.app.stack.top, HelpPointer) and len(d.session.selection) > 1
+    d.key("?")                                               # ? puts the help pointer away
+    assert d.app.stack.top is d.app.editor
     d.session.select(())
     d.key("?")
     assert isinstance(d.app.stack.top, HelpPointer)
     d.click(*d.pixel_of("rect"))
     assert isinstance(d.app.stack.top, HelpBox) and d.app.stack.top.title == "RECTANGLE"
     assert d.app.pointer_kind() == "help"
+    pointer, deck = d.app.stack.find(HelpPointer), d.session.deck
+    d.key("Esc", "Alt")                                      # the box; a tap leaves the bar visible
+    assert d.app.bar.visible and d.app.overlay and d.app.stack.top is pointer
+    d.key("f", "Down")                                       # File drops beneath the help pointer, and the keys walk it
+    menu = d.app.stack.find(BarMenu)
+    assert d.app.stack.top is pointer and d.app.pointer_kind() == "help"
+    d.click(*menu_row(d, "New deck"))                        # explained, not run, and the menu stays open
+    assert d.app.stack.top.title == "NEW DECK" and d.session.deck is deck and not menu.closed
+    d.key("Esc", "?")                                        # the box; with a menu open, ? explains its entry
+    assert d.app.stack.top.title == "NEW DECK"
+    d.key("Esc")                                             # the box
+    while menu.top.items[menu.top.selected].plain != "Export":
+        d.key("Down")
+    d.key("Right")                                           # its submenu opens by its key
+    sub = next(item for item in menu.top.items if item is not None)
+    d.click(*menu_row(d, sub.plain))                         # and a click on its entry explains it
+    assert isinstance(d.app.stack.top, HelpBox) and len(menu.levels) == 2
+    d.key("Esc", "Esc", "Esc")                               # the box, the submenu, the menu: back to the bar
+    assert menu.closed and d.app.bar.visible and d.app.stack.top is pointer
+    d.key("Esc", "r")                                        # the bar; a tool key works as usual
+    assert d.session.tool == "rect" and d.app.stack.top is pointer
+    d.key("Ctrl+o")                                          # a key that opens a dialog puts the help pointer away
+    assert isinstance(d.app.stack.top, FileDialog) and d.app.stack.find(HelpPointer) is None
 
 
 def test_14_help_too_long_for_the_screen_scrolls_by_the_wheel_and_the_keys():

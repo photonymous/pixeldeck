@@ -10,6 +10,7 @@ import pytest
 from pixeldeck.doc.style import NO_COLOR
 from pixeldeck.editor.pickers.color import (CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, ColorPicker, DrawingColorsPicker,
                                             ShapeColorPicker, hsv_rgb, none_swatch)
+from pixeldeck.editor.menus import ContextMenu
 from pixeldeck.editor.pickers.outline import OutlineBox
 from pixeldeck.editor.pickers.text import TextBox
 from pixeldeck.pixels import font as fonts
@@ -116,6 +117,16 @@ def test_the_help_pointer_explains_the_heading():
     hx, hy, _w, _h = head_box(p.box)
     assert d.app.thing_at(hx + 50, hy + 3)[0] == "box.heading"
     assert d.app.thing_at(hx + 50, hy + 40)[0] == "picker.color"
+    d = Driver().open_sample(4).key("?")
+    d.right_click(*d.pixel_of("rect"))                  # the right-click menu opens beneath the help pointer
+    menu = d.app.stack.find(ContextMenu)
+    assert type(d.app.stack.top).__name__ == "HelpPointer" and d.app.pointer_kind() == "help"
+    d.app.frame()
+    x, y = menu.box[:2]
+    hx, hy, _w, _h = menu.heading()
+    d.click(hx + 20, hy + 3)                            # its heading is explained, not dragged
+    assert type(d.app.stack.top).__name__ == "HelpBox"
+    assert menu.box[:2] == (x, y) and not menu.closed
 
 
 # -- 6. the dialogs move by their headings too ----------------------------------------------
@@ -707,7 +718,7 @@ def test_a_help_boxs_heading_drags_it_off_what_it_covers_and_it_stays_open():
     assert box.box[:2] == (x + dx, y + dy)                      # and drawn there
     d.click(x + dx + w // 2, y + dy + h // 2)
     assert d.app.stack.top is box                               # a click in it is still a click on it
-    d.key("Esc")
+    d.key("Esc", "Esc")                                         # the box, then the help pointer
     box2 = help_on(d, "circle")
     assert box2.box[:2] == (x, y)                               # opens by what it explains again
     assert "help" not in "".join(d.app.box_spots)

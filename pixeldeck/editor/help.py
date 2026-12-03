@@ -1,8 +1,9 @@
 """Help: `?` explains whatever is in front of the user.
 
-A menu is open: the highlighted entry (or the menu). No menu, an object
-selected: that object. Nothing selected: the pointer becomes the help
-pointer, and the first thing clicked explains itself.
+A menu is open: the highlighted entry (or the menu). No menu is open,
+whether or not something is selected: the pointer becomes the help
+pointer, and a left click explains what it is on. While the help pointer
+is out, the keys work as usual (`HelpPointer`).
 
 The words are in one plain text file, `pixeldeck/data/help/help.txt`:
 
@@ -23,7 +24,7 @@ from __future__ import annotations
 import os
 from typing import Dict, List, Optional, Tuple
 
-from ..pixels.events import LEFT, Key, MouseDown, MouseMove, MouseUp
+from ..pixels.events import LEFT, RIGHT, Key, MouseDown, MouseMove, MouseUp
 from ..pixels.geom import inside
 from ..pixels.surface import H, W
 from ..ui import theme as T
@@ -211,8 +212,18 @@ POINTER_HINT = [("Click", "explain"), SEARCH, ("Esc", "cancel")]
 
 
 class HelpPointer(Layer):
-    """The mouse as a question mark: the first thing clicked explains itself."""
+    """The mouse as a question mark: a left click explains whatever it is
+    on. The keys are not its (`in_front` off): every key does what it
+    always does, so the menu bar and the menus work as usual, and a click
+    on a menu's entry explains that entry (menus open beneath it,
+    ui/layers.py). It keeps three keys: `/` searches help, and `Esc` and
+    `?` put it away, unless a menu has the keys. A right-click opens the
+    right-click menu, whatever the tool; with a menu open, it explains,
+    as a left click does. The wheel works as usual."""
     needs_pointer = True
+    modal = False
+    in_front = False
+    stays_on_top = True
 
     pointer = "help"
     is_help = True
@@ -222,17 +233,34 @@ class HelpPointer(Layer):
         self.help = help_
         self.box_open = False
 
+    @property
+    def ed(self):
+        return self.help.ed
+
     def handle(self, ev) -> bool:
+        stack = self.ed.app.stack
         if isinstance(ev, Key):
-            if ev.key == "Esc":
-                self.close()
-            elif ev.key == "/":
+            if ev.key == "/":
                 self.help.search()
-            return True
+                return True
+            if ev.key in ("Esc", "?") and stack.front is self.ed:
+                self.close()
+                return True
+            return False                         # the key goes to what is beneath: the editor, or a menu
         if isinstance(ev, MouseDown):
-            self.help.explain_at(ev.x, ev.y, under=self)
+            if ev.button == RIGHT and stack.front is self.ed:
+                self.ed.open_context_menu(ev.x, ev.y)
+            elif ev.button in (LEFT, RIGHT):
+                self.help.explain_at(ev.x, ev.y, under=self)
             return True
-        return isinstance(ev, MouseUp)
+        if isinstance(ev, MouseMove):
+            # A menu beneath follows the pointer (its highlight, the bar's
+            # menus); the slide does not: nothing on it is hovered or drawn.
+            for layer in stack.beneath(self):
+                if layer is self.ed or layer.handle(ev) or layer.modal:
+                    break
+            return True
+        return isinstance(ev, MouseUp)           # the wheel goes on, to a menu or the slide
 
     def draw(self, c, ctx=None) -> None:
         """Nothing of its own: its hint line is the editor's (Editor.hint),
@@ -252,7 +280,16 @@ class Help:
     def __init__(self, ed):
         self.ed = ed
 
+    def active_pointer(self) -> Optional[HelpPointer]:
+        """The help pointer, if it is out."""
+        return self.ed.app.stack.find(HelpPointer)
+
     def open_box(self, x, y, title, text, keys, w=HELP_W, pointer="arrow", under=None):
+        """A box of help. While the help pointer is out, the box is over
+        it: a click away from the box explains what it is on."""
+        out = self.active_pointer()
+        if out is not None:
+            under, pointer = under or out, "help"
         box = HelpBox(x, y, title, text, keys, w, pointer)
         box.under = under
         box.ed_help = self

@@ -10,6 +10,12 @@ chooser that is kept open (`beside`). The slide around it stays live, and
 the keys are the editor's until the chooser is given them. So "what is in
 front" (`Stack.front`: who has the keys, whose hints and readout show) is
 not always what is on top (`Stack.top`: what was opened last).
+
+The help pointer stays on top while it is out (`stays_on_top`), but the
+keys are not its: they go to what is beneath it. A menu opened from the
+keys then opens beneath the help pointer (`under_help`), so that a click
+on one of its entries explains that entry. Help opens over it, and
+anything else that opens closes it first.
 """
 
 from __future__ import annotations
@@ -31,6 +37,8 @@ class Layer:
     beside = False                       # kept open beside the editor now: the slide around it stays live
     in_front = True                      # is it in front of what is beneath it: do the keys come to it?
     sets_aside = False                   # while it is open, what is kept open `beside` the editor is hidden
+    stays_on_top = False                 # what opens while it is open opens beneath it, or closes it (the help pointer)
+    under_help = False                   # it opens beneath a layer that `stays_on_top` (a menu, under the help pointer)
 
     def __init__(self):
         self.closed = False
@@ -68,6 +76,19 @@ class Stack:
         self.layers: List[Layer] = []
 
     def push(self, layer: Layer) -> Layer:
+        """Open a layer on top. While a layer that `stays_on_top` is open,
+        help opens over it, a layer that opens `under_help` opens just
+        beneath it, and anything else closes it, and whatever is open over
+        it, before opening on top."""
+        self.prune()
+        on_top = next((l for l in reversed(self.layers) if l.stays_on_top), None)
+        if on_top is not None and not layer.is_help:
+            if layer.under_help:
+                self.layers.insert(self.layers.index(on_top), layer)
+                return layer
+            for open_layer in [on_top] + self.above(on_top):
+                open_layer.close()
+            self.prune()
         self.layers.append(layer)
         return layer
 
@@ -81,13 +102,19 @@ class Stack:
 
     @property
     def front(self) -> Optional[Layer]:
-        """The layer in front: the top one, not counting one that is kept
-        open beside the editor while the keys are not its."""
+        """The layer in front: the top one, not counting one whose keys
+        go to what is beneath it (a chooser kept open beside the editor,
+        while the keys are not its; the help pointer)."""
         self.prune()
         for layer in reversed(self.layers):
             if layer.in_front:
                 return layer
         return None
+
+    def beneath(self, layer: Layer) -> List[Layer]:
+        """The layers this one was opened over, the nearest first."""
+        self.prune()
+        return list(reversed(self.layers[:self.layers.index(layer)])) if layer in self.layers else []
 
     def above(self, layer: Layer) -> List[Layer]:
         """The layers opened over this one."""
