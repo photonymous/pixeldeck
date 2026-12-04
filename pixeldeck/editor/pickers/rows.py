@@ -1,8 +1,10 @@
 """What the boxes of rows share (Outline, Text style, Playback, Replace
 color): one row for each value, the row that has the keys blue. Up and
 Down (or Tab) choose a row, Left and Right step along it, a row's hot
-letter jumps to it, and a click on a choice chooses it. Only what was
-changed is set, and the keys the box takes are listed at its foot.
+letter jumps to it, and a click on a choice chooses it. A click on a
+color's swatch opens the color chooser, and a click on its hex code opens
+the chooser with the hex code being typed. Only what was changed is set,
+and the keys the box takes are listed at its foot.
 """
 
 from __future__ import annotations
@@ -15,10 +17,12 @@ from ...ui import theme as T
 from ...ui.boxtext import BODY, FIELD_H, PAD, TEXT_DY, box_foot, box_panel, fit_moved, font, foot_h, label, swatch, text_w
 from ...ui.widgets import index_by_hot_letter
 from .base import Picker
+from .color import type_hex_over
 
 TOP = BODY                    # the first row's top, down from the box's
 ROW_STEP = 11                 # from one row to the next
 CELL_H = FIELD_H              # a row's cells, and its name's blue
+HEX = "hex"                   # the choice that is a color row's hex code
 
 
 def hex_of(color) -> str:
@@ -138,7 +142,9 @@ class RowsBox(Picker):
         for (row, n), box in self.cells.items():
             if inside(box, ev.x, ev.y) and not self.is_gray(row):
                 self.row = self.rows.index(row)
-                self.click(row, n)
+                self.click(row, 0 if n == HEX else n)
+                if n == HEX:
+                    type_hex_over(self)
                 return
         n = self.row_at(ev.y)
         if 0 <= n < len(self.rows) and ev.x < self.box[0] + self.name_reach() and not self.is_gray(self.rows[n]):
@@ -152,11 +158,13 @@ class RowsBox(Picker):
         self.cells[key] = cell
 
     def color_cell(self, c, row: str, cx: int, ry: int, color) -> None:
-        """A row whose choice is a color: its swatch and its hex value."""
+        """A row whose choice is a color: its swatch, choice 0, and its hex
+        value, choice `HEX`."""
         swatch(c, cx + 1, ry + 1, color, CELL_H - 2)
         text = hex_of(color)
         c.text(cx + 12, ry + TEXT_DY, text, font(), T.TEXT)
-        self.cells[(row, 0)] = (cx, ry, 12 + text_w(text), CELL_H)
+        self.cells[(row, 0)] = (cx, ry, 11, CELL_H)
+        self.cells[(row, HEX)] = (cx + 11, ry, 1 + text_w(text), CELL_H)
 
     def paint(self, c, x: int, y: int):
         w, h = self.size()

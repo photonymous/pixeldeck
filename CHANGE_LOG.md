@@ -5,16 +5,18 @@ messages have the details.
 
 ## Unreleased
 
-- The Pencil and "Select pixels" brush each have a new 2x2 tip.
-- The keys now work as usual while the help pointer is active.
-- File > Open recent has a new Clear recent entry that empties the list.
-- Returning to a slide also restores any selections, unless something else
-  was selected in the meantime.
-- In the Text style and Outline boxes, Space on the Color or Font row
-  opens that row's chooser.
-- For contributors: `./check` now runs a short benchmark before the tests
-  and scales its time limits to the machine's speed and the number of
-  processes.
+- New 2x2 tip size for the Pencil and the Select pixels Brush.
+- The keys work normally while the help pointer is active.
+- New File > Open recent > Clear recent entry.
+- Returning to a slide selects the objects that were selected there.
+- Space on a Color row opens the color chooser, and Space on the Font
+  row opens the font picker.
+- `C`, Tools > Colors... and Interior > Color... open the same color
+  chooser, which can stay open while you work.
+- The drawing colors are also the colors of the next object.
+- More clicks work in the Gradient box and on hex codes.
+- The slide can be zoomed while a box is open.
+- For contributors: `./check` scales its time limits to the machine.
 
 ## 0.1.0 (December 2, 2026)
 

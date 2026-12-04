@@ -1,5 +1,5 @@
 """The color chooser (`ColorPicker`), and one opened over another box
-(`sub_color`)."""
+(`color_over`, `sub_color`)."""
 
 from __future__ import annotations
 
@@ -8,51 +8,142 @@ from ....doc.style import NO_COLOR, rgba
 from ....pixels.events import LEFT, RIGHT, Key, MouseDown, MouseMove, MouseUp
 from ....pixels.geom import clamp, inside
 from ....ui import theme as T
-from ....ui.boxtext import (FIELD_H, OK_LINE, PAD, box_foot, box_panel, checker, cursor, fit_moved, font, foot_h,
-                            hints, hints_w, text_w)
+from ....ui.boxtext import (FIELD_H, GAP, OK_LINE, PAD, box_foot, box_panel, checker, cursor, fit_moved, font,
+                            foot_h, hints, hints_w, swatch, text_w)
 from ....ui.parts import Part, Parts
 from ..base import Picker
 from ..screen import PickFromScreen
-from .draw import draw_hsv, draw_swatch_row, draw_values, row_name
-from .layout import (CUSTOM, EYEDROPPER_LINE, HEX_MAX, NONE_CHANNEL, NO_COLOR_KEY, RADIOS_Y, SWATCHES,
-                     SWATCH_STEP, SWATCH_Y, W_, hex_field, hs_box, none_ring, sample_spot, strip_box,
-                     swatches_frame, value_field)
+from .draw import draw_hsv, draw_keep, draw_sample, draw_swatch_row, draw_values, row_name, sample_masks
+from .keep import KeepOpen
+from .layout import (BODY_H, CUSTOM, EYEDROPPER_LINE, HEX_MAX, NONE_CHANNEL, NO_COLOR_KEY, PAIR_FRAME, PAIR_SIZE,
+                     SAMPLE, SWATCHES, SWATCH_STEP, SWATCH_Y, W_, hex_field, hs_box, keep_box, none_ring, pair_squares,
+                     sample_spot, strip_box, swatches_frame, value_field)
 from .model import HEX_DIGITS, hex_text, hsv_rgb, rgb_hsv, typed_color
-from .parts import HSField, Strip, Swatches, Values
+from .parts import HSField, Pair, Strip, Swatches, Values
+from .targets import Target, one_color
 
 
-class ColorPicker(Picker):
+class ColorPicker(KeepOpen, Picker):
+    """The color chooser. It edits a target (targets.py) that has one
+    color or two, in one of three forms:
+
+    * one color, shown as one square;
+    * the two drawing colors, shown as two overlapping squares: the
+      foreground in front, the background behind. The keys change the
+      square ringed in yellow. A click on a square rings it, and so do
+      Left and Right while the squares have the keys (`Pair`, a Tab stop
+      after the alpha strip);
+    * a shape's outline and interior, shown as a sample of the shape
+      (`draw_sample`). `O`, `I`, and a click on the outline or inside the
+      sample select the color that the keys change; the heading names it.
+      Only the colors that were changed are set. Either color may be None
+      (a hollow shape's interior), and it stays None unless it is changed.
+
+    With two colors, the left button sets the selected color, and the
+    right button selects the second color and sets it, on the rectangle,
+    the strips, the swatches, the no color swatch and with the eyedropper.
+    The heading, the ring and the values therefore always show the color
+    that the mouse changes. The target remembers the color the user
+    selects (`select`), for the next chooser. `X` swaps the two colors.
+    With one color, both buttons set it. The colors changed join the most
+    recent colors, the color changed last first."""
+
     help_name = "picker.color"
     help_title = "COLOR CHOOSER"
-    two_buttons = False          # does the right button choose a color too?
 
-    def __init__(self, ed, title: str, color, at, apply: Optional[Callable] = None,
-                 done: Optional[Callable] = None, cancel: Optional[Callable] = None):
-        """`color` None: there is no color now (a hollow shape's fill, from a
-        deck saved with one). The chooser then starts fully see-through, and
-        Enter with nothing changed leaves it as it was."""
-        super().__init__(ed, at, apply, done, cancel)
-        self.title = title
-        self.unset = color is None           # nothing there, and nothing chosen yet
-        self.color = rgba(color) if color is not None else NO_COLOR
+    def __init__(self, ed, target: Target, at, find: Optional[Callable[[], Target]] = None):
+        """`find`: the function that finds the target afresh. A chooser
+        given one offers Keep open, and kept open, it follows that target."""
+        super().__init__(ed, at)
+        self.find = find
         self.channel = 0
         self.field, self.values, self.swatches = HSField(self), Values(self), Swatches(self)
         self.strips = (Strip(self, 0), Strip(self, 1))
-        self.parts = Parts(self.color_parts() + [self.swatches], ed.app.now)
-        self._hsv = (0, 0, 255) if self.color == NO_COLOR else rgb_hsv(self.color)   # the chooser's own, so
-        self._hsv_rgb = tuple(self.color[:3])   # that a step the 8 bits round away still moves the ring
+        self.pair_part = Pair(self)          # a Tab stop of its own, after the alpha strip, where it sits
         self.hidden = False             # stepped aside for pick from screen
         self.box = (0, 0, W_, 0)
         self.dragging: Optional[Part] = None     # the rectangle or a strip, while one is dragged
         self.typed: Optional[str] = None     # the hex code being typed in the heading, if one is
         self.value: Optional[Tuple[int, str]] = None   # (channel, digits) while a value is typed
-        self.before_typing = self.color
-        self.start = None if self.unset else self.color    # what there was, to tell if it was changed
         self.editing: Optional[int] = None   # the custom slot that follows the color, if one does
-        self.unset_before_typing = self.unset
+        self.start_keep()
+        self.parts: Optional[Parts] = None
+        self.aim(target)
+        self._hsv = (0, 0, 255) if self.color == NO_COLOR else rgb_hsv(self.color)   # the chooser's own, so
+        self._hsv_rgb = tuple(self.color[:3])   # that a step the 8 bits round away still moves the ring
+        self.before_typing, self.unset_before_typing = self.color, self.unset
+        if self.keeps and ed.app.keeps_colors:   # checked the last time: it opens kept open, with the keys
+            self.keep_open(True)
+
+    @classmethod
+    def single(cls, ed, title: str, color, at, apply: Optional[Callable] = None, done: Optional[Callable] = None,
+               cancel: Optional[Callable] = None):
+        """A chooser of one color. `color` None: there is no color now (a
+        hollow shape's interior, from a deck saved with one). The chooser
+        then starts fully transparent, and Enter with nothing changed
+        leaves the color as it was."""
+        return cls(ed, one_color(title, color, apply, done, cancel), at)
+
+    def aim(self, target: Target, which: Optional[int] = None) -> None:
+        """The chooser edits `target` from now on, with color `which`
+        selected for the keys (None: the target's own choice). The part
+        that has the keys keeps them, if the new form has that part."""
+        self.target = target
+        self._apply, self._done, self._cancel = target.apply, target.done, target.cancel
+        self.form, self.kind, self.titles = target.form, target.kind, target.titles
+        self.held = [rgba(c) if c is not None else None for c in target.colors]
+        self.starts = list(self.held)        # the colors when it last came to rest, to tell which were changed
+        self.touched = set()                 # the indexes of the colors that were changed
+        focus = self.parts.focus if self.parts is not None else None
+        self.parts = Parts(self.form_parts(), self.ed.app.now)
+        if focus in self.parts.parts:
+            self.parts.at = self.parts.parts.index(focus)
+        self.which = -1
+        self.choose(target.which if which is None or which >= len(self.held) else which)
+
+    def form_parts(self) -> list:
+        """The parts that take the keys, in Tab order."""
+        if self.form == "pair":
+            return [self.field, *self.strips, self.pair_part, self.values, self.swatches]
+        return self.color_parts() + [self.swatches]
+
+    @property
+    def unset(self) -> bool:
+        """Is there no color, and none chosen yet?"""
+        return self.held[self.which] is None
 
     def chosen(self) -> tuple:
-        return (None,) if self.unset else (self.color,)
+        if self.form == "pair":
+            return (self.held[0], self.held[1], self.which)
+        if self.form == "shape":
+            return (self.held[0], self.held[1], frozenset(self.touched))
+        return (self.held[0],)
+
+    def choose(self, which: int) -> None:
+        """The keys and the mouse change color `which` (0 or 1) from now on.
+        Selecting the other color ends editing a custom slot."""
+        if which != self.which:
+            self.end_editing()
+        self.which = which
+        now = self.held[which]
+        self.color = now if now is not None else NO_COLOR
+        self.title = self.titles[which]
+        self.put()
+
+    def select(self, which: int) -> None:
+        """The user selects color `which`: with `O` or `I`, a click on the
+        sample or a square, the arrows on the squares, or the right button.
+        The target remembers it (`Target.remember`)."""
+        self.choose(which)
+        self.target.remember(which)
+
+    def swap(self) -> None:
+        """`X`: the two colors change places."""
+        self.end_editing()
+        self.held.reverse()
+        self.touched = {0, 1}
+        self.choose(self.which)
+        self.changed()
 
     def color_parts(self) -> list:
         """The parts that mix the color, in Tab order: the rectangle, the
@@ -163,14 +254,15 @@ class ColorPicker(Picker):
             self.ed.session.set_custom(slots)
 
     def used(self) -> list:
-        """The colors chosen, the one chosen last first."""
-        return [] if self.unset or self.color == self.start else [self.color]
+        """The colors changed, the color changed last first. They join the
+        deck's most recent colors once they are used (`Session.colors_chosen`):
+        at once, for an object's color."""
+        order = (self.which, 1 - self.which) if len(self.held) == 2 else (0,)
+        return [self.held[i] for i in order if self.held[i] is not None and self.held[i] != self.starts[i]]
 
-    def ok(self) -> None:
-        """The colors chosen join the deck's most recent ones once they are
-        used (`Session.colors_chosen`): at once, for an object's color."""
-        self.ed.session.colors_chosen(self.used())
-        super().ok()
+    def changed(self) -> None:
+        super().changed()
+        self.put()
 
     @property
     def typing(self) -> bool:
@@ -180,7 +272,8 @@ class ColorPicker(Picker):
     def set(self, color) -> None:
         color = rgba(color)
         if color != self.color or self.unset:
-            self.color, self.unset = color, False
+            self.color = self.held[self.which] = color
+            self.touched.add(self.which)
             self.follow_custom()
             self.changed()
 
@@ -192,7 +285,12 @@ class ColorPicker(Picker):
         self.set((r, g, b, self.color[3] or 255))
 
     def take(self, color, button: int = LEFT) -> None:
-        """A color picked from the screen (see `set_rgb`)."""
+        """A color picked from the screen (see `set_rgb`). With two colors,
+        the left button sets the selected color, and the right button
+        selects the second color and sets it. Kept open, the keys stay the
+        chooser's, as they were for `E`."""
+        if len(self.held) == 2 and button != LEFT:
+            self.select(1)
         self.set_rgb(*color[:3])
 
     def no_color(self) -> None:
@@ -220,7 +318,39 @@ class ColorPicker(Picker):
         else:
             self.set(tuple(col))
 
-    def handle(self, ev) -> bool:
+    def handle_own(self, ev) -> bool:
+        """An event that is the chooser's own: every event while it is not
+        kept open. What only some forms do comes first: the check box, and a
+        click on the sample. With two colors, the right button on the
+        rectangle, a strip, a swatch or the no color swatch selects the
+        second color, which it then sets."""
+        if self.typing and isinstance(ev, Key):
+            return self.handle_mix(ev)
+        if self.hidden:
+            return False                     # stepped aside for pick from screen
+        if isinstance(ev, MouseDown) and self.typing:
+            self.stop_all_typing()
+        if isinstance(ev, MouseDown) and ev.button == LEFT and self.keeps and inside(self.keep_box(), ev.x, ev.y):
+            self.keep_open(not self.kept)    # clicked, the chooser has the keys, checked or not
+            self.pressed = self.kept
+            return True
+        if isinstance(ev, MouseDown) and inside(self.box, ev.x, ev.y) and not self.grabs(ev.x, ev.y):
+            part = self.sample_part(ev.x, ev.y)
+            if part is not None:
+                self.select(part)
+                if self.form == "pair":
+                    self.focus_on(self.pair_part)
+                return True
+            self.place_parts()
+            if len(self.held) == 2 and ev.button != LEFT and (any(part.contains(ev.x, ev.y) for part in [self.field, *self.strips])
+                                        or self.swatches.at(ev.x, ev.y) is not None
+                                        or self.on_none_swatch(ev.x, ev.y)):
+                self.select(1)
+        return self.handle_mix(ev)
+
+    def handle_mix(self, ev) -> bool:
+        """What every form does: typing a hex code or a value, the no color
+        swatch, `Ctrl+V`, and then what every box does (`Dialog.handle`)."""
         if self.hidden:
             return False
         if isinstance(ev, Key) and self.typed is not None:
@@ -251,7 +381,7 @@ class ColorPicker(Picker):
         if isinstance(ev, Key) and ev.key == "?" and self.on_none():
             self.ed.help.about("picker.no_color", "NO COLOR", *self.help_at())    # help for what the keys are on
             return True
-        return super().handle(ev)
+        return Picker.handle(self, ev)
 
     def on_none(self) -> bool:
         """Are the keys on the no color swatch?"""
@@ -345,7 +475,8 @@ class ColorPicker(Picker):
     def back_to_before_typing(self) -> None:
         """Esc while typing: the color there was, and no color if there was none."""
         self.set(self.before_typing)
-        self.unset = self.unset_before_typing
+        if self.unset_before_typing:
+            self.held[self.which] = None
 
     def type_key(self, ev: Key) -> None:
         """While a hex code is typed: its digits, Backspace, Enter (typing
@@ -375,8 +506,8 @@ class ColorPicker(Picker):
     @property
     def focus(self) -> str:
         """The name of the part that has the keys: "field", "brightness",
-        "alpha", "values", "swatches" (or "pair", the drawing colors'
-        squares; "which", the shape's buttons)."""
+        "alpha", "values", "swatches", or "pair", the drawing colors'
+        squares."""
         return self.parts.focus.name
 
     def key(self, ev: Key) -> None:
@@ -384,7 +515,13 @@ class ColorPicker(Picker):
         that mixes the color has the keys (it types in the box chosen in the
         row of values); Tab and the arrows are its parts'."""
         k = ev.key
-        if k == "#":
+        if len(self.held) == 2 and ev.letter == "X" and not ev.ctrl:
+            self.swap()
+        elif self.form == "shape" and ev.letter in ("O", "I") and not ev.ctrl:
+            self.select(0 if ev.letter == "O" else 1)
+        elif self.keeps and ev.letter == "K" and not ev.ctrl:
+            self.keep_open(not self.kept)
+        elif k == "#":
             self.start_typing()
         elif k in ("+", "=") and not ev.ctrl:
             self.store_custom()
@@ -414,11 +551,20 @@ class ColorPicker(Picker):
         elif isinstance(ev, MouseUp):
             self.dragging = None
 
-    def lit(self, part) -> bool:
-        """Does this part show that it has the keys?"""
-        return self.parts.lit(part)
-
-    asleep = False               # kept open, the keys are the slide's (`DrawingColorsPicker`)
+    def sample_part(self, x: int, y: int) -> Optional[int]:
+        """The color whose part of the sample is at (x, y): a drawing color's
+        square, or a shape's outline (0) or interior (1). None elsewhere."""
+        if self.form == "pair":
+            for which, (sx, sy) in enumerate(pair_squares(*self.box[:2])):
+                if sx - 1 <= x <= sx + PAIR_SIZE and sy - 1 <= y <= sy + PAIR_SIZE:
+                    return which
+            return None
+        if self.form != "shape":
+            return None
+        px, py = (n + 1 for n in sample_spot(*self.box[:2]))
+        if not (px - 1 <= x <= px + SAMPLE and py - 1 <= y <= py + SAMPLE):
+            return None
+        return 1 if (x - px, y - py) in sample_masks(self.kind)[1] else 0      # the thin line is the interior's
 
     # -- how it is laid out and drawn --------------------------------------------------------
     def key_line(self) -> list:
@@ -433,12 +579,32 @@ class ColorPicker(Picker):
         return keys + ([("Tab", "next")] if self.typed is None else [])    # Tab does nothing in a hex code
 
     def foot_lines(self) -> list:
-        """Its lines of keys."""
-        return [self.key_line(), list(EYEDROPPER_LINE) + [NO_COLOR_KEY], list(OK_LINE)]
+        """Its lines of keys. Kept open, one line, which holds the check
+        box and `keep_keys`. Otherwise, a chooser that offers Keep open has
+        the check box first, where it stays when it is checked, with E and
+        # beside it (`paint_extras`); then the active part's keys; then the
+        lines of the form; then Enter, Esc and `?`. Without the check box,
+        E and # have a line of their own after the part's keys, and with
+        one color, N joins them."""
+        if self.kept:
+            return [[]]
+        if self.form == "pair":
+            form = [[("Right-click", "background"), ("X", "swap")]]
+        elif self.form == "shape":
+            form = [[("O", "outline"), ("I", "interior"), ("X", "swap")], [("Right-click", "interior"), NO_COLOR_KEY]]
+        else:
+            form = []
+        if self.keeps:
+            return [[], self.key_line()] + form + [list(OK_LINE)]
+        eyedropper = list(EYEDROPPER_LINE) + ([NO_COLOR_KEY] if self.form == "one" else [])
+        return [self.key_line(), eyedropper] + form + [list(OK_LINE)]
+
+    def keep_box(self):
+        return keep_box(self.box, len(self.foot_lines()))
 
     def body_h(self) -> int:
         """Its height down to the rule above its keys."""
-        return RADIOS_Y
+        return BODY_H
 
     def size(self):
         return W_, self.body_h() + foot_h(self.foot_lines())
@@ -492,16 +658,48 @@ class ColorPicker(Picker):
         return (x, y, w, h)
 
     def paint_sample(self, c, x: int, y: int, lit) -> None:
-        """The preview: one square of the color."""
+        """The preview: one square of the color; two overlapping squares for
+        the drawing colors, the foreground in front and the selected one
+        ringed in yellow; or a sample of the shape, its interior inside a
+        ring of its outline (the heading names the color selected)."""
+        if self.form == "pair":
+            if lit == "pair":                # the squares have the keys: framed in blue, as the swatches are
+                fx, fy, fw, fh = PAIR_FRAME
+                c.frame(x + fx, y + fy, fw, fh, T.SEL)
+            (fgx, fgy), (bgx, bgy) = pair_squares(x, y)
+            swatch(c, bgx, bgy, self.held[1], PAIR_SIZE, selected=self.which == 1, ring=T.HOT)
+            swatch(c, fgx, fgy, self.held[0], PAIR_SIZE, selected=self.which == 0, ring=T.HOT)
+            return
         px, py = sample_spot(x, y)
         checker(c, px, py, 25, 25, 3)
-        c.fill_rect(px, py, 25, 25, self.color)
+        if self.form == "shape":
+            draw_sample(c, self.kind, px + 1, py + 1, self.held[0], self.held[1])
+        else:
+            c.fill_rect(px, py, 25, 25, self.color)
         c.frame(px - 1, py - 1, 27, 27, T.EDGE)
 
     def paint_extras(self, c, x: int, y: int, w: int, h: int, lit, ink, before_foot: bool) -> None:
-        """What a chooser has besides (drawn before its keys, and after)."""
+        """Drawn after the keys: the Keep open check box on the first line
+        of keys, and after it E and # (not kept open) or `keep_keys` at the
+        right (kept open)."""
+        if before_foot or not self.keeps:
+            return
+        spot = keep_box((x, y, w, h), len(self.foot_lines()))
+        draw_keep(c, spot, self.kept, ink)
+        if not self.kept:
+            hints(c, spot[0] + spot[2] + GAP, spot[1] + 1, EYEDROPPER_LINE)
+        elif self.keep_keys():
+            keys = self.keep_keys()
+            hints(c, x + w - 5 - hints_w(keys), spot[1] + 1, keys)
 
     def draw(self, c, ctx=None) -> None:
+        """Kept open, the chooser is hidden while it is set aside, and it
+        shows its target as it is now while the keys are the slide's."""
+        if self.kept:
+            if self.aside:
+                return
+            if self.asleep:
+                self.follow()
         if self.hidden:
             return
         super().draw(c, ctx)
@@ -526,18 +724,28 @@ class ColorPicker(Picker):
         first, last = value_field(bx, by, 0), value_field(bx, by, 3)
         self.values.box = (first[0] - 5, first[1], last[0] + last[2] - first[0] + 5, FIELD_H)
         self.swatches.box = swatches_frame(bx, by, bw)
+        fx, fy, fw, fh = PAIR_FRAME
+        self.pair_part.box = (bx + fx, by + fy, fw, fh)
 
     def regions(self):
-        if self.hidden:
+        if self.hidden or (self.kept and self.aside):
             return []
         return [(none_ring(*self.box[:2]), "picker.no_color")] + super().regions()
+
+
+def type_hex_over(box: Picker) -> None:
+    """A click on a hex code in `box` opened the color chooser over the
+    box: the chooser starts with the hex code being typed, as `#` starts it."""
+    top = box.ed.app.stack.top
+    if isinstance(top, ColorPicker) and top is not box:
+        top.start_typing()
 
 
 def color_over(box: Picker, title: str, current, apply: Callable, cancel: Callable) -> None:
     """The color chooser over another box (`Picker.over`), for one of its
     colors: `apply(color)` as the color changes, `cancel()` on Esc, to put
     back what there was."""
-    box.ed.app.stack.push(ColorPicker(box.ed, title, current, box.over(), apply, cancel=cancel))
+    box.ed.app.stack.push(ColorPicker.single(box.ed, title, current, box.over(), apply, cancel=cancel))
 
 
 def sub_color(picker: Picker, title: str, current, put: Callable) -> None:

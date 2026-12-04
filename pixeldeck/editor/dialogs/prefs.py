@@ -96,7 +96,7 @@ class PreferencesBox(Dialog):
             app.set_bars(self.chosen_bars)
 
         start = tuple(app.bars_color()) + (255,)
-        app.stack.push(BarsColorPicker(self.ed, "BAR COLOR", start, app.picker_at(),
+        app.stack.push(BarsColorPicker.single(self.ed, "BAR COLOR", start, app.picker_at(),
                                        apply=lambda color: app.set_bars(tuple(color[:3])), done=done, cancel=cancel))
 
     def bars_chosen(self, was: int) -> None:

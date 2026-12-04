@@ -163,12 +163,12 @@ def test_5_a_rotated_rectangle_shows_no_arrowheads_its_style_took_over_from_a_li
 
 # -- 9 (2.7): one color chooser for a shape's outline and fill -----------------------------------
 def test_9_outline_and_fill_colors_of_a_shape_open_one_chooser_set_to_the_one_chosen():
-    from pixeldeck.editor.pickers.color import ShapeColorPicker
+    from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(4)
     rect = d.obj("rect")
     d.click(*d.pixel_of("rect")).key("Alt+o", "l", "c")       # Outline..., its color
     p = d.app.stack.top
-    assert isinstance(p, ShapeColorPicker) and p.which == 0 and p.color == rect.style.ink
+    assert isinstance(p, ColorPicker) and p.form == "shape" and p.which == 0 and p.color == rect.style.ink
     d.key("i")                                                # I: the interior
     assert p.which == 1 and p.color == rect.style.fill and p.title == "INTERIOR COLOR"
     d.key("Tab", "Tab", "Tab", "Down")                        # the row of values: red one less, on the fill only
@@ -198,13 +198,13 @@ def test_9_a_click_on_the_ring_or_the_inside_chooses_and_x_swaps_outline_and_fil
 
 
 def test_9_only_what_was_changed_is_set_on_several_shapes():
-    from pixeldeck.editor.pickers.color import ShapeColorPicker
+    from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(4)
     d.drag((183, 100), (312, 161))                            # three shapes
     objs = d.session.selected()
     assert len(objs) == 3 and len({o.style.fill for o in objs}) > 1
     d.key("Alt+o", "l", "c")
-    assert isinstance(d.app.stack.top, ShapeColorPicker)
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "shape"
     d.key("Right", "Enter", "Enter")                          # the outlines only
     after = {o.id: o.style for o in d.session.selected()}
     assert all(after[o.id].fill == o.style.fill for o in objs)
@@ -212,7 +212,7 @@ def test_9_only_what_was_changed_is_set_on_several_shapes():
 
 
 def test_9_a_line_a_text_and_a_mixed_selection_get_the_single_chooser():
-    from pixeldeck.editor.pickers.color import ColorPicker, ShapeColorPicker
+    from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(4)
     d.click(*d.pixel_of("arrow")).key("Alt+o", "l", "c")
     p = d.app.stack.top
@@ -220,7 +220,7 @@ def test_9_a_line_a_text_and_a_mixed_selection_get_the_single_chooser():
     d.key("Esc", "Esc").key("Ctrl+a", "Alt+o", "l", "c")      # a line among the shapes
     assert type(d.app.stack.top) is ColorPicker
     d.key("Esc", "Esc").key("r", "Esc", "Alt+o", "n", "c")           # the next rectangle's: the shape chooser
-    assert isinstance(d.app.stack.top, ShapeColorPicker)
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "shape"
 
 
 # -- 14 (2.11): a ↵ mark by a selected text or GIF ------------------------------------------------

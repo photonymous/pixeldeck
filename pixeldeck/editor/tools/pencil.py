@@ -100,7 +100,6 @@ class Stroke(Drag):
 
     def __init__(self, tool, ed, x: int, y: int, button: int, straight: bool = False):
         self.tool, self.button = tool, button
-        ed.session.pencil_last = "fg" if button == LEFT else "bg"
         pic = ed.session.selected_one(PIXELS)
         self.base = None          # the bitmap this stroke goes into, if any
         if pic is not None:

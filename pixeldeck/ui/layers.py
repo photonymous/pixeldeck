@@ -3,7 +3,8 @@
 The stack, bottom to top: the editor, then whatever is open (menu, submenu,
 picker, dialog, help box, title menu). An event goes to the top layer first
 and falls through until a layer uses it. A modal layer uses every event, so
-nothing beneath it sees any. `Esc` reaching a layer closes it.
+nothing beneath it sees any, except the events it lets through (`passes`):
+a box lets the slide be zoomed behind it. `Esc` reaching a layer closes it.
 
 One layer can stay open beside the editor instead of in front of it: a color
 chooser that is kept open (`beside`). The slide around it stays live, and
@@ -69,6 +70,10 @@ class Layer:
         the slide's?"""
         return False
 
+    def passes(self, ev) -> bool:
+        """Is `ev` for the layers beneath, although this layer is modal?"""
+        return False
+
 
 
 class Stack:
@@ -124,7 +129,7 @@ class Stack:
     def handle(self, ev) -> bool:
         self.prune()
         for layer in reversed(list(self.layers)):
-            if layer.closed:
+            if layer.closed or layer.passes(ev):
                 continue
             used = layer.handle(ev)
             self.prune()

@@ -20,7 +20,9 @@ The limits were set on the reference machine at 16 processes. Before the
 tests run, a short benchmark (devtools/bench.py) deals a fixed batch of
 work out among the same number of processes as the tests. It measures the
 processes' startup time, the time of one unit of work, and the time that
-the slowest process works. devtools/bench.json keeps the last five of each.
+the slowest process works. `check.bench` beside this script (out of the
+repository) keeps this machine's last five of each, and the tracked
+devtools/bench.json holds the reference machine's fixed medians.
 
 - The Quick tier's 30 ms limit for a single test is multiplied by this
   machine's median unit time divided by the reference machine's.
@@ -34,7 +36,7 @@ this script, kept out of the repository), sets the factor by hand instead:
     {"scale": 3}
 
 `PIXELDECK_CHECK_LABEL`, or `"label"` in `check.local`, gives this machine
-a readable name in devtools/bench.json.
+a readable name in `check.bench`.
 """
 
 import json
@@ -98,12 +100,12 @@ def measure_machine(n: int):
     try:
         bench.save(data)
     except OSError as e:
-        print(f"bench: cannot write {bench.FILE} ({e})")
+        print(f"bench: cannot write {bench.LOCAL} ({e})")
     units, batches = kept["unit_ms"], bench.batches(kept)
     my_unit, my_batch = bench.median(units), bench.median(batches)
     said = (f"bench: unit {my_unit:.2f} ms, batch {my_batch:.1f} ms "
             f"(medians of the last {len(units)} at {n} processes)")
-    ref = bench.reference(data)
+    ref = bench.reference()
     if ref is None:
         print(said + "; there is no reference result, so the limits are not scaled")
         return 1.0, 1.0

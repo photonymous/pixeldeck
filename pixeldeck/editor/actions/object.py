@@ -41,17 +41,6 @@ def ink_title(ed, prop: str) -> str:
     return "LINE COLOR" if ink_names(ed) == {"Line"} else "OUTLINE COLOR"
 
 
-def _colorable(ed) -> bool:
-    """Does `C` color the selection? While something with a color of its own
-    is selected (a line, a shape, a text) and the tool is not the Pencil or
-    the Floodfill tool, which draw in the drawing colors."""
-    return not ed.tool.paints and ed.objects.selection_color_kind() is not None
-
-
-# `C`: the selection's color (its key comes before Tools > Colors..., which
-# `C` opens when this does not apply). Shown beside Interior > Color..., which
-# does the same for a shape, and in the Text style box's keys.
-action("obj.color", "&Color...", "C", applies=_colorable, run=lambda ed: ed.objects.pick_selection_color())
 action("obj.order", "&Order", applies=_any, sub="order", run=lambda ed: None)
 action("obj.top", "Raise to &top", "}", **_ORDER, run=on_selection(ops.order, "top"))
 action("obj.raise", "&Raise", "]", **_ORDER, run=on_selection(ops.order, "up"))
@@ -82,7 +71,7 @@ action("obj.fill_menu", "I&nterior", needs=FILL, sub="fill", run=lambda ed: None
 action("obj.text", "Text &style...", needs=TEXT_INK, run=lambda ed: ed.objects.pick_text(), styles_next=True)
 action("obj.image", "&Image", needs=ORIGINAL_SIZE, sub="image", run=lambda ed: None)
 # Interior
-action("obj.fill", "&Color...", "C", bind=False, needs=FILL, run=lambda ed: ed.objects.pick_style_color("fill", FILL),
+action("obj.fill", "&Color...", "C", bind=False, needs=FILL, run=lambda ed: ed.objects.pick_color(interior=True),
        styles_next=True)
 action("obj.dither", "&Dither...", needs=DITHER, run=lambda ed: ed.objects.pick_dither(), styles_next=True)
 # A polygon's points and sides: gone into, as a text is typed in (`Editor.step_in`)

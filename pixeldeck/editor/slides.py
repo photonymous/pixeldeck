@@ -23,7 +23,7 @@ from .pickers.gradient import GradientPicker
 # begin with (the color chooser wants a heading). An image is chosen from a
 # file list instead (FileOps.background_dialog).
 BACKGROUND_PICKERS = {
-    "color": (ColorPicker, ("BACKGROUND",)),
+    "color": (ColorPicker.single, ("BACKGROUND",)),
     "dither": (DitherPicker, ()),
     "gradient": (GradientPicker, ()),
 }

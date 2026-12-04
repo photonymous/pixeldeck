@@ -6,9 +6,8 @@ One row for each, the rows a line or shape does not have left out. Up and
 Down (or Tab) choose a row, which is blue; Left and Right choose along it.
 A row's hot letter jumps to it, 1 to 6 set the width, and C (or a click
 on the color, or Space on the Color row) opens the color chooser over the
-box: for a rectangle,
-circle or closed polygon the shape chooser, which sets the fill too (as
-Interior > Color... does), so the two colors stay one chooser. Only what was changed
+box: for a rectangle, circle or closed polygon, the chooser shows the
+outline and the interior, so the two colors stay one chooser. Only what was changed
 is set: on several objects, changing the width leaves each one's dashes as
 they were. Enter keeps it all as one step; Esc puts it all back.
 """
@@ -23,7 +22,7 @@ from ...pixels.events import Key
 from ...pixels.geom import clamp
 from ...ui import theme as T
 from ...ui.boxtext import OK_LINE, TEXT_DY, font
-from .color import ShapeColorPicker, color_over
+from .color import ColorPicker, color_over, shape_colors
 from .rows import CELL_H, RowsBox
 
 WIDTH_CELL, LINE_CELL = 16, 24
@@ -106,8 +105,8 @@ class OutlineBox(RowsBox):
             def apply_both(outline, fill, touched):
                 self.set(**{k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1)) if n in touched})
 
-            self.ed.app.stack.push(ShapeColorPicker(self.ed, self.kind, ink, self.values["fill"], 0, self.over(),
-                                                    apply_both, cancel=cancel))
+            self.ed.app.stack.push(ColorPicker(self.ed, shape_colors(self.kind, ink, self.values["fill"], 0,
+                                                                     apply_both, cancel=cancel), self.over()))
             return
         color_over(self, self.color_title, ink, lambda col: self.set(ink=col), cancel)
 

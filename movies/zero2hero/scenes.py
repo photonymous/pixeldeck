@@ -319,10 +319,12 @@ def chart(sink):
     fill_color(t, ((x0 + x1) // 2, (y0 + y1) // 2), GOLD).beat(0.5)
     t.note("chart.q1", at="tr")
     t.beat(2.5)
+    t.key("r").beat(0.4)                            # the Rectangle tool returns to Select after each rectangle
     x0, y0, x1, y1 = BARS[1]
     t.drag((x0, y0), (x1, y1), 900)
     t.note("chart.q2", at="tr")
     t.beat(3)
+    t.key("r").beat(0.4)
     x0, y0, x1, y1 = BARS[2]
     t.drag((x0, y0), (x1, y1), 900)
     t.note("chart.q3", at="tr")

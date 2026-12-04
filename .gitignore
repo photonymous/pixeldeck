@@ -7,3 +7,4 @@ movies/out/
 
 dist/
 check.times
+check.bench

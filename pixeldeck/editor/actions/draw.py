@@ -43,8 +43,9 @@ action("draw.new_sketch", "&New sketch", "N", run=lambda ed: ed.new_sketch(), wh
 # of whichever of the two is in hand (`Editor.tip_now`), the Pencil's else.
 action("draw.tip", "Tip si&ze", "+ -", sub="tip", bind=False, run=lambda ed: None, while_sketching=True,
        half_view=False)
-action("draw.colors", "&Colors...", "C", run=lambda ed: ed.objects.pick_drawing_colors(), while_sketching=True,
-       half_view=False)
+# C: the color chooser, for what is selected, for the next object the tool
+# makes, or for the drawing colors (`ObjectOps.color_target`).
+action("draw.colors", "&Colors...", "C", run=lambda ed: ed.objects.pick_color(), while_sketching=True)
 action("draw.swap", "S&wap colors", "X", applies=lambda ed: ed.tool.paints,
        run=lambda ed: ed.swap_colors(), while_sketching=True, half_view=False)
 

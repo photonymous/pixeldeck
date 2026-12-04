@@ -65,7 +65,7 @@ class App:
         self.bar = MenuBarState()  # whether the menu bar shows (Alt held or tapped), and its highlight
         self.slide_shown_at = now
         self.box_spots = {}        # where each kind of box was dragged to, until the program quits
-        self.keeps_colors = False  # the drawing colors chooser's Keep open, as it was left, until then too
+        self.keeps_colors = False  # the color chooser's Keep open, as it was left, until then too
         self.previewing = ""       # "held": Space is held down; "menu": Slide > Preview was chosen
         self.bars: Optional[Tuple[int, int, int]] = None   # the bars' color, if one was chosen (`set_bars`)
         self.held_keys = set()     # the keys of RELEASED pressed and not let go

@@ -236,14 +236,16 @@ def test_4_shift_and_ctrl_alone_do_not_end_typing():
 
 
 # -- 5. Objects, style, order, selection ------------------------------------------------
-def test_5_2_a_new_object_takes_the_style_of_the_last_one_drawn_or_styled():
+def test_5_2_a_new_object_takes_the_style_of_the_last_one_drawn_or_styled_but_the_drawing_colors():
     d = Driver().open_sample(4)
+    colors = (d.session.style.ink, d.session.bg_ink)
     d.click(*d.pixel_of("circle"))
     d.key("Alt+o", "l", "5", "Enter")         # restyle: width 5 (the Outline box)
+    assert (d.session.style.ink, d.session.bg_ink) == colors and d.obj("circle").style.fill is not None
     d.key("i").drag((10, 150), (30, 170))
     new = d.session.deck.slides[4].objects[-1]
     assert isinstance(new, Ellipse) and new.style.width == 5
-    assert new.style.fill == d.obj("circle").style.fill
+    assert (new.style.ink, new.style.fill) == (colors[0], None)     # hollow: the background is transparent
 
 
 def test_5_3_order_keys_move_the_object_and_do_nothing_at_the_ends():
@@ -1040,22 +1042,34 @@ def test_the_pencil_pointer_shows_the_left_buttons_color_and_x_swaps_the_two():
     assert d.app.stack.top is not d.app.editor
 
 
-def test_one_chooser_sets_both_drawing_colors_with_the_left_and_right_buttons():
-    from pixeldeck.editor.pickers.color import DrawingColorsPicker
+def test_the_right_button_selects_the_background_with_the_eyedropper_too_and_the_chooser_remembers_it():
+    from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(0)
     d.key("Alt+t", "c")
     p = d.app.stack.top
-    assert isinstance(p, DrawingColorsPicker) and p.which == 0
+    assert isinstance(p, ColorPicker) and p.form == "pair" and p.which == 0
     d.key("Tab", "Tab", "Tab", "Tab", "Down")                  # past the squares: keys change the foreground: red - 1
     d.app.frame()
     from pixeldeck.editor.pickers.color import strip_box
     sx, sy, _sw, _sh = strip_box(*p.box[:2], 0)
     d.right_click(sx + 2, sy)                                  # right-click the top of brightness: background
-    assert p.which == 1 and p.hsv()[2] == 255 and max(p.both[1][:3]) == 255    # black, brightened
+    assert p.which == 1 and p.hsv()[2] == 255 and max(p.held[1][:3]) == 255    # black, brightened
     d.key("Down")                                              # the keys now change the background's brightness
     d.key("Enter")
     assert d.session.style.ink == (254, 255, 255, 255)
-    assert max(d.session.bg_ink[:3]) == 254 and d.session.pencil_last == "bg"
+    assert max(d.session.bg_ink[:3]) == 254 and d.session.color_last == 1
+    d.key("p").drag((40, 40), (90, 60))                        # the left button draws: the chooser keeps its own
+    d.key("c")
+    d.app.frame()
+    p = d.app.stack.top
+    sx, sy, _sw, _sh = strip_box(*p.box[:2], 0)
+    d.click(sx + 2, sy)                                        # the left button sets the color selected: the background
+    assert p.which == 1 and max(p.held[1][:3]) == 255 and p.held[0] == (254, 255, 255, 255)
+    d.click(p.box[0] + PAIR_X + 4, p.box[1] + PAIR_Y + 4)      # the foreground selected again
+    d.key("e")
+    expect = d.app.frame().get(30, 160)
+    d.right_click(30, 160)                                     # the eyedropper's right button: the background too
+    assert d.app.stack.top is p and p.which == 1 and p.held[1][:3] == expect
 
 
 def test_the_drawing_colors_swap_and_their_squares_choose_which_one_changes():
@@ -1072,15 +1086,6 @@ def test_the_drawing_colors_swap_and_their_squares_choose_which_one_changes():
     assert p.which == 1
     d.key("x", "Enter")
     assert d.session.style.ink == (40, 200, 90, 255) and d.session.bg_ink == (255, 214, 64, 255)
-
-
-def test_the_eyedropper_with_the_right_button_takes_the_background():
-    d = Driver().open_sample(0)
-    d.key("Alt+t", "c", "e")
-    expect = d.app.frame().get(30, 160)
-    d.right_click(30, 160)
-    p = d.app.stack.top
-    assert p.which == 1 and p.both[1][:3] == expect
 
 
 # -- One selection for every kind ---------------------------------------------------------------

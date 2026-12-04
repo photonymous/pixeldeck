@@ -21,22 +21,32 @@ same moment. The benchmark measures three times:
 - The batch time scales a tier's limit. The batch time is the startup
   time plus the work time: the time of a small test run.
 
-`devtools/bench.json` is tracked by Git. For each machine and number of
-processes, it keeps the last five results. `./check` compares the medians
-of those results with the medians of the reference machine, the machine on
-which the time limits were set.
+Two files keep the results:
+
+- `devtools/bench.json` is tracked by Git. It holds the reference: the
+  machine on which the time limits were set, its number of processes, and
+  its median unit time and median batch time. These numbers are fixed.
+  They change only when `--reference` is run, so `./check` never changes
+  the tracked file.
+- `check.bench`, beside `check` and kept out of the repository, holds this
+  machine's last five results for each number of processes. `./check`
+  compares their medians with the reference.
 
 The workload is frozen, because results can only be compared if every
 machine ran the same code. A change to `work()` or `UNITS` must also raise
-`VERSION`, which discards every stored result. `tests/unit/test_bench.py`
-checks the workload's checksum to catch an accidental change.
+`VERSION`, which discards every stored result and the reference.
+`tests/unit/test_bench.py` checks the workload's checksum to catch an
+accidental change.
 
 A machine is identified by a hash of its operating system's machine ID.
-The file holds no host name and no user name.
+Neither file holds a host name or a user name.
 
     python3 devtools/bench.py                 Measure this machine once and print the result.
     python3 devtools/bench.py -j N            The same, with N processes at once.
-    python3 devtools/bench.py --reference N   Make this machine, at N processes, the reference.
+    python3 devtools/bench.py --reference N   Make this machine, at N processes, the reference: the
+                                              medians of its last five results in check.bench go
+                                              into devtools/bench.json. Missing results are measured
+                                              first.
 
 The workload uses only the standard library, so that the benchmark
 processes start quickly (`-I -S`).
@@ -64,7 +74,9 @@ UNITS = 128               # Units of work in the batch, dealt out among the proc
 KEEP = 5                  # Results kept for each machine and number of processes
 SPREAD_WARNING = 0.10     # Warn when the kept results typically differ from their median by more than this fraction.
 WAIT_LIMIT = 30           # Seconds that a process waits for the others before it gives up
-FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+FILE = os.path.join(HERE, "bench.json")                          # the reference, tracked
+LOCAL = os.path.join(os.path.dirname(HERE), "check.bench")       # this machine's results, not tracked
 
 
 class _Point:
@@ -275,24 +287,29 @@ def describe() -> Dict[str, object]:
             "system": platform.system(), "python": platform.python_version()}
 
 
-def load(path: str = FILE) -> dict:
-    """The stored results. Results of an older workload version are
-    discarded; the reference machine is kept."""
+def read(path: str) -> dict:
+    """A results file as a dictionary, or an empty one if the file is
+    missing or unreadable."""
     try:
         with open(path, encoding="utf-8") as fp:
             data = json.load(fp)
-        if not isinstance(data, dict):
-            data = {}
+        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
-        data = {}
+        return {}
+
+
+def load(path: str = LOCAL) -> dict:
+    """This machine's stored results. Results of an older workload version
+    are discarded."""
+    data = read(path)
     if data.get("version") != VERSION:
-        data = {"reference": data.get("reference"), "machines": {}}
+        data = {"machines": {}}
     data["version"] = VERSION
     data.setdefault("machines", {})
     return data
 
 
-def save(data: dict, path: str = FILE) -> None:
+def save(data: dict, path: str = LOCAL) -> None:
     """Write the results, replacing the file in one step."""
     part = path + ".part"
     with open(part, "w", encoding="utf-8", newline="\n") as fp:
@@ -331,16 +348,27 @@ def batches(kept: Dict[str, List[float]]) -> List[float]:
     return [startup + work for startup, work in zip(kept["startup_ms"], kept["work_ms"])]
 
 
-def reference(data: dict) -> Optional[Tuple[int, float, float]]:
+def frozen(data: dict, machine: str, jobs: int, info: Dict[str, object]) -> Dict[str, object]:
+    """The reference that `--reference` writes: the version, and the
+    machine, its description, its number of processes, and the medians of
+    its unit times and batch times at that number."""
+    kept = results(data, machine, jobs)
+    ref = dict(info, machine=machine, jobs=jobs, unit_ms=round(statistics.median(kept["unit_ms"]), 3),
+               batch_ms=round(statistics.median(batches(kept)), 3))
+    return {"version": VERSION, "reference": ref}
+
+
+def reference(data: Optional[dict] = None) -> Optional[Tuple[int, float, float]]:
     """The reference machine's number of processes, its median unit time
-    and its median batch time. None if the file names no reference or the
-    reference has no results."""
+    and its median batch time, from `data` (by default, read from FILE).
+    None if there is no reference for this version of the workload."""
+    data = read(FILE) if data is None else data
     ref = data.get("reference") or {}
+    if data.get("version") != VERSION:
+        return None
     try:
-        jobs = int(ref["jobs"])
-        kept = results(data, ref["machine"], jobs)
-        return jobs, statistics.median(kept["unit_ms"]), statistics.median(batches(kept))
-    except (KeyError, TypeError, ValueError, statistics.StatisticsError):
+        return int(ref["jobs"]), float(ref["unit_ms"]), float(ref["batch_ms"])
+    except (KeyError, TypeError, ValueError):
         return None
 
 
@@ -363,10 +391,14 @@ def main(args: List[str]) -> int:
         _worker(int(args[1]), int(args[2]), args[3])
         return 0
     if len(args) == 2 and args[0] == "--reference":
+        jobs, me = int(args[1]), machine_id()
         data = load()
-        data["reference"] = {"machine": machine_id(), "jobs": int(args[1])}
+        while len(results(data, me, jobs).get("unit_ms", [])) < KEEP:
+            record(data, me, describe(), jobs, measure(jobs))
         save(data)
-        print(f"The reference is now machine {machine_id()} at {int(args[1])} processes.")
+        save(frozen(data, me, jobs, describe()), FILE)
+        _jobs, unit, batch = reference()
+        print(f"The reference is now machine {me} at {jobs} processes: unit {unit:.3f} ms, batch {batch:.3f} ms.")
         return 0
     jobs = 1
     if len(args) == 2 and args[0] == "-j":

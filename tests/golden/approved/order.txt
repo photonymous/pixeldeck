@@ -150,3 +150,5 @@ mirror_keys_held
 cannot_paste
 cannot_save_too_large
 cannot_save_program_folder
+colors_kept_shape
+pick_text_color

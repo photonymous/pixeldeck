@@ -100,7 +100,7 @@ def test_c_changes_the_drawing_colors_and_the_drawing_goes_on():
     d.session.style = Style(ink=(255, 0, 0, 255))
     d.click(shown.x + 2, shown.y + 1)
     d.key("c")
-    assert top(d) == "DrawingColorsPicker" and d.app.editor.sketching.one_to_one
+    assert top(d) == "ColorPicker" and d.app.stack.top.form == "pair" and d.app.editor.sketching.one_to_one
     d.key(*["Tab"] * 4, "Down", "Enter")                       # the row of values: a little less red
     assert top(d) == "Editor" and d.session.style.ink == (254, 0, 0, 255)
     assert d.app.editor.sketching.one_to_one and working(d, rotated.id).angle == 0
@@ -116,11 +116,15 @@ def test_c_changes_the_drawing_colors_and_the_drawing_goes_on():
     assert kept(d, rotated.id) == rotated and not d.session.modified
 
 
-def test_c_opens_the_drawing_colors_with_any_tool_and_types_a_c_in_a_text():
+def test_c_with_nothing_selected_opens_what_the_tool_colors_next_and_types_a_c_in_a_text():
     d = Driver().open_sample(0)
-    d.key("s", "c")
-    assert top(d) == "DrawingColorsPicker"
-    d.key("Esc", "t").click(200, 150).key("c", "i")
+    shown = []
+    for tool in "srlt":                                    # Select, Rectangle, Line, Text
+        d.key(tool, "c")
+        shown.append((d.app.stack.top.form, d.app.stack.top.title))
+        d.key("Esc")
+    assert shown == [("pair", "COLORS"), ("shape", "OUTLINE COLOR"), ("one", "LINE COLOR"), ("one", "TEXT COLOR")]
+    d.key("t").click(200, 150).key("c", "i")
     assert top(d) == "Editor" and d.app.editor.typing.obj.text == "ci"
 
 

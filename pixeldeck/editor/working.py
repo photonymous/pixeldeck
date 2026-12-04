@@ -68,6 +68,7 @@ class Working(Picker):
     bar with how much of it is done, and `Esc:cancel`."""
     help_name = "box.working"
     help_title = "PICTURE"
+    lets_zoom = False
     keys = [[("Esc", "cancel")]]
 
     def __init__(self, ed, title: str, text: str, job: Job, then: Callable, failed: Callable):

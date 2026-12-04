@@ -3,30 +3,66 @@ row of values, the swatches, the check box, the shape's sample."""
 
 from __future__ import annotations
 
-from ....doc.objects import Ellipse, Polygon, Rect
+from ....doc.objects import Ellipse, Rect
 from ....doc.style import Style
 from ....pixels.patterns import luma_int
 from ....pixels.surface import Image
 from ....ui import theme as T
 from ....ui.boxtext import checker, cursor, font, label, text_w
 from ....ui.parts import tick_box
-from .layout import (CHECKER, CUSTOM, HS_H, HS_W, KEEP, KEEP_BOX, NONE_CHANNEL, ROWS, SAMPLE, SAMPLE_RING, SW,
-                     SWATCHES, hs_box, none_swatch, strip_box, swatch_spot, value_field)
+from .layout import (CHECKER, CUSTOM, DARK, HS_H, HS_W, KEEP, KEEP_BOX, NONE_CHANNEL, ROWS, SAMPLE, SAMPLE_RING,
+                     SW, SWATCHES, hs_box, none_swatch, strip_box, swatch_spot, value_field)
 from .model import hsv_rgb, hue_at, hue_column, level_at, level_row
 
 
-def sample_shape(kind: str, x: int, y: int, outline, fill):
-    """The shape chooser's sample of a rectangle, a circle or a polygon,
-    SAMPLE pixels square at (x, y)."""
-    style = Style(ink=outline, width=SAMPLE_RING, fill=fill)
-    n = SAMPLE - 1
-    if kind == "circle":
-        return Ellipse(x, y, SAMPLE, SAMPLE, style)
-    if kind == "polygon":
-        pts = ((x + n // 2, y + 1), (x + n - 1, y + n * 2 // 5), (x + n * 4 // 5, y + n - 1),
-               (x + n // 5, y + n - 1), (x + 1, y + n * 2 // 5))
-        return Polygon(pts, style)
-    return Rect(x, y, SAMPLE, SAMPLE, style)
+_sample_masks = {}
+
+
+def sample_masks(kind: str):
+    """(outline, interior, thin line): the pixels of the sample of a
+    rectangle, a circle or a polygon, across and down from the sample's
+    top-left corner, SAMPLE pixels square. The outline is SAMPLE_RING
+    pixels wide. A polygon's sample is a house shape: vertical sides, a
+    flat base, and a 45 degree roof that ends in a single pixel. The thin
+    line is every interior pixel that shares a side with an outline pixel,
+    so that a diagonal line has no doubled pixels."""
+    if kind not in _sample_masks:
+        mid = (SAMPLE - 1) // 2
+        if kind == "polygon":
+            shape = {(i, j) for i in range(SAMPLE) for j in range(SAMPLE) if j >= abs(i - mid)}
+            interior = {(i, j) for i, j in shape if SAMPLE_RING <= i < SAMPLE - SAMPLE_RING
+                        and j < SAMPLE - SAMPLE_RING and j >= abs(i - mid) + SAMPLE_RING + 1}
+        else:
+            make = Ellipse if kind == "circle" else Rect
+            white = (255, 255, 255, 255)
+            filled = make(0, 0, SAMPLE, SAMPLE, Style(ink=white, width=SAMPLE_RING, fill=white)).raster()
+            ring = make(0, 0, SAMPLE, SAMPLE, Style(ink=white, width=SAMPLE_RING)).raster()
+            square = [(i, j) for i in range(SAMPLE) for j in range(SAMPLE)]
+            shape = {p for p in square if filled.covers(*p)}
+            interior = shape - {p for p in square if ring.covers(*p)}
+        outline = shape - interior
+        line = {(i, j) for i, j in interior
+                if any(n in outline for n in ((i - 1, j), (i + 1, j), (i, j - 1), (i, j + 1)))}
+        _sample_masks[kind] = (frozenset(outline), frozenset(interior), frozenset(line))
+    return _sample_masks[kind]
+
+
+def thin_line_color(outline, interior) -> tuple:
+    """The thin line between the sample's outline and its interior: black,
+    or white when both colors are dark (brightness below DARK). A color
+    that is missing or fully transparent does not count, so the outline of
+    a hollow shape decides alone."""
+    seen = [c for c in (outline, interior) if c is not None and (len(c) < 4 or c[3] > 0)]
+    return T.WHITE if seen and all(luma_int(*c[:3]) < DARK for c in seen) else T.BLACK
+
+
+def draw_sample(c, kind: str, x: int, y: int, outline, interior) -> None:
+    """The shape's sample at (x, y): its outline, its interior, and the
+    thin line between them."""
+    ring, inside, line = sample_masks(kind)
+    for pixels, color in ((ring, outline), (inside - line, interior), (line, thin_line_color(outline, interior))):
+        if color is not None:                # a hollow shape's interior: the checkerboard shows
+            c.paint_mask(((x + i, y + j) for i, j in pixels), color)
 
 
 _hs_pictures = {}

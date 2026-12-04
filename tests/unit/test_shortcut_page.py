@@ -221,7 +221,7 @@ MODULE_SOURCES = {
     MENUS: ["ui/menu.py", "editor/menus.py", "app/menubar.py"],
     BOXES: ["editor/pickers/rows.py", "editor/pickers/base.py", "editor/boxes.py", "ui/parts.py",
             "editor/dialogs/message.py"],
-    COLORS: ["editor/pickers/color/picker.py", "editor/pickers/color/pairs.py", "editor/pickers/color/parts.py"],
+    COLORS: ["editor/pickers/color/picker.py", "editor/pickers/color/parts.py"],
 }
 
 

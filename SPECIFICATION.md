@@ -220,7 +220,11 @@ bottom.
   Drawing, selecting and dragging work in slide pixels at any zoom. The
   status readout shows the zoom when it is not 1x
   (`CIRCLE 48x48  4x  5/8`). Over a menu or a list, the wheel scrolls it
-  instead. Present mode is never zoomed. Zooming back out to 1x shows the
+  instead. While a box is open, the wheel over the slide, outside the
+  box, still zooms, so that a change can be inspected up close (dashes
+  under the twinkling outline, for example). Over the box, the wheel
+  scrolls the box's list if the box has a list, and otherwise does
+  nothing. Present mode is never zoomed. Zooming back out to 1x shows the
   entire slide again. One step further out than 1x is the 50% view, which
   shows the slide together with everything around it; reaching it takes
   two notches of the wheel after a pause (section 5.7).
@@ -238,7 +242,8 @@ bottom.
   in from the 50% view, and never cross it; crossing takes another press.
   (The platform reports the release of these keys, and a held key's
   repeats are told apart as for `Space`: section 3.) Like the wheel, these
-  keys do not zoom in the middle of a drag. **`Ctrl`+`0`** returns to 1x
+  keys do not zoom in the middle of a drag. They also zoom while a box is
+  open. **`Ctrl`+`0`** returns to 1x
   with the entire slide showing, from any zoom and from the 50% view. None
   of the three keys ends anything: typing in a text object, drawing in a
   picture, a pixel selection and a drag all continue, and in the 50% view
@@ -262,7 +267,7 @@ bottom.
   11.5).
 - **Single keys act directly:** the tool keys `S L R I G P F T`, the Select
   pixels shapes `Q O B U A` (section 6), `N` for a new sketch, `C` for the
-  drawing colors, `[ ] { }` for object order, `,` `.` for a GIF's previous
+  color chooser (section 8.1), `[ ] { }` for object order, `,` `.` for a GIF's previous
   and next frame (section 9.1), and holding `Space` for the preview
   (above). Holding `M` and pressing `H` or `V` switches Mirror's Horizontal or Vertical setting, and `M+C` returns the folds to the middle (section 6). Fullscreen is `F11`, the usual key; a bare `F` does not toggle
   fullscreen. While `Alt` is held, or while a tap of `Alt` keeps the menu
@@ -542,7 +547,10 @@ symmetric about its line.
 A new object takes the style of the last object drawn or styled, or a
 style chosen for it in advance: with a drawing tool active and nothing
 selected, the Object menu sets the style of the next object that tool
-makes (section 11.1).
+makes (section 11.1). The colors are the exception. A new object takes
+the drawing colors, which change only when the user chooses a color
+(section 8.1). Changing a shape's width or dashes therefore leaves the
+drawing colors as they are.
 
 ### 5.3 Order
 
@@ -1305,8 +1313,8 @@ transparent color clears them, as `Del` does. The selection stays
 selected, ready to be filled again or moved. Lifted pixels are placed
 first. This is what selecting by color is for: select every shade of a
 shirt with one drag using `U` or `A`, then recolor it with `C`. Without a
-pixel selection, `C` opens the drawing colors as usual (Tools >
-Colors...). The hint line says `Ctrl+Shift+drag:move outline
+pixel selection, `C` opens the color chooser as usual (Tools >
+Colors..., section 8.1). The hint line says `Ctrl+Shift+drag:move outline
 C:color  ?:help`, shortened to `C:color  ?:help` where the long line does
 not fit: these are the two features nobody would guess. (`Ctrl+C` and
 `Del` do here what they do everywhere, and the tool's help describes
@@ -1419,16 +1427,18 @@ the selection, as described above. (This pairs well with the Brush: paint
 the area to draw in, then shade inside it.)
 
 **The pencil's two colors.** The left button draws in the foreground
-color, which is also the color new objects are drawn in; the right button
-draws in the background color. With the Pencil, the right button
+color, and the right button draws in the background color. They are also
+the next object's colors: the foreground is its outline, line or text
+color, and the background is the interior of the next shape (section
+8.1). With the Pencil, the right button
 therefore draws and does not open the right-click menu. Both colors are
 chosen in Tools > **C**olors... (`C`, section 8.1), which leaves a drawing
 in progress as it is. With the Pencil or the Floodfill tool, `X` swaps
 the two (Tools > S**w**ap colors). The pencil replaces pixels with its
 color; a fully transparent color clears them, so there is no separate
 eraser. **The background color starts out fully transparent, so the right
-button erases** from the first stroke, until another background color is
-chosen.
+button erases** from the first stroke, until another background color or
+interior is chosen. A transparent background is also a hollow interior.
 
 **Taking a color.** With the Pencil or the Floodfill tool, `Ctrl`+click
 picks up the color under the pointer as the left button's color (the
@@ -2075,8 +2085,9 @@ Object menu itself.
 - **Keys:** `↑↓` (or `Tab`) select a row, and its name becomes blue; `←→`
   select along the row, stopping at the ends. `W`, `H`, `S`, `P` and `J`
   jump to their rows, and `Ctrl+Shift`+arrows change the scale from any
-  row. `C`, or a click on the color, opens the color chooser over the box
-  (`TEXT COLOR`); `F`, or a click on the font, opens the font picker over
+  row. `C`, or a click on the color's swatch, opens the color chooser over
+  the box (`TEXT COLOR`), and a click on its hex code opens the chooser
+  with the hex code being typed (section 8.1); `F`, or a click on the font, opens the font picker over
   it (section 7.2), which also sets the scale. `Space` on the Color or Font
   row opens that row's chooser too, as in the Replace color box. `Enter`
   always keeps the changes, on every row. `Esc` in either one
@@ -2213,9 +2224,9 @@ Object menu itself.
       is being edited (`pick_custom_empty_slot`), and nothing while no
       slot is being edited.
     - Editing ends when a MOST RECENT swatch is selected, the slot being
-      edited is clicked again, `Del` is pressed, or the Outline and
-      Interior buttons (or the drawing colors' two squares, or `X`) change
-      which color is being chosen.
+      edited is clicked again, `Del` is pressed, or the other of two
+      colors is selected (with `O`, `I`, a click on the sample, a square
+      or a mouse button, or `X`).
     `Enter` and `Esc`
     both leave the slots as they are: the slots belong to the deck and are
     not part of what the chooser changes on the slide. Changing them is
@@ -2229,9 +2240,9 @@ Object menu itself.
     (section 5) and restored with it, and an opened deck shows its own.
     They are not a program setting.
 - The chooser's parts, in `Tab` order the rectangle, the brightness strip,
-  the alpha strip, the row of values and the swatches (plus the shape
-  chooser's Outline and Interior buttons, below), follow the rule of every
-  dialog with parts (section 11.5). `Tab` moves the keys between them; the
+  the alpha strip, the row of values and the swatches (plus the drawing
+  colors' two squares, below), follow the rule of every dialog with parts
+  (section 11.5). `Tab` moves the keys between them; the
   part that has the keys takes the arrow keys and shows that it has them
   (the rectangle's or a strip's frame in yellow; the selected value's box
   and letter in yellow; the swatches framed in blue, with a single line
@@ -2242,29 +2253,77 @@ Object menu itself.
   `←→` move along a row, `↑↓` from row to row (wrapping around from
   CUSTOM to MOST RECENT). Always shown: `E:eyedropper`, `#:hex`, and on
   the last line `Enter:ok`, `Esc:cancel`, `?:help`.
-- **One chooser for a shape's outline and fill.** The Outline box's color
-  (section 8.3) and Interior > Color... on a rectangle, circle or closed
-  polygon open the same chooser, set to the color being changed
-  (`OUTLINE COLOR` or `INTERIOR COLOR`). Its preview is a small sample of
-  the shape (a square, a circle or a pentagon), in the square where the
-  other choosers show their color: the fill, inside a ring of the outline.
-  The heading names the color the chooser changes. Below the swatches, a
-  row of two radio buttons, **O**utline and **I**nterior, shows which
-  color is being changed and selects it, with a click on a button, with
-  `O` or `I`, or with a click on the sample's ring or inside it. The
-  buttons are a further part (section 11.5): `Tab` moves through the
-  rectangle, strips, values, swatches and buttons, and `←→` select while
-  the buttons are blue (hint `←→:outline/interior`). `X:swap`, beside
-  them, swaps outline and fill. Only what was changed is applied: on
-  several shapes, changing the outline leaves each shape's fill unchanged.
-  Screens: `pick_color`, `pick_circle_outline`.
-- A selection of several objects gets the shape chooser if every selected
-  object (and every member of a group) has both an outline and a fill,
-  and the single chooser otherwise. The same applies to the next object
-  of the Rectangle, Circle and Polygon tools (section 11.1). A line, a
-  text object, a background, an open polygon and a mixed selection get a
-  chooser with a single square (`pick_line_color`); the drawing colors'
-  chooser keeps its two squares.
+- **One chooser, three forms.** The chooser edits one color or two. Its
+  preview, in the square at the top right, shows which form it has:
+  - **One color**, shown as a single square: a line, a text object, a
+    background, an open polygon, lines and text objects selected together,
+    and the colors in other boxes. The heading names the color: `LINE COLOR`,
+    `OUTLINE COLOR`, `TEXT COLOR`, and so on (`pick_line_color`,
+    `pick_text_color`).
+  - **The two drawing colors**, shown as two overlapping squares (below).
+  - **A shape's outline and interior**, shown as a sample of the shape,
+    for a rectangle, circle or closed polygon. The heading names the
+    color that the keys change, `OUTLINE COLOR` or `INTERIOR COLOR`
+    (`pick_color`, `pick_circle_outline`). The Outline box's color
+    (section 8.3) opens this form too. A selection gets this form when it
+    has at least one rectangle, circle or closed polygon, counting the
+    members of groups (the table below). The sample then has the shape of
+    the selected shapes, or of a rectangle when they differ.
+- **The shape sample** is 23 by 23 pixels, with an outline 3 pixels wide:
+  a square, a circle, or for a polygon a house shape with vertical sides,
+  a flat base and a 45 degree roof that ends in a single pixel. A thin
+  line, one pixel wide, separates the outline from the interior, so that
+  both can be clicked when their colors are similar or identical. The
+  line covers every interior pixel that shares a side with an outline
+  pixel. Counting sides only, and not corners, gives a diagonal line with
+  no doubled pixels. The line is black. It is white when the outline and
+  the interior are both dark, which means a brightness (`luma_int`) below
+  64 out of 255. A missing or fully transparent color does not count, so
+  the outline of a hollow shape decides alone. A click on the outline
+  selects the outline, and a click on the thin line or inside it selects
+  the interior. `O` selects the outline and `I` the interior. The sample
+  is not a `Tab` stop. `X` swaps the outline and the interior. Only what
+  was changed is applied: on several shapes, changing the outline leaves
+  each shape's interior unchanged.
+- **The left button sets the selected color. The right button selects
+  the second color and sets it.** The selected color is the color that
+  the keys change: the foreground or the background, the outline or the
+  interior. The second color is the background or the interior. This
+  applies to the rectangle, the strips, the swatches, the no color swatch
+  and the eyedropper. The heading, the ring and the values therefore
+  always show the color that the mouse changes. A click on a square or on
+  the sample, `O`, `I`, and `←` or `→` while the squares have the keys
+  select a color without changing it. A click on a value or on the
+  readout leaves the selection unchanged. With one color, both buttons
+  set it.
+- **The chooser remembers the selected color** until the program quits:
+  the first color (the foreground or the outline) or the second color
+  (the background or the interior). The drawing colors and a shape's
+  colors share this one choice.
+  - Until the user selects a color, a chooser of the drawing colors
+    selects the foreground, and a chooser of a shape's colors selects the
+    interior of a filled shape and the outline of a hollow shape.
+  - Drawing does not change the choice: the Pencil draws in the
+    foreground with the left button and in the background with the right
+    button, whichever color the chooser selects.
+  - Interior > Color... selects the interior, and the interior is then
+    remembered.
+  - The chooser opened from the Outline box always opens on the outline,
+    and it does not change the remembered color.
+  - A kept-open chooser selects the remembered color each time it
+    follows the selection to other objects.
+- **Lines of keys.** The chooser that `C` opens (below) starts with the
+  Keep open check box, followed by `E:eyedropper  #:hex`, and then the
+  active part's keys and `Tab:next`. The drawing colors add
+  `Right-click:background  X:swap`. The shape form adds
+  `O:outline  I:interior  X:swap` and `Right-click:interior  N:none`. The
+  last line is `Enter:ok  Esc:cancel  ?:help`. The one-color form has no
+  room for `N:none` beside the check box, but `N` and the no color swatch
+  still work. A chooser opened from another box has no check box: its
+  first line is the active part's keys, then `E:eyedropper  #:hex`, with
+  `N:none` for one color, then the lines of its form. The chooser is 140
+  pixels wide. It is 121 pixels high for the drawing colors, 128 for a
+  shape and 114 for one color.
 - **No color** (section 5.2) is alpha 0, on the alpha strip. When the
   chooser is opened on a fill or outline that does not exist (a hollow
   shape's fill), it starts fully transparent, `# FFFFFF 00`, and `Enter`
@@ -2276,7 +2335,8 @@ Object menu itself.
   like the white its numbers would produce. The ring and the knob stay
   where the color is, and the part that has the keys is yellow as usual.
   Screen: `pick_hollow_fill`.
-- Screens: `pick_color`, `pick_color_value`, `pick_drawing_colors`.
+- Screens: `pick_color`, `pick_color_value`, `pick_drawing_colors`,
+  `pick_text_color`.
 - **The eyedropper (`E`)**: everything except the slide is hidden,
   including the chooser, any other box, the selection's marks and the
   readout, so that the slide is seen alone and every pixel can be
@@ -2299,63 +2359,98 @@ Object menu itself.
   slide (or type the color as a hex code, `#`). `Esc` goes back.
   Screen: `pick_from_screen`.
 
-- **`C` with a selection that has a color of its own** colors that
-  selection. When every selected object is a rectangle, circle or closed
-  polygon, the shape chooser opens on the fill (on the outline when the
-  shape is hollow); lines, or lines and shapes together, get the single
-  chooser for their ink; text objects get the text color. This is the
-  same as Interior > Color..., which shows `C`, and as `C` in the Text
-  style box. When nothing of that kind is selected (nothing at all, or
-  only bitmaps and GIFs), or when the Pencil or the Floodfill tool is
-  active, since both draw in the drawing colors, `C` is Tools > Colors...
-  (below). The exception is while Select pixels has selected pixels: then
-  it fills them (Tools > Select pixels > Fill with color..., section 6).
-  Using the same key for all of these actions is deliberate.
-- **Tools > Colors...** (`C`) is the same chooser for the two drawing
-  colors together, shown as two overlapping squares in place of one: the
-  foreground in front, the background behind. The left mouse button sets
-  the foreground and the right mouse button sets the background, on the
-  rectangle, on the strips, on the swatches and when picking from the
-  screen. Clicking a square selects which color the keys change, and
-  therefore which color a typed value or hex code changes; a click on a
-  value, on the readout or on anything other than the rectangle, a strip,
-  a swatch or a square leaves that choice unchanged. `X` swaps the two
+- **`C`, Tools > Colors... and Interior > Color... are one command.** They
+  open the chooser for what `C` colors at that moment, or give a
+  kept-open chooser the keys. Interior > Color... also selects the
+  interior. The first row of this table that applies decides what `C`
+  colors:
+
+  | Situation | What `C` colors |
+  |---|---|
+  | Select pixels has selected pixels | The selected pixels: Tools > Select pixels > Fill with color... (section 6), a chooser of one color without Keep open |
+  | The Pencil or the Floodfill tool is active | The drawing colors |
+  | Every selected object is a text object | One color: the text color |
+  | The selection has at least one rectangle, circle or closed polygon | The outline and the interior. The outline color goes to every selected object that has an outline, a line color or a text color. The interior color goes to every selected object that has an interior. Bitmaps and GIFs keep their colors. The chooser selects the remembered color (above) |
+  | The selection has lines or open polygons, and perhaps text objects, but no shape | One color: `LINE COLOR` for lines alone, `OUTLINE COLOR` with text objects. The text objects take the color too |
+  | Nothing is selected, and the Rectangle, Circle or Polygon tool is active | The next shape's outline and interior (section 11.1) |
+  | Nothing is selected, and the Line or Text tool is active | One color: the color of the next line or text object |
+  | Anything else: nothing selected, or only bitmaps and GIFs | The drawing colors |
+
+  When several objects are selected, the chooser decides what to show
+  color by color. If every selected object that has the color (the
+  outline, line or text color, or the interior) has the same value, the
+  chooser shows that value. Otherwise it shows a drawing color: the
+  foreground for the outline, line or text color, and the background for
+  the interior. Only the colors that the user changes are applied, so
+  `Enter` with nothing changed changes nothing. The Color rows of the
+  Outline box and the Text style box show colors the same way.
+
+  Interior > Color... skips the rows for the Pencil and the Floodfill
+  tool, so that it reaches the selected shapes whichever tool is active.
+  While a text object is being typed, `C` types the letter. Using the same key
+  for all of these actions is deliberate.
+- **The drawing colors** are shown as two overlapping squares in place of
+  one: the foreground in front, the background behind. `X` swaps the two
   colors; its hint is `X:swap`. Screen: `pick_drawing_colors`.
-- **Keep open.** The drawing colors' chooser, and no other chooser, has a
-  check box, `Keep open`, at the left of the first line of its keys,
-  followed by `E:eyedropper  #:hex`; the active part's keys and `Tab:next`
-  are on the second line. The check box stays in the same place whether
-  it is checked or not, so a second click there unchecks it. It is drawn
-  as the box, then the words, with the `K` lit, as a check box is drawn
-  everywhere (not as a key and a colon, as a hint is). `K` or a click
-  checks it. When it is checked, the chooser stays open while the user
-  draws on the slide: it sits beside the editor rather than in front of
-  it, the only box that does (section 16). In that state:
-  - **A color is in use as soon as it is chosen**: there is nothing left
-    for `Enter` to accept. Whatever was chosen before the box was checked
-    is in use from the moment it is checked. The chooser shows the drawing
-    colors as they currently are, whatever changes them: `Ctrl`+click with
-    the Pencil, `X` on the slide, or a pick in another box.
+- **The drawing colors are the next object's colors.** The foreground is
+  the next object's outline, line or text color, and the background is
+  the next shape's interior. A transparent background is a hollow
+  interior. Choosing a color for anything sets the matching drawing
+  color: for the drawing colors, the next object, or selected objects of
+  any kind. Nothing else changes them, so restyling a shape's width or
+  dashes does not. Drawing an object that has no
+  interior, such as a line or a text object, leaves the background as it
+  is. These colors belong to the session and not to the deck, so choosing
+  them is never an undo step.
+- **Keep open.** The chooser that `C` opens has a check box, `Keep open`,
+  at the left of the first line of its keys. A chooser opened from
+  another box has none, and neither does Fill with color.... The check
+  box stays in the same place whether it is checked or not, so a second
+  click there unchecks it. It is drawn as the box, then the words, with
+  the `K` lit, as a check box is drawn everywhere (not as a key and a
+  colon, as a hint is). `K` or a click checks it. When it is checked, the
+  chooser stays open while the user works on the slide: it sits beside
+  the editor rather than in front of it, the only box that does
+  (section 16). In that state:
+  - **It follows what `C` would color.** While the keys belong to the
+    slide, the chooser applies the table above continuously. It changes
+    form when the user selects another object, changes tools, changes
+    slides, or uses undo and redo. It shows the colors as they currently
+    are, whatever changes them: `Ctrl`+click with the Pencil, `X` on the
+    slide, or a pick in another box. While a text object is being typed,
+    the chooser shows that text object's color, `TEXT COLOR`. Screen:
+    `colors_kept_shape`.
   - **The keys belong to the slide** while the slide is the last thing
     clicked, exactly as when no chooser is open: the tool keys, the arrow
     keys, `+` and `-`, `Del`, `Esc`, held `Space`, and `Alt`.
-  - **A click on the chooser gives it the keys**, as `C` does: a click
-    anywhere on it, including a swatch, the rectangle, a strip, a square,
-    a value, the readout, the check box or its heading. The clicked color
-    is in use immediately, and the arrow keys then continue from the
-    clicked part (along the swatches, up the strip) as in any chooser. A
-    click on the slide gives the keys back to the slide, and draws. A
-    rectangle or strip that is being dragged stays with the chooser
-    wherever the pointer goes. A press on the chooser draws nothing on the
-    slide; a stroke that begins on the slide belongs to the slide and
-    passes under the chooser.
-  - **`C` also gives it the keys**, wherever `C` means Tools > Colors...
-    (above): the chooser comes to the front, as it is when not kept open,
-    and its keys are its own again, on the part the mouse used last.
-    `Enter` gives the keys back to the slide, and the chooser stays open;
-    `Esc` closes it, restoring the drawing colors from the moment it was
-    given the keys (by the click or by `C`). The eyedropper leaves the
-    keys with the chooser.
+  - **A click on the chooser, or `C`, gives the chooser the keys** and
+    starts a visit. The click can be anywhere on the chooser, including a
+    swatch, the rectangle, a strip, a square, the sample, a value, the
+    readout, the check box or its heading. The arrow keys then continue
+    from the clicked part (along the swatches, up the strip) as in any
+    chooser. A click on the chooser while a text object is being typed
+    finishes typing first. The text object stays selected, and the visit
+    colors it. A rectangle or strip that is being dragged stays with the
+    chooser wherever the pointer goes. A press on the chooser draws
+    nothing on the slide. A stroke that begins on the slide belongs to
+    the slide and passes under the chooser.
+  - **The drawing colors and the next object's colors are in use as soon
+    as they are chosen**: there is nothing left for `Enter` to accept.
+    Whatever was chosen before the box was checked is in use from the
+    moment it is checked.
+  - **The colors of selected objects** show as a preview during the
+    visit. `Enter` keeps them as one undo step and gives the keys back to
+    the slide, and the chooser stays open. A click on the slide keeps
+    them as one undo step before the click acts. The click then acts as
+    usual: it can select another object, and the chooser then shows that
+    object's colors. One undo step returns the objects to the colors they
+    had before the visit, however many colors were tried. The colors
+    chosen during the visit join MOST RECENT in the same undo step.
+  - **`Esc` reverts the visit and closes the chooser.** The drawing colors
+    and the next object's colors return to what they were when the visit
+    started, and the preview of selected objects is dropped. To revert a
+    color and keep the chooser open, the user presses `Enter` and then
+    `Ctrl+Z`. The eyedropper leaves the keys with the chooser.
   - **A value or a hex code being typed** (after a click on a value's box
     or on the readout) ends with `Enter`, and the chooser keeps the keys;
     a second `Enter` gives them to the slide.
@@ -2364,7 +2459,8 @@ Object menu itself.
     `Enter:ok  Esc:close` while the keys belong to the chooser
     (`Enter:ok  Esc:stop` while something is being typed), and `C:colors`
     while they belong to the slide. (`?:help` has no room there; `?` works
-    as usual.) The chooser is 140 by 117 pixels instead of 140 by 138.
+    as usual.) Every form is 140 by 100 pixels and has the same layout,
+    so nothing moves when the chooser changes form.
   - **The chooser shows who has the keys**: while they belong to the
     slide, the chooser's heading has no band and its title is dim, as are
     its letters and numbers (`R` `G` `B` `A`, the four values, the check
@@ -2378,15 +2474,15 @@ Object menu itself.
     heading), and around it the pointer is the tool's. The hint line and
     the readout stay clear of it (section 12.1). It is shown again after
     presenting, and holding `Space` previews the slide without it.
-  - A color chosen in it is added to MOST RECENT once it is drawn with,
-    as with every chosen color.
+  - A drawing color chosen in it is added to MOST RECENT once it is drawn
+    with, as with every chosen color.
   - Unchecking the box (with a click, or with `K` while the chooser has
     the keys) makes it an ordinary chooser again: in front, with all its
     lines of keys, and with `Enter` and `Esc` closing it. Whether the box
     is checked is remembered until the program quits, as is where the
     chooser was placed: while it is checked, `C` opens the kept-open
     chooser, with the keys.
-  - Screens: `colors_kept_open`, `colors_kept_keys`.
+  - Screens: `colors_kept_open`, `colors_kept_keys`, `colors_kept_shape`.
 - With the keys on the swatches, the arrow keys select a swatch, keeping
   the current alpha. A chooser changes nothing until a value is changed.
 - One exception to keeping the alpha: a fully transparent color becomes
@@ -2423,10 +2519,12 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   select along the row (Width stops at 1 and 6; the other rows wrap
   around). A row's hot letter (`W`, `D`, `A`) jumps to it, and `1` to `6`
   set the width from any row. `C`, `Space` on the Color row, or a click
-  on the color opens the color chooser over the box: for a rectangle, circle or closed polygon,
-  the shape chooser (section 8.1), which also sets the fill; otherwise,
-  the single chooser. `Esc` there restores the color and returns to the
-  box. A click on a choice selects it.
+  on the color's swatch opens the color chooser over the box: for a
+  rectangle, circle or closed polygon, the chooser of the outline and
+  interior (section 8.1), which also sets the interior; otherwise, the
+  chooser of one color. A click on the hex code opens the same chooser
+  with the hex code being typed. `Esc` there restores the color and
+  returns to the box. A click on a choice selects it.
 - **Only what was changed is applied:** on several objects, a new width
   leaves each object's dashes and arrow ends unchanged. `Enter` keeps
   every change as one undo step; `Esc` reverts every change.
@@ -2902,8 +3000,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   exact color to another color, in the selected bitmaps and in every frame
   of the selected GIFs at once. Its rows are **F**rom and **T**o, each a
   color. `↑↓` (or `Tab`) choose a row, whose name is then shown in blue;
-  `C`, `Space` or a click on the row's color opens the color chooser over
-  the box for that row (`F` and `T` do this for their own row directly).
+  `C`, `Space` or a click on the row's swatch opens the color chooser over
+  the box for that row (`F` and `T` do this for their own row directly),
+  and a click on the row's hex code opens it with the hex code being
+  typed.
   From starts as the left button's drawing color (which `Ctrl`+click
   picks up from the picture, section 6) and To as the right button's.
   Transparent counts as one color. A line under the rows says how many
@@ -3228,7 +3328,14 @@ trying speeds would mean reopening the menu for every step (section
   `docs/showcase.pdeck`.
 - **Gradient:** runs from top to bottom through up to nine color stops,
   each at a set height, with a chosen number of dither bands between each
-  stop and the next. The slide itself serves as the preview. Screen:
+  stop and the next. The slide itself serves as the preview. A click on a
+  stop selects it. A click on a stop's swatch, or on Color, opens the
+  color chooser for that stop (`STOP 2 COLOR`), and a click on its hex
+  code opens the chooser with the hex code being typed. A click on Add or
+  Remove does what `A` or `R` does. `↑` and `↓` select a stop. `A` adds a
+  stop in the selected stop's color, halfway between the selected stop
+  and the next stop. When there is no room there, the new stop goes
+  halfway between the selected stop and the stop before it. Screen:
   `pick_gradient`.
 - **Transitions:** each slide has one, chosen from Cut, Dissolve, Fade,
   Wipe left, Wipe right, Blinds and Push, with Apply to all. Screens:
@@ -3447,6 +3554,9 @@ the Outline box; no command leaves the menu bar to make room.
   Outline box show the next object's style, and the Outline box is titled
   for that object (`Line...` with the Line tool). The keyboard shortcuts
   for those entries work too (`Ctrl+Shift`+arrows with the Text tool).
+  `C` opens the color chooser for the next object's colors: the outline
+  and interior of the next shape, or the color of the next line or text
+  object (section 8.1).
   Nothing on the slide changes until the object is drawn. Because a newly
   drawn object is selected (section 6), the Object menu then restyles
   that object (and the next object follows the same style); press `Esc`
@@ -4599,7 +4709,7 @@ Brightness is 0.299 R + 0.587 G + 0.114 B.
   pointer as possible without covering what they change (section 12.3);
   dialogs in the middle of the screen until the user moves them. Only one
   box stays open while the user works on the slide, and only when the
-  user asks for it: the drawing colors' chooser with Keep open checked
+  user asks for it: the color chooser with Keep open checked
   (section 8.1). It is not docked either: like every box, it can be
   placed anywhere, including partly off the screen.
 - The entire interface is drawn with the same hard pixels as the slides.

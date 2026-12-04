@@ -35,7 +35,7 @@ from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 from ..doc.deck import PALETTE_ROW, Deck, Slide, new_deck
 from ..doc.objects import Obj
 from ..doc.stats import colors_put
-from ..doc.style import NO_COLOR, Style
+from ..doc.style import NO_COLOR, Style, rgba
 from ..pixels.events import LEFT
 from ..pixels.geom import clamp
 from ..pixels.patterns import Color
@@ -97,7 +97,8 @@ class Session:
         drawing color to start with (the style's own if not given)."""
         self.history = History()
         self.clipboard: Tuple[Obj, ...] = ()
-        self.style = Style()                 # the style of the last object drawn or styled
+        self.style = Style()                 # the style of the last object drawn or styled: the next
+                                             # object's, whose ink and fill are the drawing colors (`bg_ink`)
         self.font = "calculator"           # what a new text is typed in: the interface font
         self.sx = self.sy = 1
         self.smooth = False                  # and Soft or Hard (doc/objects/text.py)
@@ -108,9 +109,9 @@ class Session:
                                              # anywhere
         self.brush_tip = 0                   # Select pixels' Brush tip size, the same way: its own, not the pencil's
         self.tiled = False                   # the bitmap drawn in is a tile (Tools > Tiled)
-        self.bg_ink = NO_COLOR               # background color: the pencil's right button. It starts
-                                             # fully see-through, so the right button erases
-        self.pencil_last = "fg"              # which of the two the pencil used last
+        self.color_last: Optional[int] = None    # the color the user selected last in the color chooser:
+                                                 # 0, the foreground or outline; 1, the background or
+                                                 # interior; None until the user selects one
         self.unused_colors: List[tuple] = []     # colors chosen, not yet used (red, green, blue), last first
         if deck is None:
             self.start_new(paper, ink)
@@ -487,6 +488,19 @@ class Session:
                 self.select(left[1])         # back where it was left: selected again
                 self._left = None
             self.preview = None
+
+    @property
+    def bg_ink(self) -> Color:
+        """The background color: what the right button of the Pencil and
+        the Floodfill tool draws in, and the next shape's interior. They
+        are one value, `style.fill`. It starts fully transparent, which is
+        a hollow interior, so the right button erases."""
+        return rgba(self.style.fill) if self.style.fill is not None else NO_COLOR
+
+    @bg_ink.setter
+    def bg_ink(self, color) -> None:
+        color = rgba(color)
+        self.style = self.style.with_(fill=None if color[3] == 0 else color)
 
     def drawing_color(self, button: int) -> Optional[Color]:
         """The color this mouse button draws in: the left the drawing color

@@ -667,8 +667,8 @@ def _():
     bx, by = picker.box[:2]
     from pixeldeck.editor.pickers.color import level_row, strip_box, swatch_spot
     sx, sy = swatch_spot(bx, by, 0, n)
-    d.click(sx + 3, sy + 3)                           # the SKY swatch of MOST RECENT
-    d.key(*["Tab"] * 4)                               # past the Outline and Interior buttons, round to alpha
+    d.click(sx + 3, sy + 3, button=3)                 # the SKY swatch of MOST RECENT, right button: the interior
+    d.key(*["Tab"] * 3)                               # round to the alpha strip
     d.key(*["Down"] * (255 - 200))
     d.app.frame()
     ax, ay, _aw, _ah = strip_box(*picker.box[:2], 1)
@@ -1500,14 +1500,14 @@ def colors_kept_open() -> Driver:
     with C, its Keep open ticked with a click: the keys are the slide's. A
     stroke in coral, then a dip into gold on MOST RECENT and a stroke that
     runs on under the chooser."""
-    from pixeldeck.editor.pickers.color import keep_box, swatch_spot
+    from pixeldeck.editor.pickers.color import swatch_spot
     d = Driver().open_sample(4)
     d.session.style = Style(ink=CORAL)
     d.session.tip = 3
     d.key("p").move(250, 30).key("c")
     d.app.frame()
     picker = d.app.stack.top
-    x, y = keep_box(picker.box, False)[:2]
+    x, y = picker.keep_box()[:2]
     d.click(x + 3, y + 3)
     d.app.frame()
     for n, pts in enumerate((squiggle(30, 150, 120, 9, 9.0, 3.0), squiggle(60, 230, 146, 6, 8.0, 2.0))):
@@ -1537,3 +1537,21 @@ def _():
     # the rectangle framed yellow, and its line names Enter and Esc.
     d = colors_kept_open().move(120, 150)
     return d.key("c", "Tab")
+
+
+@golden("colors_kept_shape")
+def _():
+    # The chooser kept open, the keys the slide's, and the Select tool has
+    # selected the rectangle: the chooser follows the selection and shows
+    # the rectangle's outline and interior, the interior selected.
+    d = colors_kept_open().key("s").click(144, 58)
+    return d.move(60, 170)
+
+
+@golden("pick_text_color")
+def _():
+    # C on a text object, opened directly on the slide: one square, the
+    # Keep open check box with E and # beside it, and no N:none line.
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("title")).move(100, 30)
+    return d.key("c").move(60, 170)

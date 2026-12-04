@@ -47,14 +47,18 @@ def test_the_batch_time_of_a_result_is_its_startup_time_plus_its_work_time():
     assert bench.batches({"startup_ms": [10, 12], "unit_ms": [1, 1], "work_ms": [30, 40]}) == [40, 52]
 
 
-def test_the_reference_is_the_medians_of_its_machines_results_at_its_number_of_processes():
-    data = {"reference": {"machine": "r", "jobs": 16}, "machines": {}}
-    assert bench.reference(data) is None
+def test_the_reference_is_frozen_from_the_medians_of_its_machines_results_at_its_number_of_processes():
+    data = {"machines": {}}
     for startup, unit, work in ((5, 10, 45), (5, 30, 35), (5, 11, 40), (5, 12, 85), (5, 9, 36)):
         bench.record(data, "r", {}, 16, got(startup, unit, work))
     bench.record(data, "r", {}, 1, got(5, 50, 500))
-    assert bench.reference(data) == (16, 11, 45)
-    assert bench.reference({"machines": {}}) is None
+    ref = bench.frozen(data, "r", 16, {"cpus": 32})
+    assert ref == {"version": bench.VERSION, "reference": {"machine": "r", "jobs": 16, "cpus": 32,
+                                                           "unit_ms": 11, "batch_ms": 45}}
+    assert bench.reference(ref) == (16, 11, 45)
+    assert bench.reference(dict(ref, version=bench.VERSION - 1)) is None     # another workload's
+    assert bench.reference({}) is None
+    assert bench.reference()[0] == 16                                        # devtools/bench.json
 
 
 def test_the_spread_is_the_median_distance_from_the_median_and_ignores_one_outlier():

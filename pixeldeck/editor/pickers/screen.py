@@ -129,7 +129,7 @@ class PickFromScreen(Layer):
                 self.ed.help.about("picker.screen", "EYEDROPPER", px, py)
             return True
         if isinstance(ev, MouseDown):
-            if ev.button == LEFT or (self.picker.two_buttons and ev.button == RIGHT):
+            if ev.button in (LEFT, RIGHT):
                 frame = self.view()
                 x, y = self.slide_at(ev.x, ev.y)
                 if 0 <= x < frame.w and 0 <= y < frame.h:      # a click in the black bars beside the

@@ -116,7 +116,7 @@ class Values(Part):
 
 
 class Pair(Part):
-    """The drawing colors' two squares (`DrawingColorsPicker`): Left or Up
+    """The drawing colors' two squares (`ColorPicker`, "pair"): Left or Up
     rings the foreground, Right or Down the background, which the keys
     then change (N, the other parts' arrows)."""
 
@@ -129,7 +129,7 @@ class Pair(Part):
 
     def key(self, ev) -> bool:
         if ev.key in ("Left", "Up", "Right", "Down"):
-            self.picker.choose(0 if ev.key in ("Left", "Up") else 1)
+            self.picker.select(0 if ev.key in ("Left", "Up") else 1)
             return True
         return False
 

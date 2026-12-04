@@ -230,6 +230,19 @@ def restyle_outline(slide: Slide, selection: Iterable[int], values: dict) -> Tup
     return slide, last
 
 
+def restyle_colors(slide: Slide, selection: Iterable[int], values: dict) -> Tuple[Slide, Optional[Obj]]:
+    """The colors that the color chooser gives the selected objects (`ink`
+    and `fill`): the ink to every object that has an outline, a line color
+    or a text color, and the fill to every object that has an interior.
+    Bitmaps and GIFs have none of these, and keep their colors."""
+    last = None
+    for prop, name in ((WIDTH, "ink"), (TEXT_INK, "ink"), (FILL, "fill")):
+        if name in values:
+            slide, got = restyle(slide, selection, prop, **{name: values[name]})
+            last = got or last
+    return slide, last
+
+
 def restyle_text(slide: Slide, selection: Iterable[int], values: dict) -> Tuple[Slide, Optional[Obj]]:
     """A text's values as Object > Text style... chooses them: its color
     (`ink`), and its own font, scale and alignment (`set_text`)."""

@@ -77,9 +77,6 @@ def test_every_action_can_be_found():
     for group in menus.OBJECT_GROUPS:
         reachable |= set(group)
     reachable |= set(menus.CLIPBOARD)
-    # `C` on a selection with a color: its `C` is shown beside Interior > Color...,
-    # which does the same for a shape, and in the Text style box's keys.
-    reachable |= {"obj.color"}
     # The text scale's keys: the Text style box shows them and changes the scale
     # with them; they work while typing too.
     reachable |= {"scale.wider", "scale.narrower", "scale.taller", "scale.shorter"}
@@ -182,7 +179,7 @@ def test_every_direct_key_runs_exactly_one_action():
     colors."""
     for key, names in KEYMAP.items():
         if key == ("c", frozenset()):
-            assert names == ["obj.color", "pixels.fill", "draw.colors"]   # the selection's color first
+            assert names == ["pixels.fill", "draw.colors"]   # the selected pixels first
             continue
         if len(names) > 1:
             needs = [ACTIONS[n].needs for n in names]

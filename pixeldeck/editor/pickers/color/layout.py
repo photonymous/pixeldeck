@@ -22,18 +22,18 @@ PAIR_SIZE, PAIR_STEP = 16, 8    # the two drawing-color squares and how far apar
 PAIR_X, PAIR_Y = 112, 14        # the foreground square: 1 px clear, inside its blue frame, of the frame's
 PAIR_FRAME = (109, 11, 29, 29)  # top-left; the background's ring meets the frame's bottom-right
 FOCUS_H = SWATCH_STEP * len(ROWS) + 2      # the blue frame round the swatches while they have the keys
-RADIOS_Y = SWATCH_Y - 2 + FOCUS_H + 1   # the shape chooser's row of Outline and Interior buttons, under that frame
-RADIOS_H = FIELD_H + 1
+BODY_H = SWATCH_Y - 2 + FOCUS_H + 1     # the height down to the rule above the keys, under that frame
 SAMPLE = 23                     # the shape sample's size, and its outline's width
 SAMPLE_RING = 3
+DARK = 64                       # a color darker than this (`luma_int`) is dark: the sample's thin line is white
+                                # between an outline and an interior that are both dark
 SAMPLE_X, SAMPLE_Y = 110, 13    # the color's square (25 square), or the shape's sample
 CHECKER = ((90, 90, 100), (150, 150, 160))     # the checkerboard's two grays (`widgets.checker`)
 HEX_RIGHT = 13                  # the hex code's field ends this far from the box's right edge, clear of the grip
 EYEDROPPER_LINE = [("E", "eyedropper"), ("#", "hex")]     # the second line of keys, in every color chooser
 NO_COLOR_KEY = ("N", "none")    # after them, where there is room (not beside Keep open)
 NONE_CHANNEL = 4                # the row of values' fifth stop: the no color swatch after A
-PAIR_LINES = 4                  # the lines of keys the drawing colors chooser has while it is not kept open
-KEEP = "&Keep open"             # the drawing colors chooser's check box: `K`
+KEEP = "&Keep open"             # the check box of a chooser opened directly on the slide: `K`
 KEEP_BOX = 7                    # the check box's square
 HEX_MAX = 8                     # RRGGBBAA
 
@@ -92,14 +92,14 @@ def strip_box(x: int, y: int, n: int):
     return (x + (V_X, A_X)[n], y + HS_Y, STRIP_W, HS_H)
 
 
-def keep_box(box, kept: bool):
-    """Where the Keep open check box is, with its words, in the drawing
-    colors chooser at `box`: at the left of the first line of keys, kept
-    open or not, so that ticking it does not move it (the box only loses
-    the lines below)."""
+def keep_box(box, lines: int):
+    """Where the Keep open check box is, with its words, in a chooser at
+    `box` that has this many `lines` of keys: at the left of the first
+    line, kept open or not, so that checking the box does not move it (the
+    chooser only loses the lines below)."""
     x, y, _w, h = box
     wide = KEEP_BOX + 3 + text_w(KEEP.replace("&", ""))
-    return (x + 5, y + h - foot_h([[]] * (1 if kept else PAIR_LINES)) + 1, wide, KEEP_BOX)
+    return (x + 5, y + h - foot_h([[]] * lines) + 1, wide, KEEP_BOX)
 
 
 def hex_field(x: int, y: int, w: int):

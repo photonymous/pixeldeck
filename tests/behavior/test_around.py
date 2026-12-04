@@ -264,12 +264,30 @@ def test_two_ticks_in_come_back_to_1x_and_that_roll_stops_there_too():
     assert d.app.editor.view.k == 2
 
 
-def test_the_wheel_does_not_leave_1x_in_the_middle_of_a_drag():
+def test_the_wheel_does_not_leave_1x_in_the_middle_of_a_drag_and_zooms_behind_a_box_as_ever():
     d = rect(Driver()).at(5000).down(120, 75).move(130, 75)
     d.wheel(130, 75, 1).at(5100).wheel(130, 75, 1)
     assert not half(d)
     d.up(130, 75)
     assert box(d) == (110, 60, 40, 30)
+    d.key("Alt+o", "l")                                          # Object > Outline..., over the slide
+    d.app.frame()
+    p, view = d.app.stack.top, d.app.editor.view
+    bx, by, bw, bh = p.box
+    out = (bx - 20, by + 10) if bx > 40 else (bx + bw + 20, by + 10)
+    d.at(6000).wheel(*out, -1)                                   # the wheel over the slide: zoomed
+    assert view.k == 2 and d.app.stack.top is p
+    d.wheel(bx + 5, by + bh // 2, -1)                            # over the box: the box's, as ever
+    assert view.k == 2
+    d.key("Ctrl+=")
+    assert view.k == 3
+    d.key("Ctrl+-", "Ctrl+-", "Ctrl+-")                          # to 1x, then the 50% view
+    assert half(d) and d.app.stack.top is p
+    d.at(8000).wheel(*out, -1).at(8100).wheel(*out, -1)          # back to 1x
+    assert view.k == 1 and not half(d) and d.app.stack.top is p
+    style = d.session.slide.objects[0].style
+    d.key("Right", "Enter")                                      # the box works on, and its change is kept
+    assert p.closed and d.session.slide.objects[0].style != style
 
 
 def test_the_50_percent_view_is_the_slide_at_half_size_in_the_middle_of_all_there_is():

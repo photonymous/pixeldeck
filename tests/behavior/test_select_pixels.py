@@ -432,14 +432,16 @@ def test_c_fills_the_selected_pixels_as_one_step_shown_as_the_color_is_chosen(ho
 def test_esc_in_the_fill_chooser_leaves_the_pixels_as_they_were(how):
     d = in_hand(how).click(41, 41)
     before = d.session.deck
-    d.key("c", "#").type("00FF00").key("Enter", "Esc")
+    d.key("c")
+    assert not d.app.stack.top.keeps                         # no Keep open check box
+    d.key("#").type("00FF00").key("Enter", "Esc")
     assert pixel(d, 41, 41) == RED and d.session.deck is before
 
 
 def test_c_without_pixels_chosen_opens_the_drawing_colors():
-    from pixeldeck.editor.pickers.color import DrawingColorsPicker
+    from pixeldeck.editor.pickers.color import ColorPicker
     d = in_hand("bitmap").key("c")
-    assert isinstance(d.app.stack.top, DrawingColorsPicker)
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "pair"
     assert not menus.fits(d.app.editor, "pixels.fill")
 
 

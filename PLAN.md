@@ -268,7 +268,10 @@ The stack, from bottom to top: the editor, then whatever is open: menu,
 submenu, picker, dialog, help box, title menu.
 
 - An event goes to the top layer first and passes down the stack until a
-  layer uses it; a modal layer uses every event.
+  layer uses it; a modal layer uses every event, except the events it
+  lets through (`passes`). A picker lets the zoom through: the wheel over
+  the slide outside the picker, and `Ctrl`+`+` and `Ctrl`+`-`
+  (`Picker.passes`).
 - When `Esc` reaches a layer, it closes that layer. With nothing open,
   the key reaches the editor, which first cancels a tool operation in
   progress, then clears the selection, then opens the title menu.
@@ -276,7 +279,7 @@ submenu, picker, dialog, help box, title menu.
 - `regions()` provides a single list that answers what the mouse is over,
   what was clicked and what the help pointer explains.
 - There is one exception to the rule that the top layer is in front. When
-  the drawing colors chooser is kept open (`kept`), it stays on the stack
+  a color chooser is kept open (`kept`), it stays on the stack
   beside the editor (`beside`) rather than in front of the editor
   (`in_front`) until it receives keyboard focus. It still takes clicks
   made on it (`holds`), and it is hidden while a box that `sets_aside` is
@@ -387,12 +390,17 @@ The limits are enforced, not merely hoped for:
   - While the processes wait for each other, they stay busy. Processes
     that sleep and then wake at the same moment start on a few crowded
     cores, and their work is measured as much slower than it is.
-  - `devtools/bench.json` is tracked by Git. For each machine and number
-    of processes, it keeps the last five of each time. `./check` uses
-    their medians. A machine is identified by a hash of its operating
-    system's machine ID, so the file contains no host name or user name.
-    `PIXELDECK_CHECK_LABEL` or `{"label": "laptop"}` in `check.local`
-    gives a machine a readable name.
+  - `check.bench`, next to `check` and kept out of the repository, holds
+    this machine's last five results of each time for each number of
+    processes. `./check` uses their medians. `PIXELDECK_CHECK_LABEL` or
+    `{"label": "laptop"}` in `check.local` gives the machine a readable
+    name there.
+  - `devtools/bench.json` is tracked by Git and holds only the reference:
+    the reference machine, its number of processes, and its median unit
+    time and median batch time. These numbers are fixed, so `./check`
+    never changes the tracked file. A machine is identified by a hash of
+    its operating system's machine ID, so neither file contains a host
+    name or a user name.
   - The 30 ms limit for a single test is multiplied by this machine's
     unit time divided by the reference machine's unit time.
   - A tier's limit is multiplied by this machine's batch time divided by
@@ -414,11 +422,12 @@ The limits are enforced, not merely hoped for:
     `check` (kept out of the repository), replaces both computed factors
     with a fixed factor.
   - `python3 devtools/bench.py --reference 16` makes the current machine,
-    at 16 processes, the reference. A change of reference calls for new
+    at 16 processes, the reference: the medians of its last five results
+    go into `devtools/bench.json`. A change of reference calls for new
     base limits.
   - A change to the workload must raise `VERSION` in `devtools/bench.py`,
-    which discards all stored results. A unit test checks the workload's
-    checksum to catch an accidental change.
+    which discards all stored results and the reference. A unit test
+    checks the workload's checksum to catch an accidental change.
 - The tests run in several processes in parallel, half as many as the
   number of CPUs the machine reports (most machines report two per core):
   16 of 32, or 8 of 16. `-j N` after the tier name, `PIXELDECK_CHECK_JOBS`

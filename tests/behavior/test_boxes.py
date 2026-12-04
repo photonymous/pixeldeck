@@ -7,9 +7,9 @@ from dataclasses import replace
 
 import pytest
 
+from pixeldeck.doc.objects.base import FILL
 from pixeldeck.doc.style import NO_COLOR
-from pixeldeck.editor.pickers.color import (CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, ColorPicker, DrawingColorsPicker,
-                                            ShapeColorPicker, hsv_rgb, none_swatch)
+from pixeldeck.editor.pickers.color import CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, ColorPicker, hsv_rgb, none_swatch
 from pixeldeck.editor.menus import ContextMenu
 from pixeldeck.editor.pickers.outline import OutlineBox
 from pixeldeck.editor.pickers.text import TextBox
@@ -90,14 +90,14 @@ def test_the_heading_drags_the_box_and_it_opens_there_again_until_the_program_qu
 def test_dragging_the_heading_changes_nothing_in_the_box():
     d = Driver().open_sample(4)
     d.session.style = d.session.style.with_(ink=(255, 214, 64))
-    d.session.pencil_last = "bg"
+    d.session.color_last = 1
     d.key("Alt+t", "c")
     p = opened(d)
     assert p.which == 1                                 # the background is being changed
-    before = list(p.both)
+    before = list(p.held)
     x, y = p.box[:2]
-    d.drag((x + 30, y + 5), (x + 10, y + 5))            # a left press elsewhere would choose the foreground
-    assert (p.which, p.both) == (1, before)
+    d.drag((x + 30, y + 5), (x + 10, y + 5))            # a left press elsewhere would set the background
+    assert (p.which, p.held) == (1, before)
     assert p.box[:2] == (x - 20, y)
 
 
@@ -225,19 +225,19 @@ def test_its_color_is_the_shape_chooser_for_a_shape_and_esc_there_puts_the_color
     d = Driver().open_sample(4)
     rect = d.obj("rect")
     d.click(*d.pixel_of("rect")).key("Alt+o", "l", "c")
-    assert isinstance(d.app.stack.top, ShapeColorPicker) and d.app.stack.top.which == 0
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "shape" and d.app.stack.top.which == 0
     d.key("Right", "Esc")
     box = d.app.stack.top
     assert isinstance(box, OutlineBox) and box.values["ink"] == rect.style.ink and not box.touched
     d.key("Down", "Space")                                     # on the Width row: nothing to open
     assert d.app.stack.top is box
     d.key("Up", "Space")                                       # on the Color row: its chooser
-    assert isinstance(d.app.stack.top, ShapeColorPicker)
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "shape"
     d.key("Esc", "Enter")
     assert d.obj("rect") == rect
 
 
-def test_a_click_chooses_in_a_row_and_on_the_color_opens_its_chooser():
+def test_a_click_chooses_in_a_row_and_on_the_color_or_its_hex_code_opens_its_chooser():
     d = Driver().open_sample(4)
     d.click(*d.pixel_of("arrow")).key("Alt+o", "l")
     p = opened(d)
@@ -246,7 +246,54 @@ def test_a_click_chooses_in_a_row_and_on_the_color_opens_its_chooser():
     assert p.values["width"] == 6 and p.rows[p.row] == "width"
     x, y, w, h = p.cells[("color", 0)]
     d.click(x + 3, y + 3)
-    assert type(d.app.stack.top) is ColorPicker and d.app.stack.top.title == "LINE COLOR"
+    q = d.app.stack.top
+    assert type(q) is ColorPicker and q.title == "LINE COLOR" and q.typed is None
+    d.key("Esc")
+    d.click(*center(p.cells[("color", "hex")]))               # the hex code: typed at once
+    q = d.app.stack.top
+    assert type(q) is ColorPicker and q.typed == ""
+    d.type("102030").key("Enter", "Enter")
+    assert d.app.stack.top is p and p.values["ink"] == (16, 32, 48, 255)
+
+
+def test_in_the_gradient_box_clicks_act_on_stops_and_buttons_and_a_adds_before_a_stop_with_no_room_after():
+    from pixeldeck.editor.pickers.gradient import HEX_X, SWATCH_X
+    d = Driver().open_sample(0)
+    d.key("Alt+s", "b", "g")
+    p = opened(d)
+    x, y = p.box[:2]
+    stops = len(p.stops)
+
+    def row(n):
+        return y + p.stop_y(n) + 3
+
+    d.click(x + p.box[2] - 10, row(1))                        # the stop's row: selected
+    assert p.current == 1 and d.app.stack.top is p
+    d.click(x + SWATCH_X + 2, row(0))                         # its swatch: its color chooser
+    assert p.current == 0 and d.app.stack.top.title == "STOP 1 COLOR" and d.app.stack.top.typed is None
+    d.key("Esc")
+    d.click(x + HEX_X + 4, row(1))                            # its hex code: typed at once
+    assert d.app.stack.top.title == "STOP 2 COLOR" and d.app.stack.top.typed == ""
+    d.type("102030").key("Enter", "Enter")
+    assert d.app.stack.top is p and p.stops[1][1][:3] == (16, 32, 48)
+
+    def button(n):                                            # Color, Add or Remove: they move as stops come and go
+        d.app.frame()
+        return center(p.buttons(*p.box[:2])[n])
+
+    d.click(*button(1))
+    assert len(p.stops) == stops + 1 and p.current == 2
+    d.click(*button(2))
+    assert len(p.stops) == stops
+    d.click(*button(0))
+    assert d.app.stack.top.title == f"STOP {p.current + 1} COLOR"
+    d.key("Esc", *["Down"] * 9, *["Shift+Right"] * 8)          # the last stop, moved to the bottom
+    last, bottom = p.current, p.stops[-1][0]
+    assert last == len(p.stops) - 1 and bottom == 179
+    d.key("a")                                                # no room after it: a stop before it
+    assert len(p.stops) == last + 2 and p.current == last and p.stops[last][0] < bottom == p.stops[-1][0]
+    d.key("1")
+    assert p.current == last                                  # the arrows select a stop, and digits do not
 
 
 def test_with_a_drawing_tool_the_outline_box_styles_the_next_object():
@@ -281,34 +328,55 @@ def test_the_pointer_only_highlights_a_submenu_entry_and_a_click_opens_and_close
 
 
 # -- 5. C colors the selection; new objects are selected -------------------------------------------
-def test_c_on_a_selected_shape_opens_its_chooser_on_the_fill_and_colors_it():
+def test_c_on_several_objects_opens_one_color_or_with_a_shape_the_outline_and_interior_which_become_the_drawing_colors():
     d = Driver().open_sample(4)
-    circle = d.obj("circle")
-    d.click(*d.pixel_of("circle")).key("c")
-    p = d.app.stack.top
-    assert isinstance(p, ShapeColorPicker) and p.which == 1 and p.title == "INTERIOR COLOR"
-    d.key("Left", "Enter")
-    assert d.obj("circle").style.fill != circle.style.fill and d.obj("circle").style.ink == circle.style.ink
+    objs = d.session.slide.objects
+    line, text = (next(o for o in objs if type(o).__name__ == kind) for kind in ("Line", "Text"))
+    shapes = [o for o in objs if FILL in o.props()]
+    bitmaps = [o for o in objs if type(o).__name__ == "Bitmap"]
 
+    def chooser(*ids):
+        d.session.select({o.id for o in ids})
+        d.key("c")
+        p = opened(d)
+        return p.form, p.title
 
-@pytest.mark.parametrize("tag, title", [("arrow", "LINE COLOR"), ("pixel", "TEXT COLOR")])
-def test_c_on_a_line_or_a_text_opens_its_color(tag, title):
-    d = Driver().open_sample(4 if tag == "arrow" else 0)
-    d.click(*d.pixel_of(tag)).key("c")
-    p = d.app.stack.top
-    assert type(p) is ColorPicker and p.title == title
+    assert chooser(line) == ("one", "LINE COLOR")
+    d.key("Esc")
+    assert chooser(text) == ("one", "TEXT COLOR")
+    d.key("Esc")
+    assert chooser(line, text) == ("one", "OUTLINE COLOR")
+    d.key("#").type("102030").key("Enter", "Enter")
+    assert d.session.slide.find(line.id).style.ink == d.session.slide.find(text.id).style.ink == (16, 32, 48, 255)
+    assert chooser(*objs) == ("shape", "OUTLINE COLOR") and opened(d).kind == "rect"    # three kinds of shape
+    assert opened(d).held == [(16, 32, 48, 255), None]      # their colors differ: the drawing colors, which are
+    d.key("i", "#").type("405060").key("Enter", "o", "#").type("708090").key("Enter", "Enter")    # the last used
+    for o in objs:
+        st = d.session.slide.find(o.id).style
+        if o in bitmaps:
+            assert d.session.slide.find(o.id) == o                  # bitmaps keep their colors
+        else:
+            assert st.ink == (112, 128, 144, 255)
+            assert st.fill == ((64, 80, 96, 255) if o in shapes else o.style.fill)
+    assert (d.session.style.ink, d.session.bg_ink) == ((112, 128, 144, 255), (64, 80, 96, 255))
+    d.session.select(())
+    d.key("c", "x", "Enter")                                 # the drawing colors, swapped
+    assert (d.session.style.ink, d.session.bg_ink) == ((64, 80, 96, 255), (112, 128, 144, 255))
+    chooser(*objs)
+    assert opened(d).held == [(112, 128, 144, 255), (64, 80, 96, 255)]     # their colors agree: theirs
 
 
 def test_c_opens_the_drawing_colors_with_nothing_colorable_selected_or_with_the_pencil():
-    from pixeldeck.editor.pickers.color import DrawingColorsPicker
     d = Driver().open_sample(4)
     d.key("c")
-    assert isinstance(d.app.stack.top, DrawingColorsPicker)       # nothing selected
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "pair"       # nothing selected
     d.key("Esc", "i").drag((20, 20), (60, 60))
     d.key("c")
-    assert isinstance(d.app.stack.top, ShapeColorPicker)          # the new circle, selected
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "shape"          # the new circle, selected
     d.key("Esc", "p", "c")
-    assert isinstance(d.app.stack.top, DrawingColorsPicker)       # the pencil draws in the drawing colors
+    assert isinstance(d.app.stack.top, ColorPicker) and d.app.stack.top.form == "pair"       # the pencil draws in the drawing colors
+    d.key("Esc", "Alt+o", "n", "c")                    # Interior > Color...: the circle, still selected
+    assert d.app.stack.top.form == "shape" and d.app.stack.top.which == 1
 
 
 def test_after_drawing_c_and_the_object_menu_restyle_the_new_object_and_the_next_follows():
@@ -322,23 +390,37 @@ def test_after_drawing_c_and_the_object_menu_restyle_the_new_object_and_the_next
     assert second.style.ink == restyled.ink and d.session.selection == {second.id}
 
 
-# -- 6. the shape chooser's Outline and Interior buttons -------------------------------------------------
-def test_the_outline_and_fill_buttons_are_clicked_or_reached_with_tab():
+# -- 6. the shape chooser: selecting the outline or the interior ------------------------------------------
+def test_o_i_the_sample_and_the_right_button_select_the_outline_or_the_interior_which_the_next_chooser_selects():
+    from pixeldeck.editor.pickers.color import SAMPLE_X, SAMPLE_Y, swatch_spot
+    from pixeldeck.editor.pickers.screen import PickFromScreen
     d = Driver().open_sample(4)
     rect = d.obj("rect")
     d.click(*d.pixel_of("rect")).key("c")
     p = opened(d)
-    assert p.which == 1 and p.radios.index == 1                # on the fill
-    x, y, w, h = p.radios.boxes[0]
-    d.click(x + 4, y + 4)                                      # the Outline button
-    assert p.which == 0 and p.title == "OUTLINE COLOR" and p.color == rect.style.ink
-    assert p.focus == "which"                                  # the buttons have the keys now
-    d.key("Right")
-    assert p.which == 1 and p.title == "INTERIOR COLOR"
-    d.key(*["Tab"] * 6)                                        # round the six parts, back to them
-    assert p.focus == "which"
+    assert p.which == 1 and p.title == "INTERIOR COLOR"        # filled: on the interior
     d.key("o")
-    assert p.radios.index == 0                                 # O and F move the buttons too
+    assert p.which == 0 and p.title == "OUTLINE COLOR" and p.color == rect.style.ink
+    d.key("i")
+    assert p.which == 1 and p.parts.parts == [p.field, *p.strips, p.values, p.swatches]   # no Tab stop for them
+    sx, sy = p.box[0] + SAMPLE_X + 1, p.box[1] + SAMPLE_Y + 1   # the sample's top-left pixel
+    for (i, j), which in (((1, 11), 0), ((3, 11), 1), ((11, 11), 1)):    # the outline, the thin line, inside
+        d.click(sx + i, sy + j)
+        assert p.which == which
+    wx, wy = swatch_spot(*p.box[:2], 0, 0)
+    first = tuple(p.colors()[0][0][:3])
+    d.key("o")
+    d.click(wx + 3, wy + 3)                                    # the left button: the color selected, the outline
+    assert p.which == 0 and p.held[0][:3] == first
+    nx, ny, _nw, _nh = none_swatch(*p.box[:2])
+    d.click(nx + 2, ny + 2, button=3)                          # the right button: the interior, which it selects
+    assert p.which == 1 and p.held[1] == NO_COLOR and p.held[0][:3] == first
+    d.key("o", "e")
+    assert isinstance(d.app.stack.top, PickFromScreen)
+    d.click(*d.pixel_of("arrow"), button=3)                    # the eyedropper, the right button: the interior
+    assert d.app.stack.top is p and p.which == 1 and p.held[1] != NO_COLOR
+    d.key("o", "Esc", "c")                                     # the next chooser selects the outline, selected last,
+    assert opened(d).which == 0                                # though the rectangle is filled
 
 
 def test_at_alpha_0_the_rectangle_and_the_brightness_strip_are_grayed_out():
@@ -388,7 +470,7 @@ def test_n_gives_no_color_which_is_0_0_0_0_and_clicks_go_through_it():
     d.click(*d.pixel_of("rect")).key("c")                      # its fill
     p = opened(d)
     d.key("n")
-    assert p.both[1] == NO_COLOR == (0, 0, 0, 0)
+    assert p.held[1] == NO_COLOR == (0, 0, 0, 0)
     d.key("Enter")
     st = d.obj("rect").style
     assert st.fill == NO_COLOR and st.ink == rect.style.ink
@@ -397,20 +479,22 @@ def test_n_gives_no_color_which_is_0_0_0_0_and_clicks_go_through_it():
     assert rect.id not in d.session.selection
 
 
-def test_the_no_color_swatch_left_click_sets_the_foreground_and_right_click_the_background():
+def test_the_no_color_swatch_left_click_sets_the_selected_color_and_right_click_the_background():
     d = Driver().open_sample(4)
     d.session.bg_ink = (0, 0, 255, 255)
     d.key("c")
     p = opened(d)
-    assert isinstance(p, DrawingColorsPicker)
-    fg = p.both[0]
+    assert isinstance(p, ColorPicker) and p.form == "pair"
+    fg = p.held[0]
     d.right_click(*none_spot(p))
-    assert p.both == [fg, NO_COLOR] and p.which == 1
+    assert p.held == [fg, NO_COLOR] and p.which == 1
     d.key("x")                                                 # no color in front, the old foreground behind
     d.key("Esc", "c")
     p = opened(d)
+    assert p.which == 1                                        # the background, selected last
+    d.click(p.box[0] + PAIR_X + 4, p.box[1] + PAIR_Y + 4)      # the square in front: the foreground
     d.click(*none_spot(p))
-    assert p.both[0] == NO_COLOR and p.which == 0 and p.on_none()
+    assert p.held[0] == NO_COLOR and p.which == 0 and p.on_none()
     d.key("Enter")
     assert d.session.style.ink == NO_COLOR
 
@@ -426,7 +510,7 @@ def test_tab_reaches_the_two_squares_after_alpha_and_left_and_right_ring_one_for
     d.key("Right")
     assert p.which == 1
     d.key("n")
-    assert p.both[1] == NO_COLOR and p.both[0] != NO_COLOR
+    assert p.held[1] == NO_COLOR and p.held[0] != NO_COLOR
     d.key("Left")
     assert p.which == 0
     d.key("Tab")
@@ -447,9 +531,9 @@ def test_right_from_a_reaches_the_no_color_swatch_space_sets_it_and_question_mar
     d.key("Right")
     assert p.on_none() and ("Space", "none") in p.values.hints
     d.key("Up", "5")                                           # nothing to step or type on it
-    assert p.both[1] != NO_COLOR and p.value is None
+    assert p.held[1] != NO_COLOR and p.value is None
     d.key("Space")
-    assert p.both[1] == NO_COLOR
+    assert p.held[1] == NO_COLOR
     d.key("?")
     box = d.app.stack.top
     assert type(box).__name__ == "HelpBox" and box.title == "NO COLOR" and "eraser" in box.text
@@ -498,14 +582,14 @@ def test_no_color_ends_editing_a_custom_slot_which_keeps_its_color():
     p.take_slot(CUSTOM, 0, click=True)
     assert p.editing == 0
     d.key("n")
-    assert p.editing is None and p.custom_slots()[0] == slot and p.both[1] == NO_COLOR
+    assert p.editing is None and p.custom_slots()[0] == slot and p.held[1] == NO_COLOR
 
 
 def test_a_hollow_shapes_outline_can_go_see_through_too():
     d = Driver().key("r").drag((40, 40), (100, 90))           # hollow, just drawn and selected
     d.key("c")
     p = opened(d)
-    assert p.which == 0 and p.color[3] == 255 and p.both[1] is None
+    assert p.which == 0 and p.color[3] == 255 and p.held[1] is None
     d.key("Tab", "Tab", *["Shift+Down"] * 16, "Enter")
     st = d.session.selected()[0].style
     assert st.ink[3] == 0 and st.fill is None                  # nothing of it shows; Ctrl+A still finds it

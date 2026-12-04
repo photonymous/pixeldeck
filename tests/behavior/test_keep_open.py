@@ -1,7 +1,8 @@
-"""The drawing colors chooser kept open while the slide is drawn on: its
-Keep open check box, the colors taking effect at once, a click on it or
+"""The color chooser kept open while the user works on the slide: its Keep
+open check box, the drawing colors taking effect at once, a click on it or
 `C` giving it the keys and a click on the slide or Enter giving them back,
-and where it steps aside (specification, section 8.1)."""
+following what `C` would color, one undo step for each visit to selected
+objects, and where it steps aside (specification, section 8.1)."""
 
 from dataclasses import replace
 
@@ -9,7 +10,7 @@ import pytest
 
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
-from pixeldeck.editor.pickers.color import (DrawingColorsPicker, ShapeColorPicker, keep_box, level_at,
+from pixeldeck.editor.pickers.color import (ColorPicker, level_at,
                                             strip_box, swatch_spot, value_field)
 from pixeldeck.editor.pickers.screen import PickFromScreen
 from pixeldeck.editor.title import TitleMenu
@@ -38,7 +39,7 @@ def colors(d=None, keep=None, recent=()):
     d.key("p").move(250, 30).key("c")
     d.app.frame()
     p = d.app.stack.top
-    assert isinstance(p, DrawingColorsPicker) and not p.kept
+    assert isinstance(p, ColorPicker) and p.form == "pair" and not p.kept
     if keep in ("key", "slide"):
         d.key("k")
     if keep == "slide":
@@ -49,7 +50,7 @@ def colors(d=None, keep=None, recent=()):
 
 
 def tick(d, p):
-    x, y, _w, _h = keep_box(p.box, p.kept)
+    x, y, _w, _h = p.keep_box()
     d.click(x + 3, y + 3)
     d.app.frame()
 
@@ -85,15 +86,15 @@ def stroke(d, *pts):
 def test_the_check_box_starts_the_first_line_of_keys_and_k_ticks_it_which_keeps_the_chooser_open():
     d, p = colors()
     assert p.box[3] == FULL_H and d.app.stack.front is p
-    spot = keep_box(p.box, False)
+    spot = p.keep_box()
     d.key(*["Tab"] * 4, "Up", "Up")                        # the row of values: red is at 255; green, then
     d.key("Right", "Up")
-    mixed = p.both[0]
+    mixed = p.held[0]
     assert mixed != CORAL and fg(d) == CORAL               # not ticked: nothing changes before Enter
     d.key("k")
     d.app.frame()
     assert p.kept and d.app.keeps_colors and p.box[3] == KEPT_H
-    assert keep_box(p.box, True) == spot                   # ticked, the check box has not moved
+    assert p.keep_box() == spot                   # ticked, the check box has not moved
     assert fg(d) == mixed                                  # what was chosen so far is in use at once
     assert p.awake and d.app.stack.front is p              # ticked with a key, the keys stay its
     d.key("Enter")
@@ -116,15 +117,6 @@ def test_a_click_ticks_the_check_box_the_keys_staying_the_choosers_and_a_second_
     assert d.session.tool == "line"                        # in front again: the keys are its
     d.key("Enter")
     assert p.closed and in_front(d) == "Editor"
-
-
-def test_keep_open_is_remembered_so_c_opens_the_chooser_kept_open_with_the_keys():
-    d, p = colors(keep="key")
-    d.key("Esc")
-    assert p.closed and d.app.keeps_colors
-    d.key("c")
-    q = d.app.stack.find(DrawingColorsPicker)
-    assert q is not p and q.kept and q.awake and not q.modal
 
 
 # -- the mouse on it ------------------------------------------------------------------------------
@@ -203,7 +195,7 @@ def test_c_gives_the_chooser_the_keys_enter_gives_them_back_and_the_chooser_stay
     at = d.app.pointer_pos
     assert fg(d) == CORAL
     d.key("c")
-    assert d.app.stack.find(DrawingColorsPicker) is p and p.awake and d.app.stack.front is p
+    assert d.app.stack.find(ColorPicker) is p and p.awake and d.app.stack.front is p
     d.key(*["Tab"] * 4, "Right", "Down")                   # the row of values: green, one less
     assert fg(d) == (255, 123, 92, 255) and d.app.pointer_pos == at   # the chooser's, and in use at once
     d.key("Enter")
@@ -212,7 +204,7 @@ def test_c_gives_the_chooser_the_keys_enter_gives_them_back_and_the_chooser_stay
     assert d.app.pointer_pos == (at[0] + 2, at[1]) and fg(d) == (255, 123, 92, 255)
 
 
-def test_esc_with_the_keys_closes_it_with_the_colors_there_were_when_it_took_them():
+def test_esc_with_the_keys_closes_it_and_reverts_the_drawing_colors_or_the_visit_and_keep_open_is_remembered():
     d, p = colors(keep="slide", recent=((240, 200, 40),))
     d.click(*swatch(p, 0, 0))                              # a color, then a stroke: kept, whatever comes
     x, y = p.box[:2]
@@ -223,8 +215,18 @@ def test_esc_with_the_keys_closes_it_with_the_colors_there_were_when_it_took_the
     d.key("Down", "Left", "Left", "x")
     assert fg(d) != dipped
     d.key("Esc")
-    assert p.closed and fg(d) == dipped and tuple(d.session.bg_ink) == SKY
+    assert p.closed and fg(d) == dipped and tuple(d.session.bg_ink) == SKY and d.app.keeps_colors
     assert in_front(d) == "Editor" and d.app.stack.find(TitleMenu) is None
+    rect = d.obj("rect")
+    d.key("s").click(*d.pixel_of("rect"))
+    steps = len(d.session.history.undo_stack)
+    d.key("c")                                             # Keep open is remembered: kept, with the keys
+    q = d.app.stack.top
+    assert q is not p and q.kept and q.awake and not q.modal and q.form == "shape"
+    d.key("o", "#").type("102030").key("Enter")
+    assert d.session.slide.find(rect.id).style.ink == (16, 32, 48, 255) and d.obj("rect") == rect
+    d.key("Esc")
+    assert q.closed and d.session.slide.find(rect.id) == rect and len(d.session.history.undo_stack) == steps
 
 
 def test_esc_on_the_slide_is_the_slides_and_the_chooser_steps_aside_for_the_title_menu():
@@ -276,17 +278,6 @@ def test_space_previews_while_the_keys_are_the_slides_and_not_while_they_are_the
 
 
 # -- the colors, whatever changes them ----------------------------------------------------------------
-def test_the_chooser_shows_the_drawing_colors_as_the_slide_changes_them():
-    d, p = colors(keep="slide")
-    d.key("x")                                             # Swap colors, on the slide
-    d.app.frame()
-    assert p.both == [SKY, CORAL] and p.color == SKY
-    rx, ry = d.pixel_of("rect")
-    d.down(rx, ry, ctrl=True).up(rx, ry)                   # Ctrl+click takes a color
-    d.app.frame()
-    assert p.both[0] == fg(d) != SKY and p.color == fg(d)
-
-
 def test_a_color_chosen_with_the_mouse_joins_the_most_recent_once_it_is_drawn_with():
     d, p = colors(keep="slide")
     d.down(*strip(p, 0, 6)).up(*strip(p, 0, 6))
@@ -298,15 +289,15 @@ def test_a_color_chosen_with_the_mouse_joins_the_most_recent_once_it_is_drawn_wi
 
 
 # -- stepping aside ---------------------------------------------------------------------------------
-def test_it_steps_aside_for_another_chooser_and_comes_back_where_it_was():
+def test_it_steps_aside_for_a_chooser_opened_from_a_box_which_has_no_check_box():
     d, p = colors(keep="slide")
     box = p.box
     d.key("s").click(*d.pixel_of("rect"))
-    d.key("c")
+    d.key("Alt+o", "l", "c")                               # Object > Outline..., then its color
     other = d.app.stack.top
-    assert isinstance(other, ShapeColorPicker) and p.aside
+    assert isinstance(other, ColorPicker) and other is not p and not other.keeps and p.aside
     kept_frame = d.frame()
-    d.key("Esc")
+    d.key("Esc", "Esc")
     assert d.app.stack.top is p and not p.aside and p.box == box and d.frame() != kept_frame
 
 
@@ -346,3 +337,74 @@ def test_the_readout_keeps_clear_of_the_chooser():
     d.app.frame()
     d.key("Enter", "l")                                             # the tool changes: the readout shows
     assert d.app.editor.status_shown() and d.app.editor.status_at != "se"
+
+
+# -- following what `C` colors, and visits ---------------------------------------------------------------
+def test_it_follows_what_c_would_color_and_colors_the_next_shape_or_a_text_object_being_typed():
+    d, p = colors(keep="slide")
+    rect = d.obj("rect")
+
+    def shown():
+        d.app.frame()
+        return p.form, p.title
+
+    assert shown() == ("pair", "COLORS")
+    d.key("x")                                             # Swap colors, on the slide
+    d.app.frame()
+    assert p.held == [SKY, CORAL] and p.color == SKY
+    rx, ry = d.pixel_of("rect")
+    d.down(rx, ry, ctrl=True).up(rx, ry)                   # Ctrl+click takes a color
+    d.app.frame()
+    assert p.held[0] == fg(d) != SKY and p.color == fg(d)
+    d.key("s").click(*d.pixel_of("rect"))
+    assert shown() == ("shape", "INTERIOR COLOR") and p.held == [rect.style.ink, rect.style.fill] and p.asleep
+    d.click(*d.pixel_of("arrow"))
+    assert shown() == ("one", "LINE COLOR")
+    d.click(*d.pixel_of("pen0"))
+    assert shown() == ("pair", "COLORS")                   # a bitmap: the drawing colors
+    d.click(300, 172).key("r")                             # nothing selected, the Rectangle tool
+    assert shown() == ("shape", "INTERIOR COLOR") and p.target.session   # the next rectangle: filled with the
+    assert p.held == [fg(d), d.session.bg_ink]                         # drawing colors
+    steps = len(d.session.history.undo_stack)
+    d.key("c", "i", "#").type("00FF00").key("Enter", "Enter")
+    assert d.session.style.fill == (0, 255, 0, 255) and p.asleep and len(d.session.history.undo_stack) == steps
+    d.drag((20, 150), (60, 175))
+    assert d.session.slide.objects[-1].style.fill == (0, 255, 0, 255)
+    d.key("t").click(300, 172).type("hi")
+    assert shown() == ("one", "TEXT COLOR") and d.app.editor.typing is not None
+    x, y = p.box[:2]
+    d.click(x + 60, y + 58)                                # on the chooser: typing ends
+    typed = d.session.selected_one()
+    assert d.app.editor.typing is None and typed.text == "hi" and p.awake and p.target.of[0] == "selection"
+    d.key("#").type("102030").key("Enter", "Enter")
+    assert d.session.slide.find(typed.id).style.ink == (16, 32, 48, 255) and p.asleep
+
+
+def test_each_visit_to_selected_objects_is_one_undo_step_with_its_most_recent_colors():
+    recent = ((240, 200, 40), (60, 200, 120), (150, 60, 170))
+    d, p = colors(keep="slide", recent=recent)
+    rect, arrow = d.obj("rect"), d.obj("arrow")
+    d.key("s").click(*d.pixel_of("rect"))
+    steps = len(d.session.history.undo_stack)
+    d.click(*swatch(p, 0, 0), button=3)
+    d.click(*swatch(p, 0, 1), button=3)                    # two interiors tried: a preview only
+    assert d.session.slide.find(rect.id).style.fill[:3] == recent[1] and d.obj("rect") == rect
+    d.click(*d.pixel_of("arrow"))                          # the slide: kept before the click selects the line
+    assert d.obj("rect").style.fill[:3] == recent[1] and d.session.deck.recent[0] == recent[1]
+    d.app.frame()
+    assert p.title == "LINE COLOR" and p.asleep
+    color = tuple(p.colors()[0][2][:3])
+    d.click(*swatch(p, 0, 2))
+    d.key("Enter")                                         # kept, and the chooser stays open
+    assert d.obj("arrow").style.ink[:3] == color and p.asleep and not p.closed
+    assert len(d.session.history.undo_stack) == steps + 2
+    d.key("Ctrl+z")
+    assert d.obj("arrow") == arrow and d.obj("rect").style.fill[:3] == recent[1]
+    d.key("Ctrl+z")
+    assert d.obj("rect") == rect and recent[1] not in d.session.deck.recent[:1]
+    d.app.frame()
+    assert p.held == [rect.style.ink, rect.style.fill]     # it follows undo, which selected the rectangle
+    d.click(*swatch(p, 0, 0))
+    d.right_click(*d.pixel_of("arrow"))                    # the slide's menu: the visit is kept first
+    assert d.obj("rect").style.fill[:3] == recent[0] and p.asleep and len(d.session.history.undo_stack) == steps + 1
+    assert type(d.app.stack.top).__name__ == "ContextMenu"

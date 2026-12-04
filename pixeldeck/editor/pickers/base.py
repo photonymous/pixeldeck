@@ -20,6 +20,8 @@ from __future__ import annotations
 
 from typing import Callable, Optional, Tuple
 
+from ...pixels.events import Key, Wheel
+from ...pixels.geom import inside
 from ...pixels.surface import H, W
 from ...ui.widgets import Box
 from ..boxes import Dialog
@@ -47,8 +49,12 @@ def previewing(session, deck_for: Callable, after: Optional[Callable] = None) ->
     return apply, done, session.cancel_preview
 
 
+ZOOM_KEYS = ("+", "=", "-")         # with Ctrl: Zoom in and Zoom out (editor/halfview.py)
+
+
 class Picker(Dialog):
     places_itself = True
+    lets_zoom = True                     # the slide behind it can be zoomed (`passes`)
 
     def __init__(self, ed, at, apply: Optional[Callable] = None, done: Optional[Callable] = None,
                  cancel: Optional[Callable] = None):
@@ -69,6 +75,16 @@ class Picker(Dialog):
         """Draw it with its top-left corner at (x, y), or as near as keeps it
         on the screen; its box."""
         raise NotImplementedError
+
+    def passes(self, ev) -> bool:
+        """The slide behind a box can be zoomed while the box is open: the
+        wheel over the slide, outside the box, and Ctrl++ and Ctrl+- go to
+        the editor. Over the box, the wheel is the box's, as ever."""
+        if not self.lets_zoom or self.kept:
+            return False
+        if isinstance(ev, Wheel):
+            return not inside(self.box, ev.x, ev.y)
+        return isinstance(ev, Key) and ev.ctrl and not ev.alt and ev.key in ZOOM_KEYS
 
     def over(self) -> Tuple[int, int]:
         """Where a chooser opened from it goes: over it."""

@@ -11,7 +11,8 @@ from pixeldeck.doc import pdeck
 from pixeldeck.doc.objects import Bitmap
 from pixeldeck.doc.objects.frame import as_gif
 from pixeldeck.doc.render import render_slide
-from pixeldeck.editor.pickers.color import CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, SWATCHES, row_name, swatch_spot, value_field
+from pixeldeck.editor.pickers.color import (CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, SWATCHES, row_name, strip_box,
+                                            swatch_spot, value_field)
 from pixeldeck.editor.pickers.screen import PickFromScreen
 from pixeldeck.pixels.surface import Image
 from pixeldeck.ui import theme as T
@@ -47,7 +48,7 @@ def test_a_drag_on_the_rectangle_reaches_both_ends_of_hue_and_saturation_however
     d = Driver()
     p = fill_chooser(d)
     fx, fy, fw, fh = hs_box(*p.box[:2])
-    d.down(fx + fw // 2, fy + fh // 2)
+    d.down(fx + fw // 2, fy + fh // 2, button=3)                     # the right button: the interior
     assert p.dragging is p.field and p.focus == "field"
     d.move(fx - 40, fy - 40)                                         # far beyond the top left
     assert p.hsv()[:2] == (0, 255) and rect_fill(d)[:3] == (p.hsv()[2], 0, 0)    # red, full
@@ -55,7 +56,7 @@ def test_a_drag_on_the_rectangle_reaches_both_ends_of_hue_and_saturation_however
     assert p.hsv()[:2] == (360, 0)
     d.move(fx + fw + 40, fy - 40)                                    # far beyond the top right: pure red
     assert p.hsv()[:2] == (360, 255) and rect_fill(d)[:3] == (p.hsv()[2], 0, 0)
-    d.up(fx + fw + 40, fy + fh + 40)
+    d.up(fx + fw + 40, fy + fh + 40, button=3)
     assert p.dragging is None
 
 
@@ -107,7 +108,7 @@ def test_the_values_row_takes_tab_after_the_strips_its_arrows_choose_and_change_
     for _ in range(6):
         names.append(p.focus)
         d.key("Tab")
-    assert names == ["field", "brightness", "alpha", "values", "swatches", "which"]
+    assert names == ["field", "brightness", "alpha", "values", "swatches", "field"]
     d.key("Shift+Tab", "Shift+Tab", "Shift+Tab")                     # back to the values
     before = p.color
     d.key("Right", "Right", "Up")                                    # B, one more
@@ -323,8 +324,10 @@ def test_a_color_drawn_with_the_pencil_joins_most_recent_in_a_bitmap_and_in_a_gi
 
 # -- CUSTOM -------------------------------------------------------------------------------------------
 def click_slot(d, p, row, n):
+    """A click on a swatch, with the button that sets the color selected
+    (the right button for an interior or a background)."""
     x, y = swatch_spot(*p.box[:2], row, n)
-    d.click(x + 3, y + 3)
+    d.click(x + 3, y + 3, button=3 if p.which == 1 else 1)
 
 
 def test_a_click_on_an_empty_custom_slot_puts_the_color_there_and_edits_it():
@@ -456,15 +459,15 @@ def test_a_value_typed_after_the_back_square_is_chosen_changes_the_background():
     bx, by = p.box[:2]
     d.click(bx + PAIR_X + PAIR_STEP + 12, by + PAIR_Y + PAIR_STEP + 12)      # the square behind
     assert p.which == 1
-    fore = p.both[0]
+    fore = p.held[0]
     fx, fy, fw, _fh = value_field(bx, by, 0)
     d.click(fx + fw // 2, fy + 4).type("9").key("Enter")             # a click on R's value, and a 9
-    assert p.which == 1 and p.both[1][0] == 9 and p.both[0] == fore
+    assert p.which == 1 and p.held[1][0] == 9 and p.held[0] == fore
     d.click(bx + 30, by + 46)                                        # between R's and G's boxes: no square chosen
     assert p.which == 1
-    sx, sy = swatch_spot(bx, by, 0, 0)
-    d.click(sx + 3, sy + 3)                                          # a swatch, left button: the foreground
-    assert p.which == 0
+    sx, sy, _sw, _sh = strip_box(bx, by, 0)
+    d.click(sx + 2, sy)                                              # the left button: the color selected, the background
+    assert p.which == 1 and max(p.held[1][:3]) == 255 and p.held[0] == fore
 
 
 def test_a_drawing_color_undone_with_its_first_stroke_joins_most_recent_with_the_next():
@@ -486,7 +489,7 @@ def test_esc_from_a_typed_value_leaves_a_hollow_fill_as_it_was():
     d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
     d.app.frame()
     p = d.app.stack.top
-    p.unset, p.start = True, None                                    # as for a fill that is not there
+    p.held[p.which] = p.starts[p.which] = None                       # as for a fill that is not there
     d.key("5", "Esc")
     assert p.unset
 

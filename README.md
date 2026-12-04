@@ -178,7 +178,7 @@ folders, review them before you send them.
 | `+` / `-` | Makes the pencil tip larger or smaller |
 | `N` | Starts a new sketch (the pencil draws in the selected bitmap) |
 | `M`+`H`, `M`+`V`, `M`+`C` | Hold `M`, then press `H` or `V`: mirrors what you draw in a bitmap or GIF left to right, or top to bottom. The same keys switch it off. `M`+`C` returns moved mirror lines to the center |
-| `C` | Opens the drawing colors without ending a drawing in progress; in the color chooser, `E` selects the eyedropper and `#` enters a hex code |
+| `C` | Opens the color chooser for what is selected, for the next object the tool draws, or for the drawing colors, without ending a drawing in progress. Check Keep open to leave the chooser open while you work. In the chooser, `E` selects the eyedropper and `#` enters a hex code |
 | `Ctrl`+click | With the pencil or the fill active: picks the color under the pointer (with the right button, picks it as the background color) |
 | `Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z` | Undo, redo |
 | `Ctrl+R` / `Ctrl+L` | Rotate the selection a quarter rotation right / left (drag the rotation handle for any angle) |

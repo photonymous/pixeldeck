@@ -61,7 +61,8 @@ class HalfView:
         arrives at 1x stops there (its further ticks do nothing until the
         wheel has rested WHEEL_REST_MS), and then it takes two ticks, the
         first of which only says so on the hint line. The same coming
-        back: two ticks in, and that roll stops at 1x."""
+        back: two ticks in, and that roll stops at 1x. That step is not
+        taken in the middle of a drag."""
         now, v = self.ed.app.now, self.ed.view
         way = 1 if ev.dy > 0 else -1               # 1: out
         if now - self.wheel_at >= WHEEL_REST_MS:
@@ -98,7 +99,10 @@ class HalfView:
         the 50% view is one press, either way (the wheel takes two ticks
         there), but only a fresh press takes it: a held key's repeats stop
         at 1x, from above and from the 50% view alike, and never cross
-        (`App.key_repeat`). Not in the middle of a drag, as for the wheel."""
+        (`App.key_repeat`). Not in the middle of a drag, as for the wheel.
+        While a box is open, the zoom works as ever (`Picker.passes`): the
+        box takes every click, so nothing is done in the 50% view, and
+        nothing is laid aside, until the box closes."""
         v, repeat = self.ed.view, self.ed.app.key_repeat
         if not repeat:
             self.zoom_stopped = False

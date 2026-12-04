@@ -21,7 +21,7 @@ from ..ui.widgets import HELP
 from .actions.object import ink_names, ink_title
 from .dialogs.message import MessageBox, note
 from .pickers.base import previewing
-from .pickers.color import ColorPicker, DrawingColorsPicker, ShapeColorPicker
+from .pickers.color import ColorPicker, drawing_colors, one_color, shape_colors
 from .pickers.dither import DitherPicker
 from .pickers.outline import OutlineBox
 from .pickers.playback import PlaybackBox
@@ -178,8 +178,8 @@ class ObjectOps:
             chosen.paint(col)
 
         fg = tuple(s.style.ink) if s.style.ink is not None else tuple(T.INK)
-        self.app.stack.push(ColorPicker(ed, "FILL WITH COLOR", fg, self.app.picker_at(), apply, done,
-                                        s.cancel_preview))
+        self.app.stack.push(ColorPicker.single(ed, "FILL WITH COLOR", fg, self.app.picker_at(), apply, done,
+                                               s.cancel_preview))
 
     def paste(self, at=None) -> None:
         """Ctrl+V, in this order: a picture another program put on the
@@ -340,15 +340,18 @@ class ObjectOps:
         return self.session.style
 
     def remember_style(self, obj) -> None:
-        """A new object takes the style of the last object drawn or styled."""
+        """A new object takes the style of the last object drawn or styled,
+        except for its two colors: those are the drawing colors, which
+        change only when the user chooses a color (`Session.bg_ink`)."""
         if obj is None:
             return
         s = self.session
         d = obj.defaults()
         if "style" in d:
-            s.style = d["style"]
-        if "ink" in d:
-            s.style = s.style.with_(ink=d["ink"])
+            keep = dict(ink=s.style.ink, fill=s.style.fill)
+            if FILL not in obj.props():      # an object without an interior leaves the dither fill as it is too
+                keep.update(fill2=s.style.fill2, pattern=s.style.pattern)
+            s.style = d["style"].with_(**keep)
         s.font, s.sx, s.sy = d.get("font", s.font), d.get("sx", s.sx), d.get("sy", s.sy)
         s.smooth = d.get("smooth", s.smooth)
         s.line_gap = d.get("line_gap", s.line_gap)
@@ -388,75 +391,139 @@ class ObjectOps:
 
         return previewing(s, lambda *chosen: s.base.with_slide(s.slide_no, restyled(*chosen)[0]), remember)
 
-    def pick_style_color(self, which: str, prop: str) -> None:
-        """The ink ("ink") or fill ("fill") color of the selected objects
-        that have the property `prop` (the outline's: WIDTH, the fill's:
-        FILL, a text's: TEXT_INK). Where there is none (a hollow shape, from
-        a deck saved with one) the chooser starts fully see-through, and Enter
-        with nothing changed leaves it so."""
-        kind = self.shape_kind()
-        if kind is not None and prop in (WIDTH, FILL):
-            self.pick_shape_colors(kind, 0 if which == "ink" else 1)
-            return
-        old = getattr(self.style_target(prop), which)
-        title = ink_title(self.ed, prop) if which == "ink" else "INTERIOR COLOR"
-        self.app.stack.push(ColorPicker(self.ed, title, old, self.app.picker_at(),
-                                        *self.restyling(prop, lambda col: {which: col})))
-
     def shape_kind(self):
-        """"rect", "circle" or "polygon" if what the color is chosen for has
-        both an outline and a fill (every selected object or group member is
-        a rectangle, circle or closed polygon, or the tool makes one); then
-        one chooser does both. None otherwise."""
+        """"rect", "circle" or "polygon" if what is colored has both an
+        outline and an interior: every selected object or group member is
+        a rectangle, circle or closed polygon, or the tool makes one. None
+        otherwise."""
         if FILL in self.ed.next_props():
             makes = [self.ed.tool.makes]
         else:
-            makes = [type(o) if FILL in o.props() else None
-                     for top in self.session.selected() for o in top.walk() if o.members() is None]
+            makes = [type(o) if FILL in o.props() else None for o in self.leaves()]
         if not makes or None in makes:
             return None
         kinds = {cls.TYPE for cls in makes}
-        kind = kinds.pop() if len(kinds) == 1 else "rect"
-        return kind
+        return kinds.pop() if len(kinds) == 1 else "rect"
 
-    def selection_color_kind(self):
-        """What `C` colors in the selection: "text" when it is all texts,
-        "shape" when it is all rectangles, circles and closed polygons (their
-        outline and fill, in one chooser), "ink" when it has lines or shapes
-        among other things (their ink); None when nothing selected has a
-        color of its own (bitmaps, GIFs)."""
-        objs = [o for top in self.session.selected() for o in top.walk() if o.members() is None]
-        if not objs:
-            return None
-        if all(TEXT_INK in o.props() for o in objs):
-            return "text"
-        if all(FILL in o.props() for o in objs):
-            return "shape"
-        if any(WIDTH in o.props() for o in objs):
-            return "ink"
-        return None
+    def leaves(self) -> list:
+        """The selected objects, each group taken apart into its members."""
+        return [o for top in self.session.selected() for o in top.walk() if o.members() is None]
 
-    def pick_selection_color(self) -> None:
-        """`C` with something selected: its color. A shape's chooser starts on
-        the fill (on the outline of a hollow one); O and I switch."""
-        what = self.selection_color_kind()
-        if what == "text":
-            self.pick_style_color("ink", TEXT_INK)
-        elif what == "shape":
-            kind = self.shape_kind()
-            self.pick_shape_colors(kind, 1 if visible(self.style_target(FILL).fill) else 0)
-        elif what == "ink":
-            self.pick_style_color("ink", WIDTH)
+    # -- the color chooser -------------------------------------------------------------------
+    def color_target(self, interior: bool = False):
+        """What `C` colors now (pickers/color/targets.py), the first of these
+        that applies:
 
-    def pick_shape_colors(self, kind: str, which: int) -> None:
-        """Outline > Color and Interior > Color of a shape: one chooser for both."""
-        st = self.style_target(FILL)
+        * the Pencil or the Floodfill tool is active: the drawing colors;
+        * a text object is being typed: its color (shown by a kept-open
+          chooser only, since `C` types the letter);
+        * every selected object is a text object: their color;
+        * the selection has a rectangle, circle or closed polygon: the
+          outline and the interior. The outline color goes to every selected
+          object with an outline, a line color or a text color, and the
+          interior color to every selected object with an interior;
+        * the selection has lines or open polygons, and perhaps text
+          objects, but no shape: their one color;
+        * nothing is selected, and the tool makes a rectangle, circle or
+          polygon: the next shape's outline and interior; a line or a text
+          object: the next object's color;
+        * anything else (nothing, or only bitmaps and GIFs selected): the
+          drawing colors.
 
-        def values(outline, fill, touched):
-            return {k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1)) if n in touched}
+        Interior > Color... (`interior`) skips the first two rules, so that
+        it reaches the selected shapes whichever tool is active."""
+        ed, s = self.ed, self.session
+        if ed.tool.paints and not interior:
+            return drawing_colors(s)
+        typing = ed.typing.obj if ed.typing is not None and not interior else None
+        if typing is not None:
+            return one_color("TEXT COLOR", typing.style.ink, of=("typing", typing.id))
+        objs = self.leaves()
+        of = ("selection", s.slide_no, s.selection)
+        if objs and all(TEXT_INK in o.props() for o in objs):
+            return one_color("TEXT COLOR", self.shown_color({TEXT_INK}, "ink"),
+                             *self.restyling(TEXT_INK, lambda col: {"ink": col}), of=of + ("text",))
+        kinds = {type(o).TYPE for o in objs if FILL in o.props()}
+        ink = self.shown_color({WIDTH, TEXT_INK}, "ink")
+        if kinds:
+            fill, kind = self.shown_color({FILL}, "fill"), kinds.pop() if len(kinds) == 1 else "rect"
 
-        self.app.stack.push(ShapeColorPicker(self.ed, kind, st.ink, st.fill, which, self.app.picker_at(),
-                                             *self.restyling(FILL, values)))
+            def values(outline, fill, touched):
+                return {k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1)) if n in touched}
+
+            return shape_colors(kind, ink, fill, self.shape_which(fill),
+                                *self.restyling_with(ops.restyle_colors, values), of=of + (kind,),
+                                remember=self.remember_shape)
+        texts = any(TEXT_INK in o.props() for o in objs)
+        if texts or any(WIDTH in o.props() for o in objs):
+            title = "LINE COLOR" if ink_names(ed) == {"Line"} and not texts else "OUTLINE COLOR"
+            return one_color(title, ink,
+                             *self.restyling_with(ops.restyle_colors, lambda col: {"ink": col}), of=of + ("ink",))
+        nxt = ed.next_props()
+        if FILL in nxt:
+            kind = ed.tool.makes.TYPE
+
+            def keep(outline, fill, touched):
+                s.style = s.style.with_(**{k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1))
+                                          if n in touched})
+
+            return shape_colors(kind, s.style.ink, s.style.fill, self.shape_which(s.style.fill), done=keep,
+                                session=True, of=("next", kind), remember=self.remember_shape)
+        if WIDTH in nxt or TEXT_INK in nxt:
+            def keep_ink(col):
+                s.style = s.style.with_(ink=col)
+
+            return one_color(ink_title(ed, TEXT_INK if TEXT_INK in nxt else WIDTH), s.style.ink, done=keep_ink,
+                             session=True, of=("next", s.tool))
+        return drawing_colors(s)
+
+    def shape_which(self, fill) -> int:
+        """The color that a chooser of a shape's colors selects first: the
+        one the user selected last in a chooser of two colors (`color_last`);
+        before the user has selected one, the interior of a filled shape and
+        the outline of a hollow shape."""
+        last = self.session.color_last
+        if last is not None:
+            return last
+        return 1 if visible(fill) else 0
+
+    def remember_shape(self, which: int) -> None:
+        """The user selected the outline (0) or the interior (1) in a chooser
+        of a shape's colors: the next chooser of two colors selects it first."""
+        self.session.color_last = which
+
+    def shown_color(self, props: set, name: str):
+        """The color that a box shows for the selected objects (or group
+        members) that have any of `props`: their `name` (ink or fill), if
+        all of them have the same; otherwise the next object's, which is a
+        drawing color."""
+        values = {getattr(o.style, name) for o in self.leaves() if o.style is not None and props & o.props()}
+        return values.pop() if len(values) == 1 else getattr(self.session.style, name)
+
+    def pick_color(self, interior: bool = False) -> None:
+        """`C`, Tools > Colors... and Interior > Color... (`interior`, which
+        also selects the interior): the color chooser for what `C` colors
+        (`color_target`). A chooser kept open beside the editor gets the
+        keys instead."""
+        target = self.color_target(interior)
+        interior = interior and target.form == "shape"
+        kept = self.kept_chooser()
+        if kept is not None:
+            kept.take_keys()
+            if interior:
+                if kept.target.of != target.of:      # the Pencil is active, and a shape is selected
+                    kept.aim(target)
+                    kept.before = list(kept.held)
+                kept.select(1)
+            return
+        if interior:
+            target.which = 1
+            target.remember(1)
+        self.app.stack.push(ColorPicker(self.ed, target, self.app.picker_at(), self.color_target))
+
+    def kept_chooser(self):
+        """The color chooser kept open beside the editor, if one is."""
+        return next((layer for layer in self.app.stack if isinstance(layer, ColorPicker) and layer.kept), None)
 
     def pick_outline(self) -> None:
         """Object > Outline... (Line... for lines): the outline's color,
@@ -470,8 +537,9 @@ class ObjectOps:
 
         rows = ["color", "width"] + [row for row, prop in (("dashes", DASHES), ("arrows", ARROWS)) if has(prop)]
         kind = self.shape_kind()
-        start = self.style_target(WIDTH).with_(
-            fill=self.style_target(FILL).fill if kind is not None else None,
+        start = self.style_target(WIDTH).with_(            # the colors as the color chooser shows them
+            ink=self.shown_color({WIDTH}, "ink"),
+            fill=self.shown_color({FILL}, "fill") if kind is not None else None,
             dash=self.style_target(DASHES).dash,
             arrow_start=self.style_target(ARROWS).arrow_start, arrow_end=self.style_target(ARROWS).arrow_end)
         line = ink_names(ed) == {"Line"}
@@ -491,26 +559,6 @@ class ObjectOps:
         self.app.stack.push(DitherPicker(
             self.ed, st.fill or st.ink or T.INK, st.fill2, st.pattern, self.app.picker_at(),
             *self.restyling("dither", lambda a, b, p: {"fill": a, "fill2": b, "pattern": p})))
-
-    def pick_drawing_colors(self) -> None:
-        """Tools > Colors: the foreground (what new things are drawn in, and the
-        pencil's left button) and the background (the pencil's right button),
-        in one chooser. If it is open already, kept open beside the slide,
-        it is given the keys."""
-        s = self.session
-        open_ = self.app.stack.find(DrawingColorsPicker)
-        if open_ is not None:
-            open_.take_keys()
-            return
-        fg = s.style.ink or T.INK
-
-        def done(fg, bg, which):
-            s.style = s.style.with_(ink=fg)
-            s.bg_ink = bg
-            s.pencil_last = "fg" if which == 0 else "bg"
-
-        self.app.stack.push(DrawingColorsPicker(self.ed, fg, s.bg_ink, 0 if s.pencil_last == "fg" else 1,
-                                                self.app.picker_at(), done))
 
     # -- text and GIFs ------------------------------------------------------------------------
     def text_scale(self, dx, dy) -> None:
@@ -549,7 +597,7 @@ class ObjectOps:
             return
         texts = [o for o in s.selected() if TEXT in o.props()]   # not those inside a group
         first = texts[0] if texts else None
-        start = dict(ink=self.style_target(TEXT_INK).ink,
+        start = dict(ink=self.shown_color({TEXT_INK}, "ink"),
                      font=first.font if first else s.font, sx=first.sx if first else s.sx,
                      sy=first.sy if first else s.sy, smooth=first.smooth if first else s.smooth,
                      line_gap=first.line_gap if first else s.line_gap, align=first.align if first else "left")
