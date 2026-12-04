@@ -715,6 +715,14 @@ keys, in Object > Order, and in every object's right-click menu.
   selection box with the same twinkling outline. It selects the objects it
   fully encloses, not those it only touches, and the tag by the pointer
   counts them (`3 OBJECTS`). Screen: `select_box`.
+- **The selection stays with its slide.** Showing another slide (`PgDn`,
+  `PgUp`, the slide list) deselects the objects, and showing their slide
+  again selects them again. A bitmap that the Pencil was drawing in is
+  drawn in again, so that you can go to another slide, sample a color
+  there with `Ctrl`+click, and come back to keep drawing. Selecting
+  something on the other slide, or drawing a new sketch there, gives up
+  the earlier selection. Pixels selected with Select pixels are not
+  selected again.
 - Several selected objects can be moved, ordered, styled, rotated,
   grouped, copied and deleted together, but not resized. While they are
   being moved, the tag shows the position of the box around all of them.
@@ -2042,8 +2050,8 @@ reaches into the blank column on purpose.
   previous page (section 12, One page step). `Home` and `End` select the
   first and last font. A font keeps the same key on every page.
 - Heading: `Ctrl+Shift+arrows:scale 4x4`, showing the current scale.
-- It opens over the Text style box, from that box (`F`, or a click on the
-  font).
+- It opens over the Text style box, from that box (`F`, `Space` on the
+  Font row, or a click on the font).
 - Screens: `pick_font`, `pick_font_page_2`, `pick_font_page_3`.
 
 ### 7.3 The Text style box
@@ -2069,7 +2077,9 @@ Object menu itself.
   jump to their rows, and `Ctrl+Shift`+arrows change the scale from any
   row. `C`, or a click on the color, opens the color chooser over the box
   (`TEXT COLOR`); `F`, or a click on the font, opens the font picker over
-  it (section 7.2), which also sets the scale. `Esc` in either one
+  it (section 7.2), which also sets the scale. `Space` on the Color or Font
+  row opens that row's chooser too, as in the Replace color box. `Enter`
+  always keeps the changes, on every row. `Esc` in either one
   restores the previous value and returns to the box. A click on `-`, `+`
   or an alignment selects it.
 - **Only what was changed is applied:** on several text objects, a new
@@ -2412,8 +2422,8 @@ dashes and arrow ends. Each change is shown on the slide immediately.
 - **Keys:** `↑↓` (or `Tab`) select a row, and its name becomes blue; `←→`
   select along the row (Width stops at 1 and 6; the other rows wrap
   around). A row's hot letter (`W`, `D`, `A`) jumps to it, and `1` to `6`
-  set the width from any row. `C`, or a click on the color, opens the
-  color chooser over the box: for a rectangle, circle or closed polygon,
+  set the width from any row. `C`, `Space` on the Color row, or a click
+  on the color opens the color chooser over the box: for a rectangle, circle or closed polygon,
   the shape chooser (section 8.1), which also sets the fill; otherwise,
   the single chooser. `Esc` there restores the color and returns to the
   box. A click on a choice selects it.
@@ -3486,7 +3496,7 @@ In the tables below, the hot letter is bold.
 |---|---|
 | **N**ew deck | `Ctrl+N` |
 | **O**pen... | `Ctrl+O` |
-| Open **r**ecent ▸ | each deck on its own key: `1`-`9`, `0`, `A`... |
+| Open **r**ecent ▸ | each deck on its own key: `1`-`9`, `0`, `A`... (not `R`); Clear **r**ecent, at the bottom, empties the list |
 | **S**ave | `Ctrl+S` |
 | Save **a**s... | |
 | **I**mport image/GIF... | `Ctrl+I` |
@@ -3642,7 +3652,7 @@ its members' styles offer.
 ### 11.3 Menus that are too long
 
 A menu taller than the screen scrolls. A row at the cut-off end says how
-many entries are hidden: `▾ 10 more` at the bottom, `▴ 7 more` at the
+many entries are hidden: `▾ 11 more` at the bottom, `▴ 11 more` at the
 top. Open recent is the example (no bar menu scrolls). Pressing an
 entry's letter, or using the arrow keys, scrolls that entry into view.
 Screens: `menu_file_recent`, `menu_file_recent_scrolled`.

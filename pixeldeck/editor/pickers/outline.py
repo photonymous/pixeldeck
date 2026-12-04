@@ -5,7 +5,8 @@ slide at once.
 One row for each, the rows a line or shape does not have left out. Up and
 Down (or Tab) choose a row, which is blue; Left and Right choose along it.
 A row's hot letter jumps to it, 1 to 6 set the width, and C (or a click
-on the color) opens the color chooser over the box: for a rectangle,
+on the color, or Space on the Color row) opens the color chooser over the
+box: for a rectangle,
 circle or closed polygon the shape chooser, which sets the fill too (as
 Interior > Color... does), so the two colors stay one chooser. Only what was changed
 is set: on several objects, changing the width leaves each one's dashes as
@@ -116,7 +117,7 @@ class OutlineBox(RowsBox):
         if k.isdigit() and int(k) in WIDTHS and "width" in self.rows:
             self.row = self.rows.index("width")
             self.choose("width", int(k) - 1)
-        elif ev.letter == "C":
+        elif ev.letter == "C" or (k == "Space" and self.rows[self.row] == "color"):
             self.pick_color()
         else:
             return False

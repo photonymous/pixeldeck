@@ -89,7 +89,7 @@ def _():
     d = recent_driver().open_sample(0, modified=True)
     d.key("Alt+f").open_at("Open recent").point_at("2 roadmap-2027.pdeck")
     x, y = d.app.pointer_pos
-    return d.wheel(x, y, 1, times=7).point_at("F hiring.pdeck")
+    return d.wheel(x, y, 1, times=12).point_at("Clear recent")
 
 
 @golden("menu_edit")

@@ -124,7 +124,7 @@ def test_c_opens_the_drawing_colors_with_any_tool_and_types_a_c_in_a_text():
     assert top(d) == "Editor" and d.app.editor.typing.obj.text == "ci"
 
 
-def test_another_slide_or_tool_ends_the_drawing_and_keeps_the_strokes():
+def test_another_slide_or_tool_ends_the_drawing_keeps_the_strokes_and_returning_draws_again():
     d, rotated = rotated_bitmap()
     shown = working(d, rotated.id)
     d.click(shown.x + 2, shown.y + 1)
@@ -132,7 +132,12 @@ def test_another_slide_or_tool_ends_the_drawing_and_keeps_the_strokes():
     d.key("PgDn")
     assert d.app.editor.sketching is None and d.session.slide_no == 5
     assert d.session.deck.slides[4].find(rotated.id) == one
-    d.key("PgUp", "Ctrl+z")                                    # the undo selects it: drawing again
+    d.down(60, 60, ctrl=True).up(60, 60)                       # a color taken from the next slide
+    d.key("PgUp")                                              # back: still selected, drawing again
+    assert d.session.selection == {rotated.id} and d.app.editor.sketching is not None
+    d.key("PgDn").click(60, 60).key("PgUp")                    # unless a stroke there selected its sketch
+    assert d.session.selection == frozenset() and d.app.editor.sketching is None
+    d.key("Ctrl+z", "Ctrl+z")                                  # the undo selects it: drawing again
     assert kept(d, rotated.id) == rotated and d.app.editor.sketching is not None
 
 

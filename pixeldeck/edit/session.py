@@ -136,11 +136,24 @@ class Session:
         self.saved = deck                    # the deck as last saved or opened
         self.unused_colors = []
         self.slide_no = 0
-        self.selection: frozenset = frozenset()
+        self._left: Optional[Tuple[int, frozenset]] = None   # the selection left on another slide (`go`)
+        self.selection = frozenset()
         self.pixels = None                   # what Select pixels has selected (`select_pixels`)
         self._nudge: Optional[_Nudge] = None  # the run of nudges the next arrow press may join
         self.touched = path is not None
         self.history.clear()
+
+    # -- the selection -------------------------------------------------------------
+    @property
+    def selection(self) -> frozenset:
+        """The ids of the selected objects, on the current slide."""
+        return self._selection
+
+    @selection.setter
+    def selection(self, ids: frozenset) -> None:
+        self._selection = ids
+        if ids:
+            self._left = None                # a new selection replaces the one left on another slide
 
     # -- the three decks ----------------------------------------------------------
     @property
@@ -460,11 +473,19 @@ class Session:
         self.touched = True
 
     def go(self, n: int) -> None:
+        """Make slide n the current slide. The selection is left on the slide
+        it was made on, and is selected again on returning to that slide,
+        unless something else was selected in the meantime."""
         n = clamp(n, 0, len(self.deck.slides) - 1)
         if n != self.slide_no:
             self.end_working()
+            left = (self.slide_no, self.selection) if self.selection else self._left
             self.slide_no = n
             self.selection = frozenset()
+            self._left = left
+            if left is not None and left[0] == n:
+                self.select(left[1])         # back where it was left: selected again
+                self._left = None
             self.preview = None
 
     def drawing_color(self, button: int) -> Optional[Color]:

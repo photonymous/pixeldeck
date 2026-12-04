@@ -649,11 +649,13 @@ def test_11_the_outline_is_named_line_for_a_line():
     assert "Outline..." in [i.plain for i in d.app.stack.top.levels[0].items if i]
 
 
-def test_11_open_recent_opens_the_deck():
+def test_11_open_recent_opens_the_deck_and_clear_recent_empties_the_list():
     files, dirs = F.everything()
     d = Driver(files=files, dirs=dirs, recent=[DECKS + "/demo.pdeck"])
     d.key("Alt+f", "r", "1")
     assert d.session.path == DECKS + "/demo.pdeck" and len(d.session.deck.slides) == 12
+    d.key("Alt+f", "r", "r")                                    # Clear recent, at the bottom
+    assert d.platform.recent() == []
 
 
 # -- 14. Help ---------------------------------------------------------------------------------

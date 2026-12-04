@@ -164,6 +164,9 @@ class Platform:
     def add_recent(self, path: str) -> None:
         raise NotImplementedError
 
+    def clear_recent(self) -> None:
+        raise NotImplementedError
+
     # -- preferences ---------------------------------------------------------------------
     # Kept as they are given: what each one may be, and what it is when it is
     # missing or not one of those, is the program's to say (app.set_mode).
@@ -190,7 +193,7 @@ class DiskFiles:
     """Files on the real disk, and the recent list and the preferences kept
     in the user's config folder."""
 
-    MAX_RECENT = 36
+    MAX_RECENT = 35          # one per key of the Open recent submenu (editor/menus.py, RECENT_KEYS)
     on_windows = WINDOWS
 
     def __init__(self, config_dir: Optional[str] = None):
@@ -334,6 +337,9 @@ class DiskFiles:
         path = os.path.abspath(path).replace("\\", "/")
         items = [path] + [p for p in self.recent() if p != path]
         self._save("recent.json", items[:self.MAX_RECENT])
+
+    def clear_recent(self) -> None:
+        self._save("recent.json", [])
 
     def prefs(self) -> Dict[str, object]:
         return self._load("prefs.json", {})

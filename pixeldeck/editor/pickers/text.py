@@ -7,7 +7,8 @@ One row for each, the rows the selection does not have left out (a group
 of texts has a color, not a font). Up and Down (or Tab) choose a row,
 which is blue; Left and Right choose along it. C (or a click on the
 color) opens the color chooser over the box, and F (or a click on the
-font) the font picker; Esc there puts back what there was. W, H, S, P and
+font) the font picker; so does Space on the Color or Font row. Esc there
+puts back what there was. W, H, S, P and
 J go to their rows, and `Ctrl+Shift`+arrows change the scale from any row, as
 they do while typing. Only what was changed is set: on several texts,
 changing the scale leaves each one's font as it was. Enter keeps it all as
@@ -108,9 +109,10 @@ class TextBox(RowsBox):
 
     def own_key(self, ev: Key) -> bool:
         k = ev.key.upper() if len(ev.key) == 1 else ""
-        if k == "C":
+        row = self.rows[self.row]
+        if k == "C" or (ev.key == "Space" and row == "color"):
             self.pick_color()
-        elif k == "F":
+        elif k == "F" or (ev.key == "Space" and row == "font"):
             self.pick_font()
         else:
             return False

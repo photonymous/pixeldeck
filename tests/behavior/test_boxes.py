@@ -229,7 +229,11 @@ def test_its_color_is_the_shape_chooser_for_a_shape_and_esc_there_puts_the_color
     d.key("Right", "Esc")
     box = d.app.stack.top
     assert isinstance(box, OutlineBox) and box.values["ink"] == rect.style.ink and not box.touched
-    d.key("Enter")
+    d.key("Down", "Space")                                     # on the Width row: nothing to open
+    assert d.app.stack.top is box
+    d.key("Up", "Space")                                       # on the Color row: its chooser
+    assert isinstance(d.app.stack.top, ShapeColorPicker)
+    d.key("Esc", "Enter")
     assert d.obj("rect") == rect
 
 
@@ -540,10 +544,14 @@ def test_esc_puts_back_everything_and_esc_in_the_font_picker_puts_back_its_font(
     before = d.obj("line1")
     d.click(*d.pixel_of("line1"))
     p = text_style(d)
-    d.key("f", fonts.picker_key("micro"))
+    d.key("Tab", "Space", fonts.picker_key("micro"))          # Space on the Font row opens the font picker
     assert d.session.slide.find(before.id).font == "micro"
     d.key("Esc")
     assert d.app.stack.top is p and p.values["font"] == before.font
+    d.key("Up", "Space")                                       # and on the Color row, the color chooser
+    assert type(d.app.stack.top) is ColorPicker and d.app.stack.top.title == "TEXT COLOR"
+    d.key("Esc")
+    assert d.app.stack.top is p
     assert d.session.slide.find(before.id).font == before.font
     d.key("Ctrl+Shift+Right", "j", "Right", "Esc")
     assert d.obj("line1") == before and d.session.slide.find(before.id) == before

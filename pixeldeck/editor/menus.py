@@ -98,7 +98,9 @@ BACKGROUND_CONTEXT = [
     "ctx.slide_list", "slide.present_here",
 ]
 
-RECENT_KEYS = "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+# The keys of the decks in Open recent. R is left out: it belongs to Clear
+# recent, at the bottom of the list.
+RECENT_KEYS = "1234567890ABCDEFGHIJKLMNOPQSTUVWXYZ"
 
 
 def bar_letter(name: str) -> str:
@@ -220,12 +222,14 @@ def context_submenu(ed, name: str, objs) -> List[Optional[Item]]:
     return out[:-1] if out and out[-1] is None else out
 
 
-def recent_items(ed) -> List[Item]:
+def recent_items(ed) -> List[Optional[Item]]:
     out = []
     for n, path in enumerate(ed.app.platform.recent()[:len(RECENT_KEYS)]):
         name = posixpath.basename(path.replace("\\", "/"))
         out.append(Item(f"&{RECENT_KEYS[n]} {name}", run=lambda p=path: ed.files.open_path(p),
                         help="file.recent", name="file.recent"))
+    if out:
+        out += [None, Item("Clear &recent", run=ed.app.platform.clear_recent, help="file.clear_recent")]
     return out
 
 

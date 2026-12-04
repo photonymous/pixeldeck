@@ -135,6 +135,9 @@ class Headless(Platform):
     def add_recent(self, path: str) -> None:
         self._recent = [path] + [p for p in self._recent if p != path]
 
+    def clear_recent(self) -> None:
+        self._recent = []
+
     def prefs(self) -> Dict[str, object]:
         return dict(self._prefs)
 

@@ -208,7 +208,8 @@ black ink. The decks themselves never change when you switch modes. The
 preferences and the list of recent decks are stored in
 `~/.config/pixeldeck/` on Linux (`$XDG_CONFIG_HOME/pixeldeck/` when that
 variable is set) and in `%APPDATA%\pixeldeck\` on Windows. The
-File > Open recent submenu lists the recently accessed decks.
+File > Open recent submenu lists the recently accessed decks, and its
+Clear recent entry empties that list.
 
 ## Dependencies
 
