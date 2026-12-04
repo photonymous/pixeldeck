@@ -215,9 +215,10 @@ class Obj:
         """This object and, for a group, everything inside it."""
         yield self
 
-    def members(self) -> Optional[tuple]:
-        """The objects it holds, if it is a container (a group); else None."""
-        return None
+    # The objects that this object holds if it is a container (a group),
+    # and None otherwise.
+    # A group's field of the same name holds its members.
+    members: Optional[tuple] = None
 
     # -- editing ---------------------------------------------------------------
     def moved(self, dx: int, dy: int) -> "Obj":

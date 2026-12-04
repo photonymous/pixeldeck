@@ -528,11 +528,22 @@ These tests run in `tests/unit/test_rules.py`, over the real tables:
 - Saving and then opening a deck produces an equal deck, both for the
   sample deck and for generated decks covering every object kind and style
   value.
-- `tests/formats/decks/` keeps decks that contain what the sample deck
-  does not (an aligned text object, rotated shapes, an edited GIF); each
-  opens and saves back to the same deck.
-- A file with a different format version is refused with a message: while
-  the program is under intensive development, older versions are not read.
+- `tests/formats/released/` keeps a deck saved by each release, and three
+  older decks (an aligned text object, rotated shapes, an edited GIF).
+  Beside each deck is the `deck.json` that the current program writes
+  after it opens the deck, and the test compares the two, so a renamed or
+  dropped key fails. Each deck also opens and saves back to the same deck.
+  The deck of a release is built by the generator of the round-trip test,
+  which sets every key that the file can hold. A second test checks that
+  every key of every object kind appears in at least one kept deck, so a
+  new key needs a new kept deck. A kept deck is never saved again
+  (`tests/formats/test_released.py`).
+- A file with a newer format version is refused with a message that
+  explains how to update. An older format is upgraded as it is read, by a
+  step in `pdeck.UPGRADES`, or refused with a message when it is older than
+  `pdeck.OLDEST`. A damaged older deck gives an error, even when the
+  damage trips the upgrade step. From version 1.0, the file format only
+  grows (SPECIFICATION.md, section 5).
 - Damaged and truncated files produce an error message, never a crash or a
   partly loaded deck.
 

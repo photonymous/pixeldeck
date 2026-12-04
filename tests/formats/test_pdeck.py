@@ -3,7 +3,7 @@ another format is refused; damage gives an error, never a crash or a
 half-loaded deck."""
 
 import io
-import os
+import json
 import random
 import zipfile
 
@@ -11,17 +11,20 @@ import pytest
 from dataclasses import replace
 
 from pixeldeck.doc import pdeck
+from pixeldeck.doc.assets import Asset
 from pixeldeck.doc.background import ColorBg, DitherBg, GradientBg, ImageBg
 from pixeldeck.doc.deck import TRANSITION_NAMES, Deck, Slide
-from pixeldeck.doc.objects import Ellipse, Gif, Line, Bitmap, Polygon, Rect, Text
+from pixeldeck.doc.objects import Ellipse, Gif, Group, Line, Bitmap, Photo, Polygon, Rect, Text
+from pixeldeck.doc.objects.gif import Frames
 from pixeldeck.doc.objects.mirroring import Mirroring
+from pixeldeck.doc.objects.rotatable import regrown, upright_at
 from pixeldeck.doc.style import Style
 from pixeldeck.pixels import font
+from pixeldeck.pixels.palette import AUTO, FULL
 from pixeldeck.pixels.patterns import PATTERNS
+from pixeldeck.pixels.surface import Image
 
 from devtools.driver import sample_deck, sample_bytes
-
-HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def test_the_sample_deck_round_trips():
@@ -46,7 +49,81 @@ def mirror(rng):
                        Mirroring(False, False, 5)])
 
 
+# The folder that a generated deck is saved in and opened from. A
+# background picture's file is written relative to the deck's folder, and
+# only when the file is inside that folder (pdeck.to_json).
+FOLDER = "/decks/generated"
+
+
+def grown(pic, cels):
+    """`pic` after its canvas grew by a column at the left and a row at the
+    bottom, as the Pencil grows it: its old pixels stay where they were on
+    the slide (rotatable.regrown), so a stretched, mirrored or rotated
+    picture is placed by a pin. `cels` holds the new pixels: one bytes
+    object for a bitmap, and one bytes object for each frame of a GIF."""
+    sw, sh = pic.source_size()
+    ux, uy = upright_at(pic)
+    x, y, w, h, pin = regrown(pic, (ux - 1, uy), (sw + 1, sh + 1))
+    if isinstance(pic, Bitmap):
+        out = replace(pic, x=x, y=y, w=w, h=h, src_w=sw + 1, src_h=sh + 1, rgba=cels[0], pin=pin)
+    else:
+        out = replace(pic, x=x, y=y, w=w, h=h, asset=None, pin=pin,
+                      edited=Frames(sw + 1, sh + 1, tuple(cels), tuple(100 * (n + 1) for n in range(len(cels)))))
+    assert out.pinned()
+    return out
+
+
+def every_option(asset, nid: int):
+    """Slides that hold every object kind, every background kind and every
+    key that the file can hold, each set to a value other than its default:
+    a group within a group, photos at every color setting, and pictures
+    that are placed by a pin (grown, stretched, mirrored and rotated).
+    Return the slides and the next free id."""
+    def ids():
+        nonlocal nid
+        nid += 1
+        return nid - 1
+
+    st = Style(ink=(10, 20, 30, 255), width=3, fill=(200, 100, 0, 99), fill2=(1, 2, 3, 255),
+               pattern="brick", dash=(2, 3), arrow_start=True, arrow_end=True)
+    cel = lambda w, h, n: bytes((n * 40 + i) % 256 for i in range(w * h * 4))
+    own = Image(12, 8, bytes(v for y in range(8) for x in range(12) for v in (20 * x, 30 * y, 99, 255)))
+    drawn = Image(12, 8, bytes(v for y in range(8) for x in range(12) for v in
+                              ((255, 0, 0, 255) if (x + y) % 3 else (0, 0, 255, 255))))
+    pictures = [
+        Bitmap(40, 10, 9, 6, 3, 2, cel(3, 2, 1), ids(), 33, True, "linear", "white",
+               mirror=Mirroring(True, True, -3, 40)),                           # stretched 3x, mirrored and rotated
+        Bitmap(60, 10, 7, 2, 3, 2, cel(3, 2, 2), ids(), 90, False, backdrop="black"),  # stretched 7/3 and rotated
+        Gif(80, 20, 32, 8, asset, "pingpong", -2, 3, ids(), 270, True, interp="linear", backdrop="white",
+            mirror=Mirroring(False, True, None, 7)),
+        Gif(80, 40, 16, 16, asset, "once", 3, 0, ids(), 33, False).with_frames(
+            [cel(16, 16, n) for n in range(3)], [100, 0, 1230]),
+    ]
+    pinned = [replace(grown(pic, cels), id=ids()) for pic, cels in (
+        (pictures[0], [cel(4, 3, 3)]), (pictures[1], [cel(4, 3, 4)]),
+        (pictures[3], [cel(17, 17, n) for n in range(3)]))]
+    photos = [
+        Photo.from_image(own, 100, 10, ids(), "own.png", bits=3, gray=True, dither=False).rotated(33, 106, 14, True),
+        replace(Photo.from_image(own, 120, 10, ids(), "own.png", bits=FULL), w=36, h=24, interp="linear"),
+        replace(Photo.from_image(own, 160, 10, ids(), "own.png", bits=AUTO), auto=Asset.of_image(drawn, "drawn.png")),
+    ]
+    shapes = [
+        Line(1, 2, 30, 40, st, ids()), Rect(3, 4, 5, 6, st, ids()), Ellipse(-5, 9, 40, 2, st, ids()),
+        Polygon(((0, 0), (9, 3), (4, 8)), st, False, ids()).rotated(30, 4, 4),
+    ]
+    title = Text(5, 60, "Two\nlines", "lcd", 2, 3, st, ids(), 33, True, "center", True, 2)
+    inner = Group((Text(0, 90, "Inner", "tiny4x6", id=ids()), Rect(0, 100, 9, 9, st, ids())), ids())
+    group = Group((Line(0, 80, 9, 89, st, ids()), inner, replace(pinned[0], id=ids())), ids())
+    first = Slide(tuple(pictures + pinned + photos + shapes) + (title, group),
+                  ImageBg(asset, FOLDER + "/pictures/slime.gif"), "wipe left", title.id, False)
+    others = (Slide((), DitherBg((1, 2, 3), (4, 5, 6), "d8"), "dissolve"),
+              Slide((), GradientBg(((0, (9, 9, 9)), (90, (200, 0, 0)), (179, (0, 0, 0))), 5)),
+              Slide((), ColorBg((40, 50, 60))))
+    return (first,) + others, nid
+
+
 def generated(seed: int) -> Deck:
+    """A deck of random slides, followed by the slides of `every_option`."""
     rng = random.Random(seed)
     sample, tags = sample_deck()
     asset = sample.slides[6].find(tags[6]["slime1"][0]).asset
@@ -75,14 +152,15 @@ def generated(seed: int) -> Deck:
         texts = [o.id for o in objs if o.TYPE == "text"]
         slides.append(Slide(tuple(objs), bg, rng.choice(TRANSITION_NAMES), texts[0] if texts else None,
                             rng.random() < .5))
-    return Deck(tuple(slides))
+    fixed, nid = every_option(asset, nid)
+    return Deck(tuple(slides) + fixed, recent=((1, 2, 3), (250, 0, 7)), custom=(None, (0, 128, 255)))
 
 
 @pytest.mark.commit                 # the generated decks hold edited GIFs: 10 ms each to write
 @pytest.mark.parametrize("seed", range(4))
 def test_every_kind_and_style_value_round_trips(seed):
     deck = generated(seed)
-    assert pdeck.loads(pdeck.dumps(deck)) == deck
+    assert pdeck.loads(pdeck.dumps(deck, FOLDER), FOLDER) == deck
 
 
 @pytest.mark.commit
@@ -92,14 +170,6 @@ def test_each_asset_is_stored_once():
     assert names.count("deck.json") == 1
     pictures = {a.id for s in deck.slides for o in s.objects for a in o.stored()}
     assert len([n for n in names if n.startswith("assets/")]) == len(deck.assets()) == len(pictures) + 0
-
-
-@pytest.mark.parametrize("name", sorted(os.listdir(os.path.join(HERE, "decks"))))
-def test_the_decks_kept_here_open_and_save_to_the_same_deck(name):
-    """An aligned text, rotated shapes, an edited GIF: decks that hold what
-    was once new in the format."""
-    deck = pdeck.loads(open(os.path.join(HERE, "decks", name), "rb").read())
-    assert deck.slides and pdeck.loads(pdeck.dumps(deck)) == deck
 
 
 def at_format(fmt: int) -> bytes:
@@ -128,6 +198,53 @@ def test_a_format_no_longer_read_is_refused_as_older(monkeypatch):
 def test_every_format_still_read_has_its_upgrade_step():
     assert 1 <= pdeck.OLDEST <= pdeck.FORMAT
     assert sorted(pdeck.UPGRADES) == list(range(pdeck.OLDEST, pdeck.FORMAT))
+
+
+def deck_json(raw: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as w:
+        w.writestr("deck.json", json.dumps(raw))
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("slides", [[5], ["slide"], [{"objects": 5}], [{"objects": [7, None]}],
+                                    [{"objects": [{"type": "group", "children": "abc"}]}],
+                                    [{"objects": [{"type": "photo", "bits": [17]}]}],
+                                    [{"background": {"type": "image", "source": 5}}]])
+def test_a_damaged_deck_of_format_1_gives_an_error_and_nothing_else(slides):
+    with pytest.raises(pdeck.DeckError):
+        pdeck.loads(deck_json({"format": 1, "slides": slides}))
+
+
+def test_an_upgrade_that_fails_gives_an_error_and_nothing_else(monkeypatch):
+    def fails(raw):
+        raise KeyError("slides")
+    monkeypatch.setitem(pdeck.UPGRADES, 1, fails)
+    with pytest.raises(pdeck.DeckError, match="damaged"):
+        pdeck.loads(deck_json({"format": 1, "slides": [{}]}))
+
+
+def test_format_1_photo_colors_groups_and_background_files_open_in_format_2():
+    """The upgrade from format 1 (pdeck.UPGRADES[1]). The kept deck of
+    0.1.0 tests it fully (test_released.py)."""
+    photo = {"type": "photo", "x": 0, "y": 0, "w": 12, "h": 8, "id": 1}
+    raw = pdeck.UPGRADES[1]({"format": 1, "slides": [{
+        "objects": [dict(photo, bits=17), dict(photo, bits=18), dict(photo, bits=5),
+                    {"type": "group", "children": [{"type": "group", "children": []}]}],
+        "background": {"type": "image", "asset": "a.png", "source": "sky.png"}}]})
+    objs = raw["slides"][0]["objects"]
+    assert [(o.get("bits"), o.get("palette")) for o in objs[:3]] == [(None, "full"), (None, "auto"), (5, None)]
+    assert objs[3] == {"type": "group", "members": [{"type": "group", "members": []}]}
+    assert raw["slides"][0]["background"] == {"type": "image", "asset": "a.png", "file": "sky.png"}
+
+
+@pytest.mark.commit
+def test_a_photo_writes_a_bit_depth_or_a_palette_and_never_both():
+    raw = pdeck.to_json(generated(0))
+    photos = [o for s in raw["slides"] for o in s["objects"] if o["type"] == "photo"]
+    assert sorted((o.get("bits"), o.get("palette")) for o in photos if "palette" in o) == \
+        [(None, "auto"), (None, "full")]
+    assert all(1 <= o["bits"] <= 16 for o in photos if "palette" not in o)
 
 
 def test_a_still_is_a_bitmap_and_a_gif_a_gif_in_the_file():

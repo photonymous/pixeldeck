@@ -78,7 +78,7 @@ def test_the_showcase_deck_opens_and_shows_every_kind():
     deck = pdeck.loads(open(os.path.join(docs, "showcase.pdeck"), "rb").read(), docs)
     assert pdeck.loads(pdeck.dumps(deck, docs), docs) == deck
     pictures = [s.background for s in deck.slides if isinstance(s.background, ImageBg)]
-    assert pictures and all(bg.source and bg.asset.data == open(bg.source, "rb").read() for bg in pictures)
+    assert pictures and all(bg.file and bg.asset.data == open(bg.file, "rb").read() for bg in pictures)
     objs = [o for s in deck.slides for top in s.objects for o in top.walk()]
     assert {type(o) for o in objs} == set(KINDS.values())
     assert {o.font for o in objs if o.KIND == "TEXT"} == set(font.keys())

@@ -1391,7 +1391,7 @@ def test_c5_a_jpeg_larger_than_the_slide_is_made_to_fit_and_can_be_a_background(
     d.type("photo").key("Enter", "Enter")            # the file, then its colors
     bg = d.session.deck.slides[d.session.slide_no].background
     assert bg.asset.kind == "png" and bg.asset.size == (320, 180)     # 1/4 of its size: it fills the slide
-    assert bg.source == F.SPRITES + "/photo.jpg"
+    assert bg.file == F.SPRITES + "/photo.jpg"
 
 
 def test_c5_a_damaged_jpeg_gives_the_usual_error():

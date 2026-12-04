@@ -17,6 +17,10 @@ messages have the details.
 - More clicks work in the Gradient box and on hex codes.
 - The slide can be zoomed while a box is open.
 - For contributors: `./check` scales its time limits to the machine.
+- The deck file format is now version 2, which renames three keys. This
+  version opens decks saved by 0.1.0. Decks saved by this version do not
+  open in 0.1.0, and objects copied from this version do not paste into
+  0.1.0.
 
 ## 0.1.0 (December 2, 2026)
 

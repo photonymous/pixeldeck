@@ -137,7 +137,7 @@ def order(slide: Slide, selection: Iterable[int], how: str) -> Slide:
 
 # -- groups -----------------------------------------------------------------------------------
 def can_group(objs: Sequence[Obj]) -> bool:
-    return len(objs) > 1 or (len(objs) == 1 and objs[0].members() is not None)
+    return len(objs) > 1 or (len(objs) == 1 and objs[0].members is not None)
 
 
 def group_or_ungroup(slide: Slide, selection: Iterable[int], new_id: int) -> Optional[Tuple[Slide, Set[int]]]:
@@ -146,8 +146,8 @@ def group_or_ungroup(slide: Slide, selection: Iterable[int], new_id: int) -> Opt
     title stays out of groups, since it names the slide. (The new slide, the
     new selection), or None if there is nothing to do."""
     chosen = [o for o in slide.objects if o.id in selection]
-    if len(chosen) == 1 and chosen[0].members() is not None:
-        parts = [c.with_id(new_id + n) for n, c in enumerate(chosen[0].members())]
+    if len(chosen) == 1 and chosen[0].members is not None:
+        parts = [c.with_id(new_id + n) for n, c in enumerate(chosen[0].members)]
         objs: List[Obj] = []
         for o in slide.objects:
             objs.extend(parts if o.id == chosen[0].id else [o])

@@ -194,6 +194,6 @@ def test_every_member_of_a_group_keeps_its_position_in_the_group_through_four_ro
     again = group
     for _ in range(4):
         again = rotated(again, 90)
-        for member in again.children:                        # each member's box keeps the member's own size, with width and height exchanged or not
-            assert sorted(member.box()[2:]) == sorted(next(c for c in group.children if c.id == member.id).box()[2:])
+        for member in again.members:                        # each member's box keeps the member's own size, with width and height exchanged or not
+            assert sorted(member.box()[2:]) == sorted(next(c for c in group.members if c.id == member.id).box()[2:])
     assert again == group

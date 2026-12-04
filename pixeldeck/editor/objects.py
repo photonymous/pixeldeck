@@ -335,7 +335,7 @@ class ObjectOps:
         selected object (or group member) that has the property `prop`."""
         for top in self.session.selected():
             for o in top.walk():
-                if o.members() is None and o.style is not None and (not prop or prop in o.props()):
+                if o.members is None and o.style is not None and (not prop or prop in o.props()):
                     return o.style
         return self.session.style
 
@@ -407,7 +407,7 @@ class ObjectOps:
 
     def leaves(self) -> list:
         """The selected objects, each group taken apart into its members."""
-        return [o for top in self.session.selected() for o in top.walk() if o.members() is None]
+        return [o for top in self.session.selected() for o in top.walk() if o.members is None]
 
     # -- the color chooser -------------------------------------------------------------------
     def color_target(self, interior: bool = False):

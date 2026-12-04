@@ -85,10 +85,13 @@ def first_drawing_of_the_sample_deck():
     Quick test happens to come first goes over its limit."""
     import gc
     from pixeldeck.doc.render import render_slide
+    from devtools import files
     from devtools.driver import sample_deck
-    render_slide(sample_deck()[0].slides[0])
+    for slide in sample_deck()[0].slides:      # a test that draws every slide would otherwise pay 30 ms more
+        render_slide(slide)
     from tests.golden.scenarios import landscape
     landscape()                    # the made-up photograph: 50 ms, the first time, for whichever test needs it
+    files.everything()             # the made-up files' GIFs, encoded once: 45 ms, for the first test that lists files
     # The fonts, the sample deck and its drawings stay for the whole run.
     # Set aside, the collector does not walk them again and again, which
     # was costing some unlucky test 15 ms every time it happened to run.

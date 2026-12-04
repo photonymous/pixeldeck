@@ -48,7 +48,7 @@ def test_grouping_puts_the_group_in_place_of_the_topmost_and_leaves_the_title_ou
     s, (title, a, b, c) = slide()
     assert ops.group_or_ungroup(s, {2}, 9) is None and ops.group_or_ungroup(s, {1, 2}, 9) is None
     grouped, sel = ops.group_or_ungroup(s, {1, 2, 4}, 9)
-    assert sel == {9} and ids(grouped) == [1, 3, 9] and grouped.find(9).members() == (a, c)
+    assert sel == {9} and ids(grouped) == [1, 3, 9] and grouped.find(9).members == (a, c)
     apart, parts = ops.group_or_ungroup(grouped, {9}, 20)
     assert parts == {20, 21} and ids(apart) == [1, 3, 20, 21]
     assert apart.find(20) == a.with_id(20) and ops.can_group([grouped.find(9)]) and not ops.can_group([a])

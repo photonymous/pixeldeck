@@ -167,18 +167,18 @@ class GradientBg(Background):
 @dataclass(frozen=True)
 class ImageBg(Background):
     """A picture repeated from the top-left corner. The deck keeps its
-    pixels (`asset`); `source` is the file it was chosen from, a whole path
-    (written to the file relative to the deck's folder, doc/pdeck.py), so
-    choosing an image again starts at that file. Empty if not known."""
+    pixels (`asset`); `file` is the file it was chosen from, a whole path
+    (written relative to the deck's folder, doc/pdeck.py), so choosing an
+    image again starts at that file. Empty if not known."""
     asset: Asset
-    source: str = ""
+    file: str = ""
     TYPE = "image"
 
     def stored(self) -> tuple:
         return (self.asset,)
 
     def source_file(self) -> str:
-        return self.source
+        return self.file
 
     def raster(self) -> Raster:
         r = Raster().add_rect(0, 0, W, H, Paint(SOLID_BLACK))
@@ -193,14 +193,14 @@ class ImageBg(Background):
 
     def to_json(self):
         out = {"type": self.TYPE, "asset": self.asset.filename}
-        if self.source:
-            out["source"] = self.source
+        if self.file:
+            out["file"] = self.file
         return out
 
     @classmethod
     def from_json(cls, d, asset):
-        source = d.get("source", "")
-        return cls(asset(d["asset"]), source if isinstance(source, str) else "")
+        file = d.get("file", "")
+        return cls(asset(d["asset"]), file if isinstance(file, str) else "")
 
 
 # Every kind of background, by its name in the file. A new kind is one class

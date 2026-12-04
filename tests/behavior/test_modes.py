@@ -279,7 +279,7 @@ def mixed_group(without=()):
 
 def test_a_mixed_group_is_grabbed_restyled_and_rotated_as_one():
     d, group, (line, text, gif) = mixed_group()
-    assert list(group.children) == [line, gif, text]              # in drawing order
+    assert list(group.members) == [line, gif, text]              # in drawing order
     assert d.session.selection == {group.id} and d.app.editor.readout().startswith("GROUP")
     d.session.select(())
     gx, gy, gw, gh = gif.box()
@@ -290,11 +290,11 @@ def test_a_mixed_group_is_grabbed_restyled_and_rotated_as_one():
     assert d.session.selection == {group.id}
     d.app.editor.objects.restyle(width=3)                                # only the line has a width
     g = d.session.selected()[0]
-    assert g.children[0].style.width == 3 and g.children[1:] == (gif, text)
+    assert g.members[0].style.width == 3 and g.members[1:] == (gif, text)
     before = g
     d.key("Ctrl+r")
     g = d.session.selected()[0]
-    assert g.children[1].angle == 90 and g.children[2].angle == 90 and g != before
+    assert g.members[1].angle == 90 and g.members[2].angle == 90 and g != before
     d.key("Ctrl+l")
     assert d.session.selected()[0] == before
     assert g.frame_at(250) != g.frame_at(0)                      # its GIF still plays

@@ -801,11 +801,11 @@ def test_14_gifs_keep_their_frames_and_groups_stay_groups_and_paste_here_is_at_t
     a, b, carry = two_sessions()
     a.key("PgDn", "PgDn")                                # slide 7: GIFs
     a.click(*a.pixel_of("slime1")).click(*a.pixel_of("slime2"), shift=True).key("Ctrl+g", "Ctrl+x")
-    assert not any(o.members() for o in a.session.slide.objects)                      # cut
+    assert not any(o.members for o in a.session.slide.objects)                      # cut
     carry()
     b.right_click(200, 120).open_at("Paste here")
     pasted = b.session.selected()[0]
-    assert pasted.members() is not None and [m.frame_count() for m in pasted.members()] == [4, 4]
+    assert pasted.members is not None and [m.frame_count() for m in pasted.members] == [4, 4]
     assert pasted.box()[:2] == (200, 120)
 
 

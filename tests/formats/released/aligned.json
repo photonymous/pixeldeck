@@ -1,0 +1,79 @@
+{
+ "format": 2,
+ "program": "Pixel Deck",
+ "slides": [
+  {
+   "background": {
+    "type": "color",
+    "color": "#000000FF"
+   },
+   "transition": "cut",
+   "title": null,
+   "title_shown": true,
+   "objects": [
+    {
+     "type": "text",
+     "x": 20,
+     "y": 20,
+     "text": "A text of two lines\nand an alignment",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#FFFFFFFF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 1
+    },
+    {
+     "type": "text",
+     "x": 20,
+     "y": 60,
+     "text": "A text of two lines\nand an alignment",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#FFFFFFFF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 2,
+     "align": "center"
+    },
+    {
+     "type": "text",
+     "x": 20,
+     "y": 100,
+     "text": "A text of two lines\nand an alignment",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#FFFFFFFF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 3,
+     "align": "right"
+    }
+   ]
+  }
+ ]
+}

@@ -500,7 +500,7 @@ def test_9_a_background_image_remembers_its_file_and_the_file_list_starts_there(
     ed.run("bg.image")
     d.key("Backspace").type("a").key("Enter").type("b").key("Enter").type("st").key("Enter")
     stars = F.BACKGROUNDS + "/stars.png"
-    assert d.session.slide.background.source == stars
+    assert d.session.slide.background.file == stars
     ed.files.import_folder = None                    # not where the last picture came from: the slide's own
     ed.run("bg.image")
     dialog = d.app.stack.top
@@ -510,11 +510,11 @@ def test_9_a_background_image_remembers_its_file_and_the_file_list_starts_there(
     def written(path):                               # in the file, relative to the deck's folder
         ed.files.write(path)
         raw = json.loads(zipfile.ZipFile(io.BytesIO(d.platform.files[path])).read("deck.json"))
-        return raw["slides"][0]["background"].get("source")
+        return raw["slides"][0]["background"].get("file")
     art = F.BACKGROUNDS.rsplit("/", 1)[0]
     assert written(art + "/talk.pdeck") == "backgrounds/stars.png"      # inside the deck's folder: named
     again = pdeck.loads(d.platform.files[art + "/talk.pdeck"], art)
-    assert again.slides[0].background.source == stars
+    assert again.slides[0].background.file == stars
     assert written(DECKS + "/pitch.pdeck") is None                       # anywhere else: never told
 
     del d.platform.files[stars]                      # the file is gone, and no folder is remembered:
@@ -1240,13 +1240,13 @@ def test_ctrl_g_groups_the_selection_and_the_group_moves_resizes_and_takes_color
     assert d.app.editor.readout().startswith("GROUP")
     d.key("Right")                                         # moves as one
     g = d.session.selected()[0]
-    assert [c.box()[0] for c in g.children] == [rect.box()[0] + 1, circle.box()[0] + 1]
+    assert [c.box()[0] for c in g.members] == [rect.box()[0] + 1, circle.box()[0] + 1]
     x, y, w, h = g.box()
     d.session.commit_slide(slide().replace_obj(g.resized((x, y, w * 2, h))), {g.id})
     g2 = d.session.selected()[0]
-    assert g2.box()[2] in (2 * w - 1, 2 * w) and g2.children[1].box()[2] > circle.box()[2]
+    assert g2.box()[2] in (2 * w - 1, 2 * w) and g2.members[1].box()[2] > circle.box()[2]
     d.app.editor.objects.restyle(width=3)                          # a width goes to both
-    assert all(c.style.width == 3 for c in d.session.selected()[0].children)
+    assert all(c.style.width == 3 for c in d.session.selected()[0].members)
     assert pdeck.loads(pdeck.dumps(d.session.deck)) == d.session.deck
     d.key("Ctrl+g")                                        # and apart again, with fresh ids
     parts = d.session.selected()

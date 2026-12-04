@@ -12,7 +12,7 @@ NAMES = frames.order()
 MODE_SCREENS = {n for n in NAMES if n.startswith("light_") or n == "preferences"}
 # Screens that take over the Quick tier's 30 ms for a single test.
 SLOW_SCREENS = {"jpeg_colors", "jpeg_colors_auto", "picture_pasted", "picture_fill", "colors_kept_open",
-                "colors_kept_keys", "colors_kept_shape"}
+                "colors_kept_keys", "colors_kept_shape", "cannot_save_too_large"}
 PRESENTING = [n for n in NAMES if n.startswith("present")]
 DARK_SCENARIOS = [n for n in NAMES if not n.startswith("light_")]
 

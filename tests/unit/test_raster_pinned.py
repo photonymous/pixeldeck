@@ -99,6 +99,17 @@ def commit_cases() -> Iterator[Tuple[str, str]]:
         f = font.font(key)
         glyphs = [[ord(ch), g[0], [list(p) for p in g[1]]] for ch, g in sorted(f.glyphs.items())]
         yield f"font {key}", digest([f.line_h, f.label, glyphs])
+    # What a font draws without a glyph of its own for the character: a
+    # glyph borrowed from another font (Arcade), or a capital for a
+    # lowercase letter (Arcade, Tiny Caps). A deck depends on these too
+    # (SPECIFICATION.md, section 5). Only a character drawn as `?` may change.
+    every = {c for key in font.keys() for ch in font.font(key).glyphs for c in (ch, ch.lower())}
+    for key in font.keys():
+        f = font.font(key)
+        borrowed = [[ord(ch), f.glyph(ch)[0], [list(p) for p in f.glyph(ch)[1]]]
+                    for ch in sorted(every) if f.has(ch) and ch not in f.glyphs]
+        if borrowed:
+            yield f"font {key} borrowed", digest(borrowed)
         for sx, sy in ((1, 1), (2, 3), (4, 1)):
             t = Text(-3, 20, "Ag?█ ╔ é", key, sx, sy, Style(ink=(255, 241, 214)))
             yield f"text {key} {sx}x{sy}", digest(drawn(t))

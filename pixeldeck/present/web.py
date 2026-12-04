@@ -71,7 +71,7 @@ def leaves(slide: Slide) -> List:
     for obj in slide.objects:
         if slide.is_hidden(obj):
             continue
-        out.extend(o for o in obj.walk() if o.members() is None)
+        out.extend(o for o in obj.walk() if o.members is None)
     return out
 
 

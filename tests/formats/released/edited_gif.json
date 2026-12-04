@@ -1,0 +1,260 @@
+{
+ "format": 2,
+ "program": "Pixel Deck",
+ "slides": [
+  {
+   "background": {
+    "type": "gradient",
+    "stops": [
+     [
+      0,
+      "#50AAE6FF"
+     ],
+     [
+      120,
+      "#AAE1FFFF"
+     ]
+    ],
+    "bands": 5
+   },
+   "transition": "dissolve",
+   "title": 113,
+   "title_shown": true,
+   "objects": [
+    {
+     "type": "rect",
+     "x": 0,
+     "y": 140,
+     "w": 320,
+     "h": 40,
+     "style": {
+      "ink": null,
+      "width": 1,
+      "fill": "#48B46EFF",
+      "fill2": "#2C845CFF",
+      "pattern": "d4",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 111
+    },
+    {
+     "type": "line",
+     "x0": 0,
+     "y0": 140,
+     "x1": 319,
+     "y1": 140,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 112
+    },
+    {
+     "type": "text",
+     "x": 12,
+     "y": 8,
+     "text": "GIFs just play",
+     "font": "arcade",
+     "sx": 2,
+     "sy": 2,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 113
+    },
+    {
+     "type": "text",
+     "x": 12,
+     "y": 29,
+     "text": "Bitmaps resize nearest-neighbor. No blur. Ever.",
+     "font": "fixed6x13",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#262B50FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 114
+    },
+    {
+     "type": "gif",
+     "x": 40,
+     "y": 60,
+     "w": 64,
+     "h": 64,
+     "mode": "loop",
+     "speed": 0,
+     "hold": 0,
+     "id": 115,
+     "edited": {
+      "png": "19007e1c8d13ede9.png",
+      "times": [
+       100,
+       100,
+       100,
+       100,
+       300
+      ]
+     }
+    },
+    {
+     "type": "gif",
+     "x": 66,
+     "y": 108,
+     "w": 32,
+     "h": 32,
+     "asset": "58d79c94791ebb7f.gif",
+     "mode": "loop",
+     "speed": -3,
+     "hold": 0,
+     "id": 116
+    },
+    {
+     "type": "gif",
+     "x": 124,
+     "y": 76,
+     "w": 64,
+     "h": 64,
+     "asset": "58d79c94791ebb7f.gif",
+     "mode": "loop",
+     "speed": -2,
+     "hold": 0,
+     "id": 117
+    },
+    {
+     "type": "gif",
+     "x": 214,
+     "y": 110,
+     "w": 88,
+     "h": 30,
+     "asset": "58d79c94791ebb7f.gif",
+     "mode": "loop",
+     "speed": -3,
+     "hold": 0,
+     "id": 118
+    },
+    {
+     "type": "text",
+     "x": 30,
+     "y": 146,
+     "text": "1x",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 119
+    },
+    {
+     "type": "text",
+     "x": 76,
+     "y": 146,
+     "text": "2x",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 120
+    },
+    {
+     "type": "text",
+     "x": 150,
+     "y": 146,
+     "text": "4x",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 121
+    },
+    {
+     "type": "text",
+     "x": 228,
+     "y": 146,
+     "text": "ANY SIZE",
+     "font": "lcd",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 122
+    },
+    {
+     "type": "text",
+     "x": 12,
+     "y": 166,
+     "text": "slime.gif  16x16  4 frames  loops forever",
+     "font": "tiny4x6",
+     "sx": 1,
+     "sy": 1,
+     "style": {
+      "ink": "#141024FF",
+      "width": 1,
+      "fill": null,
+      "fill2": null,
+      "pattern": "solid",
+      "dash": null,
+      "arrow_start": false,
+      "arrow_end": false
+     },
+     "id": 123
+    }
+   ]
+  }
+ ]
+}

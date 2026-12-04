@@ -373,26 +373,67 @@ an angle that is not a quarter rotation records that angle (`angle`) and
 the point it rotates about (`about`, two numbers, each a whole number or a
 half, section 5.5); a pivot that is not two numbers within range makes the
 deck damaged.
-A background image also records the file it was chosen from (`source`),
+A photo records its colors (section 9) in one of two keys. `bits` holds
+a bit depth from 1 to 16. `palette` holds `full` for every color, or
+`auto` for the palette that the picture was drawn in. A photo writes
+`palette` only for those two settings, and then writes no `bits`. A
+group lists its members in drawing order (`members`). A bitmap's size in
+pixels is not written, because its PNG gives the size.
+A background image also records the file it was chosen from (`file`),
 relative to the deck's folder, so that the deck and its pictures can be
 moved together. The file is recorded only when it is inside the deck's
 folder, so a deck that is shared never reveals where else its pictures
-came from. When a deck is read, a `source` that is an absolute path, a
+came from. When a deck is read, a `file` that is an absolute path, a
 network location (`//server/share`) or a path that goes up a level (`..`)
 is ignored. The deck never needs that file to open, because it stores the
 picture's original bytes.
 
-The format version is 1, the first public format. The number increases
-whenever the file format changes, so that no version of the program
-misreads a deck. While Pixel Deck's version number starts with 0, older
-decks are not guaranteed to open: at each format change, an older format
-is either upgraded as it is read, by a small step in `pdeck.UPGRADES`, or,
-where that would be costly, no longer read (`pdeck.OLDEST`). A deck in a
-format that is no longer read is refused, with a message saying that the
-version of Pixel Deck it was made with can still open it. A deck made by
-a newer Pixel Deck is refused, with a message saying so and explaining how
-to update. The file names object kinds as the program does: a still image
-is a `bitmap` and a GIF is a `gif`.
+The format version is 2. Format 1 is the first public format, which
+version 0.1.0 writes. Format 2 renamed three keys: a photo's `bits` of 17
+(every color) and 18 (the palette that the picture was drawn in) became
+`palette`, a group's `children` became `members`, and a background
+image's `source` became `file`. Format 2 also stopped writing a bitmap's
+`src_w` and `src_h`, which no version reads. A deck of format 1 is
+upgraded as it is read (`pdeck.UPGRADES`). A deck saved in format 2 does
+not open in version 0.1.0.
+
+The number increases whenever the file format changes, so that no
+version of the program misreads a deck. While Pixel Deck's version number
+starts with 0, older decks are not guaranteed to open: at each format
+change, an older format is either upgraded as it is read, by a small step
+in `pdeck.UPGRADES`, or, where that would be costly, no longer read
+(`pdeck.OLDEST`). A deck in a format that is no longer read is refused,
+with a message saying that the version of Pixel Deck it was made with can
+still open it. A deck made by a newer Pixel Deck is refused, with a
+message saying so and explaining how to update. The file names object
+kinds as the program does: a still image is a `bitmap` and a GIF is a
+`gif`.
+
+**From version 1.0, the file format only grows.**
+
+- A key, an object kind, a font, a pattern, a transition or a background
+  kind can be added. None of them is renamed or removed, and none
+  changes its type or its meaning.
+- Everything that a font draws today is fixed. This includes a
+  character that a font borrows from another font, and a capital that a
+  font draws for a lowercase letter. A font can gain only a character
+  that it draws as `?` today. A deck that shows `?` for that character
+  then shows the character, and the width of that line can change.
+- A new key is written only when it is set. A deck without the key is
+  drawn exactly as it was drawn before the key existed.
+- A key that an object kind writes but does not use never gains a
+  meaning for that kind. A text object's style, for example, holds a
+  `width` that the text object ignores.
+- A limit on a value can rise and never falls.
+- The format number increases with every addition. A program refuses a
+  deck with a larger number and explains how to update.
+- `pdeck.OLDEST` stays at the value it has in version 1.0.
+- If a meaning must change, the change is a new key beside the old key,
+  or a step in `pdeck.UPGRADES`.
+
+The decks in `tests/formats/released/` test these rules: one deck saved
+by each release, each opened and compared with the `deck.json` that the
+current program writes for it.
 
 **Reading never fails in any other way.** Whatever a file contains,
 reading it produces either a deck or a message, never a crash, and at a
@@ -1870,8 +1911,11 @@ have their own width, shows `height:13`. The colons of every row line up,
 on every page (`pickers/font.py`, `cell_note`). For example, Tiny 3x5
 draws its capitals in 3x5 pixels on a 4x6 cell, and Typewriter 6x6 has
 short capitals in a tall cell, with room above and below for accents,
-ascenders and descenders. The file keys (`tiny3x5`, `lcd` ...) are what a
-deck stores, so a label can change without affecting any deck. Screens:
+ascenders and descenders. The file keys (`tiny4x6`, `lcd` ...) are what a
+deck stores, so a label can change without affecting any deck. The
+numbers in a file key are not the numbers in the font's label. The key
+`fixed5x7`, for example, is the font labeled Fixed 4x6, whose cell is
+5x7, and the key `tiny4x6` is the font labeled Tiny 3x5. Screens:
 `pick_font`, `pick_font_page_2`, `pick_font_page_3`.
 
 | Key | Font | Cell | Origin |

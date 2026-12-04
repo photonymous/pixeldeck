@@ -162,17 +162,17 @@ def test_a_background_pictures_file_is_named_only_inside_the_decks_folder(source
     tile = Asset(png.write_rgba(Image(2, 2, bytes((1, 2, 3, 255)) * 4)), "sky.png")
     deck = Deck([Slide(background=ImageBg(tile, source))])
     data = pdeck.dumps(deck, folder)
-    assert pdeck._open(data)[1]["slides"][0]["background"].get("source") == written
+    assert pdeck._open(data)[1]["slides"][0]["background"].get("file") == written
     assert pdeck.loads(data, folder).slides[0].background.source_file() == back
 
 
 @pytest.mark.parametrize("said", ["//server/share/x.png", "\\\\server\\share\\x.png", "../../x.png",
                                   "/etc/x.png", "C:/Users/ada/x.png", "a/../../x.png"])
-def test_a_background_source_outside_the_decks_folder_is_never_followed(said):
+def test_a_background_file_outside_the_decks_folder_is_never_followed(said):
     tile = Asset(png.write_rgba(Image(2, 2, bytes((1, 2, 3, 255)) * 4)), "sky.png")
     data = pdeck.dumps(Deck([Slide(background=ImageBg(tile, "C:/talks/sky.png"))]), "C:/talks")
     raw = pdeck._open(data)[1]
-    raw["slides"][0]["background"]["source"] = said
+    raw["slides"][0]["background"]["file"] = said
     import io, json, zipfile
     out = io.BytesIO()
     src = zipfile.ZipFile(io.BytesIO(data))

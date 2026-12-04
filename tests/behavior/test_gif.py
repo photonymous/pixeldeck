@@ -231,7 +231,7 @@ def test_s2_the_deck_with_an_edited_gif_kept_among_the_tests_opens():
     import os
     from pixeldeck.doc import pdeck
     here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "formats")
-    deck = pdeck.loads(open(os.path.join(here, "decks", "edited_gif.pdeck"), "rb").read())
+    deck = pdeck.loads(open(os.path.join(here, "released", "edited_gif.pdeck"), "rb").read())
     g = next(o for o in deck.slides[0].objects if getattr(o, "edited", None) is not None)
     assert g.frame_count() == 5 and g.times()[-1] == 300 and (g.w, g.h) == (64, 64)
 
@@ -243,7 +243,7 @@ def test_s2_damaged_edited_frames_give_an_error_and_nothing_else():
     from pixeldeck.doc import pdeck
     import os
     here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "formats")
-    good = open(os.path.join(here, "decks", "edited_gif.pdeck"), "rb").read()
+    good = open(os.path.join(here, "released", "edited_gif.pdeck"), "rb").read()
     z = zipfile.ZipFile(io.BytesIO(good))
     for mutate in (lambda o: o["edited"].update(times=[100, 100, 100]),      # 64 rows do not make 3 frames
                    lambda o: o["edited"].update(times=[]),

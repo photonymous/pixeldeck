@@ -116,8 +116,14 @@ def strobe(c: Surface, box: Box, step: int = 0) -> Box:
 def ants(c: Surface, box: Box, phase: int = 0) -> Box:
     """Marching ants on the outermost pixels of `box` (one frame of them):
     two white, two black, repeating, so they look the same on any slide.
-    Every selection outline, dragged box and marquee is drawn by this."""
-    _ants_on(c, shapes.polyline_points(corners(box), closed=True), phase)
+    Every selection outline, dragged box and marquee is drawn by this.
+    The noise of a pixel depends only on where the pixel is, so the noise
+    is drawn on the pixels within the canvas alone: an object many times
+    wider than the slide costs no more than an object the size of the slide."""
+    if ANTS_NOISE:
+        _noise(c, outline_pixels(box, (0, 0, c.w, c.h)), phase)
+    else:
+        _ants_on(c, shapes.polyline_points(corners(box), closed=True), phase)
     return box
 
 

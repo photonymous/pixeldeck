@@ -22,6 +22,7 @@ from typing import Dict, Optional, Tuple, get_type_hints
 
 from ..pixels import font, png
 from ..pixels.errors import ImageError
+from ..pixels.palette import AUTO, FULL
 from ..pixels.resample import MODES, NEAREST
 from .assets import Asset
 from .background import BACKGROUNDS, GradientBg
@@ -40,10 +41,50 @@ from .style import Style, hex_color, parse_color
 # While the version starts with 0 nothing older is promised: an older format
 # is brought up to date by a step in UPGRADES where one is cheap, and
 # refused otherwise (SPECIFICATION.md, section 5).
-FORMAT = 1
-UPGRADES: Dict[int, object] = {}       # format n: a function from its deck.json to format n + 1's
+FORMAT = 2
 OLDEST = 1                             # the oldest format this program still reads
 EXTENSION = ".pdeck"
+
+
+def _format_1(raw: dict) -> dict:
+    """The `deck.json` of format 1 as format 2 writes it. Format 2 renamed
+    three keys: a photo's `bits` of 17 (every color) or 18 (the palette
+    that the picture was drawn in) became `palette` with "full" or "auto",
+    a group's `children` became `members`, and a background image's
+    `source` became `file`. A bitmap's `src_w` and `src_h`, which no
+    format reads, are no longer written. Anything that is not where the
+    format puts it is left for the reader to refuse."""
+    def objects(objs):
+        if not isinstance(objs, list):
+            return objs
+        out = []
+        for o in objs:
+            if isinstance(o, dict):
+                o = dict(o)
+                if o.get("type") == "photo" and o.get("bits") in (FULL, AUTO) and not isinstance(o["bits"], bool):
+                    o["palette"] = PALETTES[o.pop("bits")]
+                if o.get("type") == "group" and "children" in o:
+                    o["members"] = objects(o.pop("children"))
+            out.append(o)
+        return out
+
+    slides = []
+    for s in raw["slides"]:
+        if isinstance(s, dict):
+            s = dict(s)
+            if "objects" in s:
+                s["objects"] = objects(s["objects"])
+            bg = s.get("background")
+            if isinstance(bg, dict) and bg.get("type") == "image" and "source" in bg:
+                bg = dict(bg)
+                bg["file"] = bg.pop("source")
+                s["background"] = bg
+        slides.append(s)
+    return dict(raw, slides=slides)
+
+
+# Format n: a function from its deck.json to format n + 1's.
+UPGRADES: Dict[int, object] = {1: _format_1}
 
 
 class DeckError(Exception):
@@ -109,6 +150,14 @@ FIELDS = {
     Optional[Mirroring]: (lambda v: _mirror_out(v), lambda v, asset: _read_mirror(v)),
 }
 PIXELS = "rgba"                  # a bitmap's pixels: not in deck.json but a PNG among the assets ("png")
+# Never written: a bitmap's size in pixels, which its PNG gives (`_bitmap`).
+NOT_WRITTEN = ("src_w", "src_h")
+# A photo's two color settings past 16 bits, as the file names them: every
+# color, and the palette that the picture was drawn in. An object of any
+# kind with a `bits` field at one of these settings writes `palette` and
+# no `bits`, so `bits` always holds a bit depth.
+PALETTES = {FULL: "full", AUTO: "auto"}
+BITS_OF = {name: bits for bits, name in PALETTES.items()}
 # Written only when they are not what an object starts with, to keep the
 # file short: how it is rotated, a text's alignment, whether it is Soft
 # and the space between its lines, a GIF's edited frames, its backdrop.
@@ -135,6 +184,10 @@ def _object(obj) -> dict:
         v = getattr(obj, name)
         if name == PIXELS:
             out["png"] = obj.asset.filename
+        elif name in NOT_WRITTEN:
+            pass
+        elif name == "bits" and v in PALETTES:
+            out["palette"] = PALETTES[v]
         elif v is not None and not (name in WHEN_SET and v == _default(type(obj), name)):
             out[name] = FIELDS[kind][0](v)
     return out
@@ -151,14 +204,14 @@ def _source_out(bg: dict, folder: Optional[str]) -> dict:
     folder, so the deck and its pictures can move together. Only a file
     inside that folder is named at all: a deck passed on never tells where
     else its pictures came from (`../../Clients/Acme/logo.png`)."""
-    src = bg.get("source")
+    src = bg.get("file")
     if not src:
         return bg
     rel = posixpath.relpath(src, folder) if folder and whole_path(src) else ""
     if not rel or not _inside(rel):
-        bg = {k: v for k, v in bg.items() if k != "source"}
+        bg = {k: v for k, v in bg.items() if k != "file"}
     else:
-        bg = dict(bg, source=rel)
+        bg = dict(bg, file=rel)
     return bg
 
 
@@ -176,8 +229,8 @@ def _source_in(bg, folder: Optional[str]):
     if not src:
         return bg
     if folder and _inside(src):
-        return replace(bg, source=posixpath.normpath(posixpath.join(folder, src)))
-    return replace(bg, source="")
+        return replace(bg, file=posixpath.normpath(posixpath.join(folder, src)))
+    return replace(bg, file="")
 
 
 def to_json(deck: Deck, folder: Optional[str] = None) -> dict:
@@ -384,8 +437,11 @@ def _open(data: bytes) -> Tuple[_Entries, dict]:
         raise DeckError("not a Pixel Deck file, or it is damaged")
     if fmt < OLDEST:
         raise DeckError(f"made by an older Pixel Deck (format {fmt})")
-    for n in range(fmt, FORMAT):
-        raw = UPGRADES[n](raw)
+    try:
+        for n in range(fmt, FORMAT):
+            raw = UPGRADES[n](raw)
+    except Exception as e:                 # an older deck damaged in a way that the upgrade trips over
+        raise DeckError("not a Pixel Deck file, or it is damaged") from e
     return z, raw
 
 
@@ -668,6 +724,8 @@ def _read_object(d: dict, asset):
         return obj
     if "backdrop" in d:
         d = dict(d, backdrop=_backdrop(d["backdrop"]))
+    if "bits" in field_types(cls) and d.get("palette") in BITS_OF:
+        d = dict(d, bits=BITS_OF[d["palette"]])
     obj = _pinned(cls(**{name: FIELDS[kind][1](d[name], asset)
                          for name, kind in field_types(cls).items() if name in d}))
     if TEXT in obj.props() and obj.font not in font.keys():

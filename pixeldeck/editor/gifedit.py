@@ -487,7 +487,7 @@ class FrameOps:
         if ge is not None:
             return ge.working
         objs = self.ed.session.selected()
-        return objs[0] if len(objs) == 1 and objs[0].members() is None else None
+        return objs[0] if len(objs) == 1 and objs[0].members is None else None
 
     def can(self) -> bool:
         return self.target() is not None

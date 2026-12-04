@@ -23,7 +23,7 @@ def ink_names(ed) -> set:
     """What the outline is called for what is selected: "Line" for a line
     or an open polygon, "Outline" for a shape's."""
     names = {o.ink_name() for top in ed.session.selected() for o in top.walk()
-             if o.members() is None and WIDTH in o.props()}
+             if o.members is None and WIDTH in o.props()}
     if not names and WIDTH in ed.next_props():
         names = {ed.tool.makes.INK_NAME}           # the next object the tool makes
     return names
@@ -81,7 +81,7 @@ action("obj.edit_text", "Edit te&xt", "Enter", needs=TEXT, run=lambda ed: ed.edi
        half_view=False)
 def group_label(ed) -> str:
     objs = ed.session.selected()
-    return "Un&group" if len(objs) == 1 and objs[0].members() is not None else "&Group"
+    return "Un&group" if len(objs) == 1 and objs[0].members is not None else "&Group"
 
 
 action("obj.group", "&Group", "Ctrl+G", applies=lambda ed: ed.objects.can_group(),
