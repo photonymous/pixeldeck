@@ -13,7 +13,7 @@ Key capabilities and features:
 
 - Draw with the line, shape, pencil and floodfill tools
 
-- Create text in 23 bitmap fonts
+- Create text using built-in bitmap fonts
 
 - Import pictures and animated GIFs
 
@@ -26,43 +26,40 @@ Key capabilities and features:
 - Work almost entirely from the keyboard, including while you draw.
   Press `?` at any time to explain whatever is on screen.
 
-The pictures below are slides made in Pixel Deck. Each slide is 320x180
-slide pixels, shown here at 12x. The first slide is the deck's title
-slide.
+The screenshots below are of slides made in Pixel Deck.
 
 ![The Pixel Deck title slide](docs/readme.png)
 
 The Tools menu lists each drawing tool with its one-key shortcut. Lines
 can be thick or thin, dashed or dotted, and can end in arrows. A
 rectangle, circle or closed polygon can be filled with any of 16
-two-color dither patterns, which you choose in the Dither box. Each
-pattern has its own key, from `1` to `F`.
+two-color dither patterns.
 
 ![Lines and shapes, with the Tools menu and the Dither box](docs/readme-2.png)
 
 A text object can use any of 23 bitmap fonts, including a classic serif,
-a typewriter font, an italic, a console font and tiny capitals. The Text
-style box sets a text object's color, font, scale, line spacing, pixels
-(Soft or Hard) and alignment, and the slide shows each change
+a typewriter font, an italic, a console font and tiny 3x5 fonts. The Text
+style box sets a text object's color, font, scale, line spacing, rasterization
+style (Soft or Hard) and alignment, and the slide shows each change
 immediately. A text object can be scaled to up to 16 times its normal
-size. To insert a character that is hard to type, open the character map
-(`F2`) and choose the character there.
+size. Special characters may be inserted via the character map (`F2`).
+Some of the fonts even include line-drawing characters for nifty ASCII art.
 
 ![Text in several fonts, with the Text style box and the Character map](docs/readme-3.png)
 
-Menus and boxes appear only when you need them. Hold `Alt` to show the
-menu bar, and press `Esc` to close whatever is open. Each box lists its
-keys along its bottom edge, so you can work without the mouse. The color
-chooser keeps a row of your most recent colors and a row of custom
+Menus and dialog boxes appear only when you need them. Hold `Alt` to show the
+menu bar, and press `Esc` to close whatever is open. Each dialog box lists its
+hotkeys along its bottom edge, so you can mostly work without the mouse. The color
+chooser maintains a row of your most recent colors and a row of custom
 colors. In File > Preferences..., you can switch between dark and light
-mode and choose the color of the bars that fill any space around the
-slide.
+mode and choose the color of the bars that fill the space around the
+slide (which might be none, depending on your monitor's aspect ratio).
 
 ![The menu bar with the File menu open, the color chooser and the Preferences box](docs/readme-4.png)
 
-The Pencil draws pixel by pixel in a bitmap, so a slide can hold an
-entire drawing. The picture on this slide is a single bitmap of 320x180
-slide pixels, and the title is a text object in front of the bitmap.
+The Pencil tool draws pixel by pixel within a bitmap object.
+The picture on this slide is a single bitmap,
+and the title is a text object in front of the bitmap.
 
 ![A pixel-art lighthouse at night, drawn as a bitmap](docs/readme-5.png)
 
@@ -70,13 +67,16 @@ Pixel Deck runs on Linux and Windows. With some help (please help!) it may
 someday work on macOS. I do not have a Mac to assist development.
 
 Pixel Deck is still in an early phase of development, so expect it to
-change quickly. Until version 1.0, a deck saved by one version may not
-open in a later version, but it will always open in the version that
-saved it. Hopefully I can get to a 1.0 release soon, at which point
+change quickly. As of version 0.2.0, though, the file format is unlikely
+to change much going forward, so a deck that you save now should still
+open in later versions. Fingers crossed! I can't promise that until
+version 1.0. Hopefully I can get to a 1.0 release soon, at which point
 Pixel Deck will start supporting backward compatibility for older
-files. Note that the file format is essentially a ZIP file containing a
+files. In any case, a deck will always open in the version that saved
+it. Note that the file format is essentially a ZIP file containing a
 JSON file and supporting assets, such as PNGs and GIFs. There is no
-autosave, so save your work often (`Ctrl+S`).
+autosave, but through the magic of `Ctrl+S` technology, you can save
+quickly, conveniently, and often :-)
 
 ## Installation
 
@@ -207,9 +207,10 @@ folders, review them before you send them.
 
 ## Finding commands and keyboard shortcuts
 
-Pixel Deck follows one principle in its design: every feature must be
-easy to discover. You do not need to memorize a list of keyboard
-shortcuts, because the program shows you the keys while you work:
+Pixel Deck tries to adhere to the principle of discoverability:
+every feature should be easy to discover. The user shouldn't need to
+memorize a list of keyboard shortcuts, because the program should show
+you the keys you need in context:
 
 - **The menu bar lists every command.** Hold `Alt` to show the menu bar.
   Every command has exactly one place in the File, Edit, Slide, Tools or
@@ -218,21 +219,23 @@ shortcuts, because the program shows you the keys while you work:
   so the menus always show everything that the program can do. Each
   entry has a hot letter, so every command can be reached from the
   keyboard. For example, `Alt`+`F` opens the File menu.
-- **A right-click menu lists what you can do to the clicked item.** It
+- **A right-click menu lists what you can do with the clicked item.** It
   holds every command that applies to that item, with the same names,
   hot letters and order as in the menu bar.
-- **Hints show the keys for the current task.** Every box, picker and
-  multi-step tool ends with a line of hints, such as
-  `Enter:OK  Esc:Cancel  ?:Help`. While you drag or draw, the hint line
-  shows any key that changes what you are doing. For example,
+- **Hints show the keys for the current context.** Every dialog box
+  shows hints at its bottom, such as
+  `Enter:OK  Esc:Cancel  ?:Help`. While you drag or draw, a hint line
+  (usually at the bottom of the screen)
+  shows useful keys that apply to what you are doing. For example,
   `Shift:square` appears while you drag to draw a rectangle.
 - **`?` explains whatever is on screen.** When a menu is open, `?`
   explains the highlighted entry. Otherwise, `?` changes the mouse
   pointer into the help pointer, and a click with the help pointer
-  explains the item under it. This works on parts of the interface too,
-  such as the status readout. The menu bar, every hint line and the
+  shows a help box explaining what you clicked on. This works on parts
+  of the user interface too,
+  such as the status line. The menu bar, every hint line and the
   heading of every right-click menu show `?:help` as a reminder.
-- **Help can be searched.** Press `?` and then `/`, and type the name of
+- **Searchable help.** Press `?` and then `/`, and type the name of
   a command or an everyday word, such as "eraser" or "make a GIF". Press
   `Enter` to open the highlighted topic.
 
@@ -240,19 +243,20 @@ shortcuts, because the program shows you the keys while you work:
 
 Decks are saved as `.pdeck` files. To use a deck outside the program,
 export it (File > Export) as PNG files, as a PDF, or as a single web page
-(.html file) that plays in any browser, including GIFs and transitions. A GIF on a
+(.html file) that plays in any browser. The HTML export includes any
+animated GIFs and transitions, so it presents the same as from within
+Pixel Deck. A GIF on a
 slide can also be exported on its own (File > Export > Selected GIF...).
 Selected objects can be exported together as a single PNG or JPEG file
 (File > Export > Selection as image...). Exporting as a JPEG requires Pillow.
 
 The interface is in dark mode by default. File > Preferences... selects dark
 or light mode. In light mode, a new deck starts with a white slide and
-black ink. The decks themselves never change when you switch modes. The
-preferences and the list of recent decks are stored in
+black ink. The slide decks themselves never change when you switch modes. The
+preferences and the list of recent slide decks are stored in
 `~/.config/pixeldeck/` on Linux (`$XDG_CONFIG_HOME/pixeldeck/` when that
 variable is set) and in `%APPDATA%\pixeldeck\` on Windows. The
-File > Open recent submenu lists the recently accessed decks, and its
-Clear recent entry empties that list.
+File > Open recent submenu lists the recently accessed slide decks.
 
 ## Dependencies
 
