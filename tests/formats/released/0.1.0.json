@@ -17,7 +17,7 @@
      "y": 1,
      "w": 6,
      "h": 4,
-     "png": "618937a0dbd5c076.png",
+     "png": "914caf2511bbc471.png",
      "id": 1,
      "angle": 33,
      "mirror": {
@@ -124,7 +124,7 @@
      "y": 9,
      "w": 32,
      "h": 8,
-     "asset": "58d79c94791ebb7f.gif",
+     "asset": "ccf2f186d97efb21.gif",
      "mode": "once",
      "speed": 1,
      "hold": 0,
@@ -159,7 +159,7 @@
      "hold": 0,
      "id": 8,
      "edited": {
-      "png": "ed9836f8cc63fb41.png",
+      "png": "93124db4c6ecc935.png",
       "times": [
        100,
        20,
@@ -298,7 +298,7 @@
      "y": 9,
      "w": 32,
      "h": 8,
-     "asset": "58d79c94791ebb7f.gif",
+     "asset": "ccf2f186d97efb21.gif",
      "mode": "once",
      "speed": 1,
      "hold": 0,
@@ -331,7 +331,7 @@
      "y": 1,
      "w": 6,
      "h": 4,
-     "png": "c91c0272d5474bc1.png",
+     "png": "5a224d23103818f1.png",
      "id": 15,
      "angle": 90,
      "flip": true,
@@ -408,7 +408,7 @@
      "id": 18,
      "angle": 33,
      "edited": {
-      "png": "0f178f67fe2a2eb4.png",
+      "png": "1b9fed4f09e32273.png",
       "times": [
        20,
        100,
@@ -599,7 +599,7 @@
      "id": 26,
      "angle": 33,
      "edited": {
-      "png": "60f583a7f6e7a248.png",
+      "png": "3070e208a90e89c0.png",
       "times": [
        20,
        20
@@ -617,7 +617,7 @@
      "hold": 0,
      "id": 27,
      "edited": {
-      "png": "5d8d0e084360a08a.png",
+      "png": "6ccfdaab219405b2.png",
       "times": [
        20,
        100,
@@ -662,7 +662,7 @@
      "hold": 0,
      "id": 29,
      "edited": {
-      "png": "9a3c296c4229b897.png",
+      "png": "a1306dd2f5d1e683.png",
       "times": [
        1230,
        100,
@@ -709,7 +709,7 @@
      "id": 31,
      "angle": 90,
      "edited": {
-      "png": "72c723b683b426cc.png",
+      "png": "271fc954d1d859fa.png",
       "times": [
        1230,
        100,
@@ -744,7 +744,7 @@
   {
    "background": {
     "type": "image",
-    "asset": "58d79c94791ebb7f.gif",
+    "asset": "ccf2f186d97efb21.gif",
     "file": "pictures/slime.gif"
    },
    "transition": "wipe left",
@@ -757,7 +757,7 @@
      "y": 10,
      "w": 9,
      "h": 6,
-     "png": "6d821190676b740a.png",
+     "png": "a7dec55ce1d538a6.png",
      "id": 33,
      "angle": 33,
      "flip": true,
@@ -776,7 +776,7 @@
      "y": 10,
      "w": 7,
      "h": 2,
-     "png": "bbe895ab40ac54be.png",
+     "png": "b31dd7a955544e6f.png",
      "id": 34,
      "angle": 90,
      "backdrop": "black"
@@ -787,7 +787,7 @@
      "y": 20,
      "w": 32,
      "h": 8,
-     "asset": "58d79c94791ebb7f.gif",
+     "asset": "ccf2f186d97efb21.gif",
      "mode": "pingpong",
      "speed": -2,
      "hold": 3,
@@ -813,7 +813,7 @@
      "id": 36,
      "angle": 33,
      "edited": {
-      "png": "26f461cc0190691b.png",
+      "png": "9ebfb457813582e5.png",
       "times": [
        100,
        0,
@@ -827,7 +827,7 @@
      "y": 11,
      "w": 12,
      "h": 9,
-     "png": "daef51e0b02d937b.png",
+     "png": "45a38080ce8aa14d.png",
      "id": 37,
      "angle": 33,
      "flip": true,
@@ -854,7 +854,7 @@
      "y": 8,
      "w": 9,
      "h": 3,
-     "png": "852b1a46dc2a4f7a.png",
+     "png": "88d8c59e80909639.png",
      "id": 38,
      "angle": 90,
      "backdrop": "black",
@@ -879,7 +879,7 @@
      "id": 39,
      "angle": 33,
      "edited": {
-      "png": "f279d1d7c308a035.png",
+      "png": "a11ab310fdb88c6e.png",
       "times": [
        100,
        200,
@@ -901,7 +901,7 @@
      "y": 10,
      "w": 12,
      "h": 8,
-     "source": "703a648761d1d9ea.png",
+     "source": "de2dc945d87be9ca.png",
      "id": 40,
      "bits": 3,
      "gray": true,
@@ -915,7 +915,7 @@
      "y": 10,
      "w": 36,
      "h": 24,
-     "source": "703a648761d1d9ea.png",
+     "source": "de2dc945d87be9ca.png",
      "id": 41,
      "palette": "full",
      "gray": false,
@@ -928,12 +928,12 @@
      "y": 10,
      "w": 12,
      "h": 8,
-     "source": "703a648761d1d9ea.png",
+     "source": "de2dc945d87be9ca.png",
      "id": 42,
      "palette": "auto",
      "gray": false,
      "dither": true,
-     "auto": "90a450123ca47f23.png"
+     "auto": "6f2ec2011f1cbab9.png"
     },
     {
      "type": "line",
@@ -1140,7 +1140,7 @@
        "y": 11,
        "w": 12,
        "h": 9,
-       "png": "daef51e0b02d937b.png",
+       "png": "45a38080ce8aa14d.png",
        "id": 52,
        "angle": 33,
        "flip": true,

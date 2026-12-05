@@ -17,6 +17,7 @@ A kept deck is never saved again.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sys
@@ -43,8 +44,31 @@ def opened(name: str):
 
 def as_json(deck) -> dict:
     """What the current program writes to `deck.json` for `deck`, as JSON
-    reads it back (lists, not tuples)."""
-    return json.loads(json.dumps(pdeck.to_json(deck, FOLDER), ensure_ascii=False))
+    reads it back (lists, not tuples), with each asset named by its pixels.
+
+    The program names an asset by a hash of its bytes, and it encodes a
+    bitmap's PNG with zlib. Another build of zlib compresses the same
+    pixels to other bytes, and so gives the asset another name."""
+    names = {a.filename: by_pixels(a) for a in deck.assets().values()}
+
+    def renamed(v):
+        if isinstance(v, dict):
+            return {k: renamed(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [renamed(x) for x in v]
+        return names.get(v, v) if isinstance(v, str) else v
+
+    return renamed(json.loads(json.dumps(pdeck.to_json(deck, FOLDER), ensure_ascii=False)))
+
+
+def by_pixels(asset) -> str:
+    """A name for `asset` from its frames, their delays and its kind, the
+    same for every build of zlib."""
+    frames, delays = asset.decode()
+    h = hashlib.sha1(repr([(f.w, f.h) for f in frames] + list(delays)).encode())
+    for f in frames:
+        h.update(bytes(f.data))
+    return f"{h.hexdigest()[:16]}.{asset.kind}"
 
 
 def stored(name: str) -> dict:
