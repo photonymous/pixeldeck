@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.2.0 (December 5, 2026)
 
 - New 2x2 tip size for the Pencil and the Select pixels Brush.
 - The keys work normally while the help pointer is active.
