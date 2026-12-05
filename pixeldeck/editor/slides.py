@@ -118,7 +118,7 @@ class SlideOps:
         bg = self.session.slide.background
         start = bg if type(bg) is cls else cls.from_colors(bg.colors() or [SOLID_BLACK])
         self.ed.app.stack.push(picker(self.ed, *before, *start.choice(), self.ed.app.picker_at(),
-                                      *self.with_background(cls)))
+                                      *self.with_background(cls.made)))
 
     def background_to_all(self) -> None:
         s = self.session

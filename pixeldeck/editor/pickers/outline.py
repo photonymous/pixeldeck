@@ -4,12 +4,13 @@ slide at once.
 
 One row for each, the rows a line or shape does not have left out. Up and
 Down (or Tab) choose a row, which is blue; Left and Right choose along it.
-A row's hot letter jumps to it, 1 to 6 set the width, and C (or a click
-on the color, or Space on the Color row) opens the color chooser over the
-box: for a rectangle, circle or closed polygon, the chooser shows the
-outline and the interior, so the two colors stay one chooser. Only what was changed
-is set: on several objects, changing the width leaves each one's dashes as
-they were. Enter keeps it all as one step; Esc puts it all back.
+On the Color row, Left and Right step through the deck's swatch colors.
+A row's hot letter jumps to it, and C (or a click on the color, or Space
+on the Color row) opens the color chooser over the box: for a rectangle,
+circle or closed polygon, the chooser shows the outline and the interior,
+so the two colors stay one chooser. Only what was changed is set: on
+several objects, changing the width leaves each one's dashes as they were.
+Enter keeps it all as one step; Esc puts it all back.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ def sample(c, x: int, y: int, w: int, color, **style) -> None:
 class OutlineBox(RowsBox):
     help_name = "picker.outline"
     labels = {"color": "&Color", "width": "&Width", "dashes": "&Dashes", "arrows": "&Arrows"}
-    keys = [[("↑↓", "row"), ("←→", "choose"), ("1-6", "width")], OK_LINE]
+    keys = [[("↑↓", "row"), ("←→", "choose"), ("Space", "open")], OK_LINE]
 
     def __init__(self, ed, title: str, style: Style, rows, at, apply: Optional[Callable] = None,
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None,
@@ -85,6 +86,9 @@ class OutlineBox(RowsBox):
 
     def step(self, by: int) -> None:
         row = self.rows[self.row]
+        if row == "color":
+            self.step_color("ink", by)
+            return
         count = COUNTS.get(row)
         if count is None:
             return
@@ -112,11 +116,7 @@ class OutlineBox(RowsBox):
 
     # -- keys and the mouse ------------------------------------------------------------------
     def own_key(self, ev: Key) -> bool:
-        k = ev.key
-        if k.isdigit() and int(k) in WIDTHS and "width" in self.rows:
-            self.row = self.rows.index("width")
-            self.choose("width", int(k) - 1)
-        elif ev.letter == "C" or (k == "Space" and self.rows[self.row] == "color"):
+        if ev.letter == "C" or (ev.key == "Space" and self.rows[self.row] == "color"):
             self.pick_color()
         else:
             return False
@@ -132,7 +132,7 @@ class OutlineBox(RowsBox):
     def paint_row(self, c, row: str, cx: int, ry: int, lit: bool) -> None:
         if row == "color":
             ink = self.values["ink"]
-            self.color_cell(c, row, cx, ry, ink if ink is not None else NO_COLOR)    # none: see-through
+            self.color_cell(c, row, cx, ry, ink if ink is not None else NO_COLOR)    # none: transparent
             return
         f = font()
         now = self.choice(row)
@@ -140,7 +140,7 @@ class OutlineBox(RowsBox):
         for n in range(COUNTS[row]):
             bx = cx + n * step
             if row == "width":
-                c.text(bx + 2, ry + TEXT_DY, str(n + 1), f, T.HOT)
+                c.text(bx + 2, ry + TEXT_DY, str(n + 1), f, T.TEXT)
                 wide = n + 1
                 c.fill_rect(bx + 7, ry + 4 - (wide - 1) // 2, step - 10, wide, T.TEXT)
             elif row == "dashes":

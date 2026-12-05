@@ -1,181 +1,286 @@
-"""The gradient picker: color stops at heights on the slide, with dither
-bands between them. The slide behind is the preview.
+"""The Gradient box (Slide > Background > Gradient..., and Object >
+Interior > Gradient...): a gradient's colors, spaced evenly, its bands,
+its angle, and whether it is dithered and smooth, each change shown on the
+slide at once.
 
-A click on a stop selects it. A click on its swatch, or on Color, opens the
-color chooser for that stop, and a click on its hex code opens the chooser
-with the hex code being typed. A click on Add or Remove does what `A` or
-`R` does."""
+A row for each color, the first color first, then Bands, Angle, and a row
+with the Dither and Smooth check boxes. Up and Down (or Tab) choose a row,
+which is blue, and Home and End go to the first and last row. Left and
+Right choose along the row:
+
+* on a color, they step it through the deck's swatch colors;
+* on Bands, they set the bands from one color to the next, 1 to 16 (`+`
+  and `-` do that from any row);
+* on Angle, they rotate the gradient in steps of 15 degrees, wrapping
+  around from 345 to 0. An angle between the steps goes to the nearest
+  step that way. 0 points right, 90 up, 180 left and 270 down;
+* on the check boxes' row, they choose Dither or Smooth, and Space checks
+  or unchecks it. D and S go to their check box.
+
+Dithered, the gradient uses only its own colors: in bands of ordered
+dither, or, smooth too, with Floyd-Steinberg error diffusion. Not
+dithered, it blends its colors: in flat bands, or, smooth too, pixel by
+pixel. With Smooth checked, the Bands row is gray (patterns.Ramp).
+
+C, Space on a color, or a click on its swatch opens the color chooser for
+that color; a click on its hex code opens the chooser with the hex code
+being typed. A adds a color after the color that has the keys, in the same
+color, and R or Del removes that color, unless it is the only one. A click
+on Color, Add or Remove does what its key does.
+
+The slide shows the gradient as soon as the box opens. A background saved
+with a gradient of the old form, whose colors are at heights of their own,
+is shown as it was saved until the first change, which spaces its colors
+evenly (doc/background.py)."""
 
 from __future__ import annotations
 
 from typing import Callable, Optional
 
 from ...pixels.events import Key, MouseDown
-from ...pixels.surface import H
 from ...pixels.geom import clamp, inside
+from ...pixels.patterns import MAX_BANDS, Ramp
 from ...ui import theme as T
-from ...ui.boxtext import (BODY, LIST_H, OK_LINE, PAD, ROW_H, TEXT_DY, box_foot, box_panel, fit_moved, font,
-                           foot_h, hints, hints_w, label, swatch, text_w)
-from .base import Picker
-from .color import sub_color, type_hex_over
+from ...ui.boxtext import OK_LINE, PAD, ROW_H, TEXT_DY, font, label, text_w
+from ...ui.parts import step_marks, tick_box
+from .color import color_over
+from .rows import CELL_H, RowsBox
 
 MAX_STOPS = 9
-W_ = 116
-TOP = BODY                      # the first stop's row, down from the top
-KEYS = [[("↑↓", "stop"), ("←→", "position")], OK_LINE]
+STEP_W = 7                      # the - and + of Bands and Angle
+ANGLE_STEP = 15                 # degrees, one press of Left or Right
+CHECKS = (("dither", "&Dither"), ("smooth", "&Smooth"))     # the check boxes' row, left to right
 BUTTONS = ("&Color", "&Add", "&Remove")
-SWATCH_X, HEX_X = 11, 20        # a stop's swatch and its hex code, across from the box's left
+DIAL = 7                        # the square that shows which way the gradient points
 
 
-class GradientPicker(Picker):
+def stop_row(n: int) -> str:
+    return f"stop{n}"
+
+
+def stepped_angle(angle: int, by: int) -> int:
+    """The next multiple of ANGLE_STEP from `angle` that way (`by` 1 or -1),
+    wrapping around."""
+    if by > 0:
+        return (angle // ANGLE_STEP + 1) * ANGLE_STEP % 360
+    return (angle - 1) // ANGLE_STEP * ANGLE_STEP % 360
+
+
+class GradientPicker(RowsBox):
     help_name = "picker.gradient"
-    help_title = "GRADIENT"
+    help_title = title = "GRADIENT"
+    width = 124
+    cells_x = 30
+    below = ROW_H + 3          # Color, Add and Remove
+    keys = [[("↑↓", "row"), ("←→", "choose"), ("Space", "open")], OK_LINE]
 
-    def __init__(self, ed, stops, bands, at, apply: Optional[Callable] = None,
+    def __init__(self, ed, ramp: Ramp, kept, at, apply: Optional[Callable] = None,
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None):
-        super().__init__(ed, at, apply, done, cancel)
-        self.stops = [tuple(s) for s in stops]
-        self.bands = bands
-        self.current = 0
-        self.box = (0, 0, W_, 0)
+        """`ramp`: the gradient it starts with. `kept`: what it chooses until
+        the first change (a background of the old form, as it was saved),
+        or None to choose `ramp` from the start."""
+        self.colors = list(ramp.colors)
+        self.kept = kept
+        self.edited = False
+        self.labels = {}
+        self.check = 0                  # the check box that the keys check on its row: 0 Dither, 1 Smooth
+        super().__init__(ed, at, self.row_names(),
+                         {"bands": ramp.bands, "angle": ramp.angle, "smooth": ramp.smooth,
+                          "dither": ramp.dither}, 0, apply, done, cancel)
+        self.last_stop = 0              # the color whose row had the keys last: C, A and R act on it
+        # The slide shows the gradient as soon as the box opens, before any
+        # change. A gradient of the old form is shown as it was saved.
+        self._apply(*self.chosen())
+
+    def row_names(self) -> list:
+        rows = [stop_row(n) for n in range(len(self.colors))] + ["bands", "angle", "checks"]
+        self.labels = {stop_row(n): str(n + 1) for n in range(len(self.colors))}
+        self.labels.update(bands="&Bands", angle="A&ngle", checks="")     # the check boxes name themselves
+        return rows
+
+    def restock(self, row: int) -> None:
+        """The rows again, after a color was added or removed; row `row`
+        has the keys."""
+        self.rows = self.row_names()
+        self.row = self.last_stop = row
+        self.box = self.box[:2] + self.size()
+
+    # -- what is chosen ----------------------------------------------------------------------
+    def ramp(self) -> Ramp:
+        v = self.values
+        return Ramp(tuple(self.colors), v["bands"], v["angle"], v["smooth"], v["dither"])
 
     def chosen(self) -> tuple:
-        return (tuple(self.stops), self.bands)
+        """(the gradient, what is kept): what is kept is None once anything
+        was changed, so the gradient is what is chosen."""
+        return (self.ramp(), self.kept if not self.edited else None)
 
-    def mouse(self, ev) -> None:
-        """A click on a stop selects it; on its swatch or its hex code, it
-        also opens the stop's color chooser. A click on Color, Add or Remove
-        does what its key does."""
-        if not (isinstance(ev, MouseDown) and inside(self.box, ev.x, ev.y)):
-            return
-        x, y = self.box[:2]
-        for name, box in zip(BUTTONS, self.buttons(x, y)):
-            if inside(box, ev.x, ev.y):
-                {"&Color": self.choose_color, "&Add": self.add_stop, "&Remove": self.remove_stop}[name]()
-                return
-        n = (ev.y - y - self.stop_y(0)) // LIST_H
-        if not 0 <= n < len(self.stops):
-            return
-        self.current = n
-        across = ev.x - x
-        if SWATCH_X - 1 <= across < HEX_X - 1:
-            self.choose_color()
-        elif HEX_X - 1 <= across <= HEX_X + text_w(self.hex_code(n)):
-            self.choose_color()
-            type_hex_over(self)
+    def changed(self) -> None:
+        self.edited = True
+        super().changed()
+
+    def restorer(self) -> Callable[[], None]:
+        """A chooser opened over the box cancels with this: it puts back
+        what there is now, unchanged if nothing was changed yet."""
+        colors, values, touched, edited = list(self.colors), dict(self.values), set(self.touched), self.edited
+
+        def cancel():
+            self.colors, self.values, self.touched, self.edited = colors, values, touched, edited
+            self._apply(*self.chosen())
+        return cancel
+
+    def stop(self) -> Optional[int]:
+        """The color whose row has the keys, if a color's row has them."""
+        row = self.rows[self.row]
+        return int(row[4:]) if row.startswith("stop") else None
+
+    def acted_on(self) -> int:
+        """The color that C, A and R act on: the color whose row has the
+        keys, or else the color whose row had them last."""
+        n = self.stop()
+        if n is not None:
+            self.last_stop = n
+        return self.last_stop
+
+    # -- changing it -------------------------------------------------------------------------
+    def step(self, by: int) -> None:
+        row, n = self.rows[self.row], self.stop()
+        if n is not None:
+            color = self.stepped_color(self.colors[n], by)
+            if color is not None and color != self.colors[n]:
+                self.colors[n] = color
+                self.changed()
+        elif row == "bands":
+            self.set(bands=clamp(self.values["bands"] + by, 1, MAX_BANDS))
+        elif row == "angle":
+            self.set(angle=stepped_angle(self.values["angle"], by))
+        elif row == "checks":
+            self.check = clamp(self.check + by, 0, len(CHECKS) - 1)
+
+    def toggle(self, n: int) -> None:
+        """Check or uncheck check box n (0 Dither, 1 Smooth)."""
+        self.row, self.check = self.rows.index("checks"), n
+        name = CHECKS[n][0]
+        self.set(**{name: not self.values[name]})
+
+    def pick_color(self) -> None:
+        """The color chooser, over the box, for the color that C acts on;
+        Esc there puts back the color there was."""
+        n = self.acted_on()
+        self.row = n
+        cancel = self.restorer()
+
+        def put(col):
+            self.colors[n] = tuple(col)
+            self.changed()
+        color_over(self, f"COLOR {n + 1}", self.colors[n], put, cancel)
+
+    def add_stop(self) -> None:
+        """A new color after the color that C acts on, in the same color."""
+        n = self.acted_on()
+        if len(self.colors) < MAX_STOPS:
+            self.colors.insert(n + 1, self.colors[n])
+            self.restock(n + 1)
+            self.changed()
+
+    def remove_stop(self) -> None:
+        """The color that C acts on is removed, unless it is the only one."""
+        n = self.acted_on()
+        if len(self.colors) > 1:
+            del self.colors[n]
+            self.restock(min(n, len(self.colors) - 1))
+            self.changed()
+
+    def is_gray(self, row: str) -> bool:
+        return row == "bands" and self.values["smooth"]
+
+    # -- keys and the mouse ------------------------------------------------------------------
+    def own_key(self, ev: Key) -> bool:
+        k = ev.key
+        if ev.letter == "C" or (k == "Space" and self.stop() is not None):
+            self.pick_color()
+        elif ev.letter == "A":
+            self.add_stop()
+        elif ev.letter == "R" or k == "Del":
+            self.remove_stop()
+        elif k in ("+", "=", "-"):
+            if not self.values["smooth"]:
+                self.set(bands=clamp(self.values["bands"] + (-1 if k == "-" else 1), 1, MAX_BANDS))
+        elif k == "Space" and self.rows[self.row] == "checks":
+            self.toggle(self.check)
+        elif ev.letter in ("D", "S"):
+            self.row, self.check = self.rows.index("checks"), "DS".index(ev.letter)
+        else:
+            return False
+        return True
+
+    def click(self, row: str, n) -> None:
+        if row.startswith("stop"):
+            self.pick_color()
+        elif row in ("bands", "angle"):
+            self.step(n)
+        elif row == "checks":
+            self.toggle(n)
 
     def buttons(self, x: int, y: int) -> list:
         """Where Color, Add and Remove are, in a box at (x, y)."""
-        fy = y + self.layout()[3] + 2
-        out, cx = [], x + PAD
+        by = y + self.bottom() - self.below + 2
+        out, bx = [], x + PAD
         for part in BUTTONS:
             w = text_w(part.replace("&", ""))
-            out.append((cx - 1, fy - 1, w + 2, ROW_H))
-            cx += w + 6
+            out.append((bx - 1, by - 1, w + 2, ROW_H + 1))
+            bx += w + 6
         return out
 
-    def hex_code(self, n: int) -> str:
-        return "#%02X%02X%02X" % tuple(self.stops[n][1][:3])
+    def mouse(self, ev) -> None:
+        if isinstance(ev, MouseDown) and inside(self.box, ev.x, ev.y):
+            for name, box in zip(BUTTONS, self.buttons(*self.box[:2])):
+                if inside(box, ev.x, ev.y):
+                    {"&Color": self.pick_color, "&Add": self.add_stop, "&Remove": self.remove_stop}[name]()
+                    return
+        super().mouse(ev)
 
-    def key(self, ev: Key) -> None:
-        k = ev.key
-        n = self.current
-        if k == "Up":
-            self.current = max(0, n - 1)
-        elif k == "Down":
-            self.current = min(len(self.stops) - 1, n + 1)
-        elif k in ("Left", "Right"):
-            lo = self.stops[n - 1][0] + 1 if n > 0 else 0
-            hi = self.stops[n + 1][0] - 1 if n + 1 < len(self.stops) else H - 1
-            step = (8 if ev.shift else 1) * (1 if k == "Right" else -1)
-            at, col = self.stops[n]
-            self.stops[n] = (clamp(at + step, lo, hi), col)
-            self.changed()
-        elif k in ("+", "="):
-            self.bands = min(16, self.bands + 1)
-            self.changed()
-        elif k == "-":
-            self.bands = max(1, self.bands - 1)
-            self.changed()
-        elif ev.letter == "C" and not ev.ctrl:
-            self.choose_color()
-        elif ev.letter == "A" and not ev.ctrl:
-            self.add_stop()
-        elif k.upper() == "R" and not ev.ctrl:
-            self.remove_stop()
-
-    def add_stop(self) -> None:
-        """`A`: a new stop in the selected stop's color, halfway between the
-        selected stop and the next stop (or the bottom of the slide). When
-        there is no room there, the new stop goes halfway between the
-        selected stop and the stop before it (or the top of the slide)."""
-        n = self.current
-        if len(self.stops) >= MAX_STOPS:
-            return
-        at, col = self.stops[n]
-        nxt = self.stops[n + 1][0] if n + 1 < len(self.stops) else H - 1
-        before = self.stops[n - 1][0] if n > 0 else 0
-        if nxt - at >= 2:
-            self.stops.insert(n + 1, ((at + nxt) // 2, col))
-            self.current = n + 1
-        elif at - before >= 2:
-            self.stops.insert(n, ((before + at) // 2, col))
-        else:
-            return
-        self.changed()
-
-    def remove_stop(self) -> None:
-        """`R`: the selected stop is removed, unless it is the only stop."""
-        n = self.current
-        if len(self.stops) > 1:
-            del self.stops[n]
-            self.current = min(n, len(self.stops) - 1)
-            self.changed()
-
-    def choose_color(self) -> None:
-        n = self.current
-
-        def put(col):
-            self.stops[n] = (self.stops[n][0], col)
-
-        sub_color(self, f"STOP {n + 1} COLOR", self.stops[n][1], put)
-
-    def layout(self):
-        """(width, height, the BANDS row, the rule above Color, Add and
-        Remove), down from the box's top."""
-        by = TOP + len(self.stops) * LIST_H          # BANDS
-        fy = by + ROW_H + 1                          # the rule above Color, Add and Remove
-        bottom = fy + 2 + ROW_H                      # the rule above the keys
-        return W_, bottom + foot_h(KEYS), by, fy
-
-    def size(self):
-        return self.layout()[:2]
-
-    def stop_y(self, n: int) -> int:
-        """Stop n's row, down from the box's top."""
-        return TOP + n * LIST_H
-
-    def paint(self, c, x: int, y: int):
+    # -- drawing -----------------------------------------------------------------------------
+    def paint_row(self, c, row: str, cx: int, ry: int, lit: bool) -> None:
         f = font()
-        stops, current = self.stops, self.current
-        w, h, by, fy = self.layout()
-        x, y = fit_moved(x, y, w, h)
-        box_panel(c, x, y, w, h, "GRADIENT", right=f"{len(stops)} stops")
-        for n, (at, color) in enumerate(stops):
-            ry = y + self.stop_y(n)
-            is_sel = n == current
-            if is_sel:
-                c.fill_rect(x + 1, ry, w - 2, LIST_H, T.SEL)
-            c.text(x + PAD, ry + TEXT_DY, str(n + 1), f, T.HOT)
-            swatch(c, x + SWATCH_X, ry + 1, color, 6)
-            c.text(x + HEX_X, ry + TEXT_DY, self.hex_code(n), f, T.SEL_TEXT if is_sel else T.TEXT)
-            c.text(x + w - 26, ry + TEXT_DY, "at", f, T.SEL_DIM if is_sel else T.DIM)
-            c.text(x + w - 16, ry + TEXT_DY, "%3d" % at, f, T.SEL_TEXT if is_sel else T.TEXT)
-        c.text(x + PAD, y + by + 1, "BANDS", f, T.DIM)
-        c.text(x + 28, y + by + 1, str(self.bands), f, T.TEXT)
-        hints(c, x + w - 4 - hints_w([("+ -", "bands")]), y + by + 1, [("+ -", "bands")])
-        c.hline(x + 1, y + fy, w - 2, T.EDGE)
-        for part, (bx, by_, _bw, _bh) in zip(BUTTONS, self.buttons(x, y)):
-            label(c, bx + 1, by_ + 1, part, T.DIM)
-        box_foot(c, x, y, w, h, KEYS)
-        return (x, y, w, h)
+        v = self.values
+        if row.startswith("stop"):
+            self.color_cell(c, row, cx, ry, self.colors[int(row[4:])])
+        elif row == "bands":
+            bands, gray = v["bands"], v["smooth"]
+            minus, plus = (cx, ry, STEP_W, CELL_H), (cx + 28, ry, STEP_W, CELL_H)
+            step_marks(c, minus, plus, ry + TEXT_DY, str(bands), bands > 1 and not gray,
+                       bands < MAX_BANDS and not gray, T.HOT, T.DIM if gray else T.FRONT)
+            self.cells[(row, -1)], self.cells[(row, 1)] = minus, plus
+        elif row == "angle":
+            angle = v["angle"]
+            minus, plus = (cx, ry, STEP_W, CELL_H), (cx + 28, ry, STEP_W, CELL_H)
+            step_marks(c, minus, plus, ry + TEXT_DY, f"{angle}°", True, True, T.HOT, T.FRONT)
+            self.cells[(row, -1)], self.cells[(row, 1)] = minus, plus
+            self.paint_dial(c, cx + 40, ry + 1)
+        else:
+            bx = cx - self.cells_x + PAD               # the check boxes start where the rows' names do
+            for n, (name, text) in enumerate(CHECKS):
+                keys = lit and n == self.check
+                w = text_w(text.replace("&", ""))
+                if keys:                             # the check box that has the keys: its name blue
+                    c.fill_rect(bx + 9, ry, w + 4, CELL_H, T.SEL)
+                tick_box(c, bx, ry + 1, v[name], T.HOT if keys else T.TEXT, T.HOT if keys else T.FRONT)
+                label(c, bx + 11, ry + TEXT_DY, text, T.SEL_TEXT if keys else T.TEXT)
+                self.cells[(row, n)] = (bx - 1, ry, w + 14, CELL_H)
+                bx += w + 22
+
+    def paint_dial(self, c, x: int, y: int) -> None:
+        """A small square with a line from its middle the way the gradient
+        points."""
+        c.frame(x, y, DIAL, DIAL, T.EDGE)
+        dx, dy = self.ramp().direction()
+        mid = DIAL // 2
+        for t in range(mid):
+            c.put(x + mid + round(dx * t), y + mid + round(dy * t), T.TEXT)
+
+    def paint_below(self, c, x: int, y: int) -> None:
+        top = y + self.bottom() - self.below
+        c.hline(x + 1, top, self.width - 2, T.EDGE)
+        for part, (bx, by, _bw, _bh) in zip(BUTTONS, self.buttons(x, y)):
+            label(c, bx + 1, by + 1, part, T.DIM)

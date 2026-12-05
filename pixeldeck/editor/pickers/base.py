@@ -20,8 +20,9 @@ from __future__ import annotations
 
 from typing import Callable, Optional, Tuple
 
+from ...doc.style import NO_COLOR, rgba
 from ...pixels.events import Key, Wheel
-from ...pixels.geom import inside
+from ...pixels.geom import clamp, inside
 from ...pixels.surface import H, W
 from ...ui.widgets import Box
 from ..boxes import Dialog
@@ -85,6 +86,35 @@ class Picker(Dialog):
         if isinstance(ev, Wheel):
             return not inside(self.box, ev.x, ev.y)
         return isinstance(ev, Key) and ev.ctrl and not ev.alt and ev.key in ZOOM_KEYS
+
+    def swatch_colors(self) -> list:
+        """The colors that Left and Right step through on a color: the
+        deck's most recent colors, then its custom colors, as the color
+        chooser's two rows of swatches show them, each color once."""
+        deck = self.ed.session.deck
+        colors = []
+        for color in list(deck.recent) + [c for c in deck.custom if c is not None]:
+            if tuple(color[:3]) not in colors:
+                colors.append(tuple(color[:3]))
+        return colors
+
+    def stepped_color(self, color, by: int):
+        """The swatch color after `color` (`by` 1) or before it (-1),
+        stopping at the ends; None if the deck has no swatch colors. A
+        color that is not a swatch steps to the first swatch color (Right)
+        or the last (Left). The alpha stays as it is, unless the color is
+        fully transparent: then the new color is solid, as a swatch in the
+        color chooser makes it."""
+        colors = self.swatch_colors()
+        if not colors:
+            return None
+        color = rgba(color) or NO_COLOR
+        rgb = tuple(color[:3])
+        if color[3] and rgb in colors:
+            n = clamp(colors.index(rgb) + by, 0, len(colors) - 1)
+        else:
+            n = 0 if by > 0 else len(colors) - 1
+        return colors[n] + (color[3] or 255,)
 
     def over(self) -> Tuple[int, int]:
         """Where a chooser opened from it goes: over it."""

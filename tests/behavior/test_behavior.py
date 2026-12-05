@@ -240,7 +240,7 @@ def test_5_2_a_new_object_takes_the_style_of_the_last_one_drawn_or_styled_but_th
     d = Driver().open_sample(4)
     colors = (d.session.style.ink, d.session.bg_ink)
     d.click(*d.pixel_of("circle"))
-    d.key("Alt+o", "l", "5", "Enter")         # restyle: width 5 (the Outline box)
+    d.key("Alt+o", "l", *["Right"] * 3, "Enter")    # restyle: width 2 to 5 (the Outline box)
     assert (d.session.style.ink, d.session.bg_ink) == colors and d.obj("circle").style.fill is not None
     d.key("i").drag((10, 150), (30, 170))
     new = d.session.deck.slides[4].objects[-1]

@@ -91,9 +91,10 @@ class BoxShape(Obj):
         angle, the middle of the shape rotates about (cx, cy) and `angle`
         is added to the shape's own angle. When the shape's angle is again
         a multiple of 90 degrees, the shape is upright and has no angle."""
+        style = self.style.rotated(angle, flip)       # an interior gradient rotates with the shape
         if not self.angle and angle % 90 == 0:
             x, y, w, h = quarter_box(self.box(), angle, cx, cy, flip)
-            return replace(self, x=x, y=y, w=w, h=h)
+            return replace(self, x=x, y=y, w=w, h=h, style=style)
         mx, my = rotate_point(*self.middle(), angle, cx, cy, flip)
         a = ((-self.angle if flip else self.angle) + angle) % 360
         w, h = self.w, self.h
@@ -101,7 +102,7 @@ class BoxShape(Obj):
             if a % 180:
                 w, h = h, w
             a = 0
-        return replace(self, x=round(mx - w / 2), y=round(my - h / 2), w=w, h=h, angle=a)
+        return replace(self, x=round(mx - w / 2), y=round(my - h / 2), w=w, h=h, angle=a, style=style)
 
 
 
@@ -117,7 +118,7 @@ def _rotated_raster(shape: BoxShape) -> Raster:
     s = shape.style
     inside = rotated_shape.mask(shape.rotated_rows())
     r = Raster()
-    paint = s.fill_paint()
+    paint = s.fill_paint(inside)
     if paint:
         r.add_points(inside, paint)
     if s.ink is None or s.width <= 0:

@@ -5,10 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional, Sequence, Tuple
 
-from ..pixels.patterns import GRADIENT_BANDS, SOLID_BLACK, Color, Gradient, Paint, check_pattern
+from ..pixels.patterns import GRADIENT_BANDS, SOLID_BLACK, Color, Gradient, Paint, Ramp, check_pattern
 from ..pixels.surface import H, W, Raster
 from .assets import Asset
-from .style import hex_color, parse_color, rgba
+from .style import hex_color, parse_color, ramp_from_json, ramp_json, rgba
 
 
 
@@ -48,6 +48,12 @@ class Background:
     def choice(self) -> tuple:
         """What its picker shows and changes: the values it is made from."""
         raise NotImplementedError
+
+    @classmethod
+    def made(cls, *chosen) -> "Background":
+        """One made from what its picker chose (the arguments of the
+        picker's `apply` and `done`)."""
+        return cls(*chosen)
 
     @classmethod
     def from_colors(cls, colors: Sequence[Color]) -> "Background":
@@ -129,35 +135,68 @@ class DitherBg(Background):
 
 @dataclass(frozen=True)
 class GradientBg(Background):
-    """Top to bottom through color stops, each at a height, with `bands`
-    dither bands between one stop and the next."""
-    stops: Tuple[Tuple[int, Color], ...]
+    """A gradient, in one of two forms. The new form, `ramp`, runs through
+    its colors, spaced evenly, from one edge of the slide to the opposite
+    edge, at any angle, in dither bands or smooth (patterns.Ramp). The old
+    form, `stops`, runs top to bottom through color stops, each at a
+    height, with `bands` dither bands between one stop and the next. A
+    deck keeps the old form as it was saved, until the gradient is
+    changed in the Gradient box, which makes it the new form."""
+    stops: Tuple[Tuple[int, Color], ...] = ()
     bands: int = GRADIENT_BANDS
+    ramp: Optional[Ramp] = None
     TYPE = "gradient"
 
     def __post_init__(self):
         object.__setattr__(self, "stops", tuple((int(y), rgba(c)) for y, c in self.stops))
+        if self.ramp is not None:
+            object.__setattr__(self, "bands", self.ramp.bands)
+        elif not self.stops:
+            raise ValueError("a gradient has no colors")
         if self.bands < 1:
             raise ValueError(f"a gradient needs a band or more, not {self.bands}")
 
     def paint(self):
+        if self.ramp is not None:
+            return self.ramp.across(0, 0, W, H)
         return Gradient(self.stops, self.bands)
 
     def colors(self):
+        if self.ramp is not None:
+            return list(self.ramp.colors)
         return [c for _, c in self.stops]
 
+    def shown_ramp(self) -> Ramp:
+        """The gradient as the Gradient box shows it: the old form's colors
+        spaced evenly, top to bottom."""
+        if self.ramp is not None:
+            return self.ramp
+        return Ramp(tuple(c for _, c in self.stops), self.bands)
+
     def choice(self):
-        return (self.stops, self.bands)
+        """The gradient the box shows, and what the box keeps until it is
+        changed: this background itself, if it is of the old form."""
+        return (self.shown_ramp(), None if self.ramp is not None else self)
+
+    @classmethod
+    def made(cls, ramp: Ramp, kept: Optional["GradientBg"] = None) -> "GradientBg":
+        """What the Gradient box chose: `kept`, the old form as it was, if
+        nothing was changed, else the gradient `ramp`."""
+        return kept if kept is not None else cls(ramp=ramp)
 
     @classmethod
     def from_colors(cls, colors):
-        return cls(((0, colors[0]), (H - 1, _second(colors))), GRADIENT_BANDS)
+        return cls(ramp=Ramp((colors[0], _second(colors)), GRADIENT_BANDS))
 
     def to_json(self):
+        if self.ramp is not None:
+            return dict({"type": self.TYPE}, **ramp_json(self.ramp))
         return {"type": self.TYPE, "stops": [[y, hex_color(c)] for y, c in self.stops], "bands": self.bands}
 
     @classmethod
     def from_json(cls, d, asset):
+        if "colors" in d:
+            return cls(ramp=ramp_from_json(d))
         stops = tuple((int(y), parse_color(c)) for y, c in d["stops"])
         if not stops:
             raise ValueError("a gradient has no colors")

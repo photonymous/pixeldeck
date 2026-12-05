@@ -388,14 +388,29 @@ network location (`//server/share`) or a path that goes up a level (`..`)
 is ignored. The deck never needs that file to open, because it stores the
 picture's original bytes.
 
-The format version is 2. Format 1 is the first public format, which
+A gradient background has one of two forms. The old form lists color
+stops, each at a height (`stops`), with `bands`. The new form lists its
+colors (`colors`), which are spaced evenly, with `bands`, the direction it
+points in degrees (`angle`, 0 to 359, counterclockwise from pointing
+right), `smooth`, which is written only when it is true, and `dither`,
+which is written only when it is false. A deck written by this version keeps an old-form gradient as it
+was saved, until the gradient is changed in the Gradient box. The
+interior of a rectangle, circle or closed polygon may have a gradient of
+the new form, in the style's `gradient` key with the same `colors`,
+`bands`, `angle`, `smooth` and `dither`. The key is written only when the interior
+has a gradient. The style's `fill` then holds the gradient's first color.
+
+The format version is 3. Format 1 is the first public format, which
 version 0.1.0 writes. Format 2 renamed three keys: a photo's `bits` of 17
 (every color) and 18 (the palette that the picture was drawn in) became
 `palette`, a group's `children` became `members`, and a background
 image's `source` became `file`. Format 2 also stopped writing a bitmap's
-`src_w` and `src_h`, which no version reads. A deck of format 1 is
-upgraded as it is read (`pdeck.UPGRADES`). A deck saved in format 2 does
-not open in version 0.1.0.
+`src_w` and `src_h`, which no version reads. Format 3 added the new form
+of gradient: a gradient background's `colors`, `angle`, `smooth` and
+`dither`, and a style's `gradient`. A deck of format 1 or 2 is upgraded as it is read
+(`pdeck.UPGRADES`); a deck of format 2 needs no change. A deck saved in
+format 2 does not open in version 0.1.0, and a deck saved in format 3
+does not open in versions 0.1.0 and 0.2.0.
 
 The number increases whenever the file format changes, so that no
 version of the program misreads a deck. While Pixel Deck's version number
@@ -546,6 +561,7 @@ bitmap, and everything said about bitmaps applies to it.
 | Ink color | Any color | Line, Rectangle, Circle, Polygon, Text |
 | Interior color | Any color; a new shape has no interior (hollow) | Rectangle, Circle, closed Polygon |
 | Dither fill | One of 16 two-color patterns (section 8.2) | Rectangle, Circle, closed Polygon |
+| Interior gradient | Up to 9 colors, bands, angle, Dither, Smooth (section 8.2) | Rectangle, Circle, closed Polygon |
 | Line width | 1 to 6 px | Line, Rectangle, Circle, Polygon |
 | Dashes | Solid, dotted, dashed, long dash | Line, Rectangle, Circle, Polygon |
 | Arrow ends | None, end, start, both | Line, Polygon |
@@ -2015,6 +2031,14 @@ The program's own interface is drawn in two fonts:
   page at a time, each page starting with the last font of the previous
   page; its `Home` and `End` select the first and last font. The text of a
   help box scrolls the same way.
+- **`Home` and `End` wherever the arrows move through items:** in a menu
+  they highlight the first and last entry (a gray entry too, as the arrows
+  do), in the title menu the first and last entry that can be chosen, and
+  in a box of rows the first and last row, changing no value. Where the
+  arrows choose as they move, `Home` and `End` choose the first and last
+  item too: the color chooser's swatches (in the row that has the keys),
+  the dither patterns, and the fonts. No hint line shows them; the
+  keyboard shortcuts help topic mentions them once.
 - **Nothing is done to a row that is not visible.** The wheel and the
   scroll bar can scroll the selected row out of view. A key that acts on
   that row (`Enter`; in the slide and frame lists, also their letter keys
@@ -2127,7 +2151,13 @@ Object menu itself.
   yellow while the row has the keys and in white otherwise. Each value's
   unit (`x`, `px`) stands in its own column at the right.
 - **Keys:** `↑↓` (or `Tab`) select a row, and its name becomes blue; `←→`
-  select along the row, stopping at the ends. `W`, `H`, `S`, `P` and `J`
+  select along the row, stopping at the ends. On the Color row, `←→` step
+  through the deck's most recent colors and then its custom colors, in
+  the order of the color chooser's two rows of swatches (section 8.1),
+  each color once. The alpha stays as it is, unless the color is fully
+  transparent: then the new color is solid. A color that is not among
+  them steps to the first color (`→`) or the last (`←`). On the Font row,
+  `←→` step through the fonts in the font picker's order. `W`, `H`, `S`, `P` and `J`
   jump to their rows, and `Ctrl+Shift`+arrows change the scale from any
   row. `C`, or a click on the color's swatch, opens the color chooser over
   the box (`TEXT COLOR`), and a click on its hex code opens the chooser
@@ -2144,8 +2174,8 @@ Object menu itself.
 - With the Text tool active and nothing selected, the box sets the next
   text object's color, font, scale, line spacing and pixels setting
   (section 11.1).
-- Hint lines: `↑↓:row ←→:choose`, `C:color F:font Enter:ok`,
-  `Esc:cancel ?:help`.
+- Hint lines: `↑↓:row ←→:choose`, `C:color F:font Space:open`,
+  `Enter:ok Esc:cancel ?:help`.
 - Screen: `pick_text`.
 
 ## 8. Color
@@ -2543,7 +2573,29 @@ Object menu itself.
 - A dithered fill only ever contains its two colors.
 - `G` and `H` open the color chooser for the first and second color;
   `X:swap` exchanges them.
+- `Tab` moves the keys from the patterns to color 1, then to color 2, and
+  back to the patterns (`Shift+Tab` goes the other way). On the patterns,
+  the arrows choose a pattern, and `Home` and `End` choose the first and
+  last. The color that has the keys is blue in the heading, and the
+  chosen pattern's ring is then white instead of yellow. On a color, `←→`
+  step it through the deck's most recent colors and then its custom
+  colors (section 7.3), and `Space` opens the color chooser for it.
+- Hint lines: `Arrows:pattern Tab:next` while the patterns have the keys,
+  `←→:color Space:open Tab:next` while a color has them, then
+  `Enter:ok Esc:cancel ?:help`.
 - Screen: `pick_dither`.
+- **Interior > Gradient...** opens the Gradient box (section 10,
+  Background) for the interiors of the selected rectangles, circles and
+  closed polygons, or for the next shape when a drawing tool is active
+  and nothing is selected. It starts from their gradient, or from their
+  interior color and their dither's second color (else their outline
+  color). The gradient runs from one edge of the shape to the opposite
+  edge. When a shape is rotated or flipped, its gradient rotates or flips
+  with it: rotating a shape clockwise by n degrees subtracts n from the
+  gradient's angle, and flipping it mirrors the angle. Interior >
+  Color... and Interior > Dither... replace the gradient, and a change to
+  the outline keeps it. A new shape takes the gradient of the last shape
+  styled, as it takes its dither. Screen: `pick_gradient_interior`.
 
 ### 8.3 The Outline box
 
@@ -2561,8 +2613,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   others.
 - **Keys:** `↑↓` (or `Tab`) select a row, and its name becomes blue; `←→`
   select along the row (Width stops at 1 and 6; the other rows wrap
-  around). A row's hot letter (`W`, `D`, `A`) jumps to it, and `1` to `6`
-  set the width from any row. `C`, `Space` on the Color row, or a click
+  around). On the Color row, `←→` step through the deck's most recent
+  colors and then its custom colors, as in the Text style box (section
+  7.3). A row's hot letter (`W`, `D`, `A`) jumps to it, and `Home` and
+  `End` go to the first and last row. `C`, `Space` on the Color row, or a click
   on the color's swatch opens the color chooser over the box: for a
   rectangle, circle or closed polygon, the chooser of the outline and
   interior (section 8.1), which also sets the interior; otherwise, the
@@ -2574,7 +2628,7 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   every change as one undo step; `Esc` reverts every change.
 - With a drawing tool active and nothing selected, the box sets the next
   object's outline (section 11.1).
-- Hint lines: `↑↓:row ←→:choose`, `1-6:width Enter:ok`, `Esc:cancel ?:help`.
+- Hint lines: `↑↓:row ←→:choose Space:open`, `Enter:ok Esc:cancel ?:help`.
 - Screens: `pick_outline_line`, `pick_outline_shape`.
 
 ## 9. Bitmaps, GIFs and the clipboard
@@ -2781,7 +2835,7 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   otherwise `full`, in every color; the size at fit; Blend unchecked.
   Nothing is remembered from one picture to the next (every picture is
   different). Hint lines: `↑↓:row
-  ←→:change`, `0-9:bits A:auto Space:check`, `Enter:ok Esc:cancel ?:help`.
+  ←→:choose`, `0-9:bits A:auto Space:check`, `Enter:ok Esc:cancel ?:help`.
   Screens: `jpeg_colors`, `jpeg_colors_auto`, `picture_pasted`,
   `picture_fill`.
 - **Auto: the palette a picture was drawn in.** A picture drawn in a few
@@ -3044,6 +3098,8 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   exact color to another color, in the selected bitmaps and in every frame
   of the selected GIFs at once. Its rows are **F**rom and **T**o, each a
   color. `↑↓` (or `Tab`) choose a row, whose name is then shown in blue;
+  `←→` step the row's color through the deck's most recent colors and
+  then its custom colors (section 7.3);
   `C`, `Space` or a click on the row's swatch opens the color chooser over
   the box for that row (`F` and `T` do this for their own row directly),
   and a click on the row's hex code opens it with the hex code being
@@ -3055,8 +3111,8 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   pixels`, `no pixels`). The change shows on the slide immediately;
   `Enter` keeps it as one undo step and `Esc` restores everything. The box
   works while a GIF's frames are being edited, without ending the
-  editing. Hint lines: `↑↓:row C:color`, `Enter:ok`, `Esc:cancel ?:help`.
-  Screen: `pick_recolor`.
+  editing. Hint lines: `↑↓:row ←→:color Space:open`,
+  `Enter:ok Esc:cancel ?:help`. Screen: `pick_recolor`.
 - **Copy** (`Ctrl+C`) copies the selected objects and also places them on
   the system clipboard as one PNG, so other programs can paste them. With
   Select pixels active, it copies the selected pixels instead.
@@ -3244,7 +3300,8 @@ in place, on the slide; there is no separate screen for them.
   time is typed. Only digits can be typed, and the time is kept in tens
   of milliseconds, from 20 to 60000.
 - **The frame list** is the slide list's dialog, listing frames. Each row
-  shows a frame's number and time, and the highlighted frame is previewed
+  shows a frame's number and time, the number in the color of the row's
+  text, as in the slide list and the Gradient box, and the highlighted frame is previewed
   beside the rows, as large as whole-number scaling allows (or at 1/N of
   its size, averaged, section 9), on its backdrop, with its size under
   it. The list opens on the frame showing.
@@ -3370,17 +3427,47 @@ trying speeds would mean reopening the menu for every step (section
   always easy to find. Otherwise the list opens in the folder Import uses
   (section 9). The showcase's tiled background is `docs/tile.png`, next to
   `docs/showcase.pdeck`.
-- **Gradient:** runs from top to bottom through up to nine color stops,
-  each at a set height, with a chosen number of dither bands between each
-  stop and the next. The slide itself serves as the preview. A click on a
-  stop selects it. A click on a stop's swatch, or on Color, opens the
-  color chooser for that stop (`STOP 2 COLOR`), and a click on its hex
-  code opens the chooser with the hex code being typed. A click on Add or
-  Remove does what `A` or `R` does. `↑` and `↓` select a stop. `A` adds a
-  stop in the selected stop's color, halfway between the selected stop
-  and the next stop. When there is no room there, the new stop goes
-  halfway between the selected stop and the stop before it. Screen:
-  `pick_gradient`.
+- **Gradient:** runs through up to nine colors, spaced evenly, from one
+  edge of the slide to the opposite edge. Its angle is the direction it
+  points, counterclockwise from pointing right: 0 points right, 90 up,
+  180 left and 270 down, which is the default. The first color is at the
+  edge that the gradient points away from, and the last color is at the
+  edge that it points to. Two check boxes, Dither and Smooth, choose how
+  the gradient goes from one color to the next:
+
+  | Dither | Smooth | Between two colors |
+  |---|---|---|
+  | checked | unchecked | A chosen number of bands of ordered dither, in the two colors only (the default) |
+  | checked | checked | Floyd-Steinberg error diffusion, in the two colors only, with no steps |
+  | unchecked | unchecked | A chosen number of flat bands, each a blend of the two colors |
+  | unchecked | checked | Each pixel takes the color blended between the two |
+
+  A gradient without Dither is the only fill that blends two colors into
+  a third. Floyd-Steinberg works across the gradient's own area, so its
+  pattern changes when the area or the angle changes. The slide itself
+  serves as the preview.
+  The Gradient box, which also sets the interior of shapes (section 8.1),
+  has a row for each color, numbered from 1, then Bands (1 to 16), Angle,
+  and a row with the Dither and Smooth check boxes. `↑↓` (or `Tab`)
+  select a row, and `Home` and `End` go to the first and last row. `←→`
+  change the row: on a color, they step through the deck's most recent
+  colors and then its custom colors (section 7.3); on Angle, they rotate
+  the gradient in steps of 15 degrees, wrapping around from 345 to 0, and
+  an angle between the steps goes to the nearest step that way; on the
+  check boxes' row, they select Dither or Smooth, and `Space` checks or
+  unchecks the selected check box. `D` and `S` select their check box. A
+  small square beside the angle shows the direction. With Smooth checked,
+  the Bands row is gray. `+` and `-` set the bands from any row. `C`, `Space` on a color, or a click on its
+  swatch opens the color chooser for that color (`COLOR 2`), and a click
+  on its hex code opens the chooser with the hex code being typed. `A`
+  adds a color after the selected color, in the same color, and `R` or
+  `Del` removes the selected color, unless it is the only one. A click on
+  Color, Add or Remove does what `C`, `A` or `R` does. Hint lines:
+  `↑↓:row ←→:choose Space:open`, `Enter:ok Esc:cancel ?:help`.
+  A gradient saved in the old form, whose stops are at heights of their
+  own, is drawn as it was saved. Opened in the box, it shows its colors
+  in order, and the slide keeps the old drawing until the first change,
+  which spaces the colors evenly (section 5). Screen: `pick_gradient`.
 - **Transitions:** each slide has one, chosen from Cut, Dissolve, Fade,
   Wipe left, Wipe right, Blinds and Push, with Apply to all. Screens:
   `present_dissolve`, `present_blinds`, `present_fade`.
@@ -3765,6 +3852,7 @@ never scrolls, and at most five rows are gray.
 |---|---|---|---|
 | Interior | **C**olor... | | Rectangle, Circle, closed Polygon |
 | | **D**ither... | | Rectangle, Circle, closed Polygon |
+| | **G**radient...: the Gradient box (section 8.2) | | Rectangle, Circle, closed Polygon |
 | Image | Photo **c**olors...: the PICTURE box (section 9) | `Enter` | Photo (one) |
 | | Convert to **b**itmap (section 9) | | Photo |
 | | **I**nterpolation ▸: **N**earest, **L**inear | | Bitmap, GIF, Photo |
@@ -4020,19 +4108,20 @@ to what is clicked.
   heading band and its grip, like the question boxes (section 12.3):
   `PREFERENCES`, then a row for each preference with radio buttons side by
   side, and the keys `Enter:ok  Esc:cancel  ←→:choose  Tab:next  ?:help`.
-  `Tab` moves the focus from one row to the other; each row's letters and
-  clicks work whichever row has the focus. `Enter` saves the choices for
+  `Tab`, `↑` and `↓` move the focus from one row to the other, and `←→`
+  choose along the row that has the focus; each row's letters and clicks
+  work whichever row has the focus. `Enter` saves the choices for
   the next time the program starts; `Esc` restores the settings the box
   opened with.
-  - `Mode  (•) Dark  ( ) Light`. `D`, `L`, the arrow keys and a click
+  - `Mode  (•) Dark  ( ) Light`. `D`, `L`, `←→` and a click
     choose, and the entire screen switches to the chosen mode
     immediately, including the box; nothing behind the box is dimmed, so
     the slide and the status readout show the change too.
   - `Bars  (•) Default  ( ) Custom...  ■`: the color of the bars beside
     the picture, which appear where the window does not match the
     picture's shape, at its sides or above and below it (section 2).
-    Default (`F`) is the mode's own gray. Custom... (`C`, an arrow key or
-    a click, and again each time it is chosen, to change the color) opens
+    Default (`F`) is the mode's own gray. Custom... (`C`, `←→` or a
+    click, and again each time it is chosen, to change the color) opens
     the color chooser over the box, titled `BAR COLOR`, set to the bars'
     current color; the bars follow the chooser as it changes. The
     chooser's `Enter` returns to the box with that color, and its `Esc`
@@ -4349,8 +4438,8 @@ simulated home folder, with a stand-in registry for Windows
 - Every picker, dialog and multi-step tool ends with a line of hints.
 - Every box with more than one line of keys ends with the same line,
   `Enter:OK  Esc:Cancel  ?:Help`: the color choosers, the Outline, Text
-  style, Replace color, PICTURE and Playback boxes, and the gradient
-  chooser.
+  style, Replace color, PICTURE, Playback and Gradient boxes, and the
+  dither chooser.
 - Every hint line includes `?:help`.
 - **Gesture hints.** When nothing else claims the hint line (the help
   pointer's hint, a GIF's keys, a tool's steps and the empty slide's hint
@@ -4670,7 +4759,7 @@ pointer pixel follows the pixel under it (`pixeldeck/ui/pointers.py`).
 | Everything else: drawing, filling | A thin 9x9 crosshair with arms 3 pixels long and its middle 3x3 left clear, so the pixel being pointed at and its neighbors all show. Each line pixel is the color under it, blended three quarters of the way to white over a dark pixel (brightness under 128) and to black over a light pixel. |
 | Rectangle and Circle tools, where a drag draws a new shape | The crosshair inside a 9x9 outline that its arms reach: a square for Rectangle and a circle (a square with its corners cut by two pixels) for Circle, so the pointer shows the shape the tool draws. Drawn like the crosshair. |
 | Polygon tool, where a click starts or adds a point | The crosshair inside an 11x11 diamond, with arms 2 pixels long, each stopping one pixel short of a corner of the diamond. Drawn like the crosshair. |
-| Text tool, where a click starts a new text object | The complete letter T of the interface font (Calculator 5x7), with its top-left corner at the hot spot, where the new text object starts. It leaves no pixel clear, because a click there does not pick a pixel. Drawn like the crosshair. |
+| Text tool, where a click starts a new text object | The bold letter T of Console 7x7, 6x7, with its top-left corner at the hot spot, where the new text object starts. Its bar is two rows deep. The pixel at the hot spot is left clear, and the bar closes around it on the right and below, as the arrow's outline closes around its corner, so the pixel where the text object starts shows. Drawn like the crosshair. |
 | Picking a color: `Ctrl` held with the Pencil or Floodfill, and the eyedropper of a color chooser (`E`) | A 12x12 pipette: its bulb at the upper right, and its glass tube running down to the hot spot at its tip, the pixel whose color a click picks. The tip is open: that pixel is left clear, with the outline closing above it and to its right, as the arrow's outline does around its corner, so the pixel and its color show. Drawn like the arrow, with a light fill inside a dark outline. |
 | Floodfill tool | Four pixels on the hot spot's diagonal neighbors, the corners of a 3x3 square, so the pixel that a click floods shows between them. Drawn like the crosshair. |
 | Select pixels with `Shift` or `Ctrl` held (adding or removing, section 6) | The crosshair with a small sign one pixel beyond the end of its lower-right arm: a 3x3 `+` for `Shift`, a 3-pixel `-` for `Ctrl`. Drawn like the crosshair. |

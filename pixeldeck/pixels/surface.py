@@ -77,7 +77,9 @@ def nearest_indices(src: int, dst: int) -> List[int]:
 
 
 class Surface:
-    """An opaque RGB frame buffer. All drawing clips to `self.clip`."""
+    """An opaque RGB frame buffer. All drawing clips to `self.clip`, which
+    must lie within the buffer: a clip box that reaches past the left or
+    right edge lets a row's pixels appear at the other side."""
 
     __slots__ = ("w", "h", "buf", "clip")
 

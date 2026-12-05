@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import List
 
+from ..pixels import font as fonts
 from ..pixels import shapes
 from ..pixels.patterns import luma_int
 from ..pixels.surface import Surface
@@ -152,11 +153,26 @@ for _kind, ((_hx, _hy), _rows) in list(POINTERS.items()):
     _rows[_hy] = _rows[_hy][:_hx] + "." + _rows[_hy][_hx + 1:]
     POINTERS[_kind] = ((_hx, _hy), _rows)
 
-# The Text tool: the letter T of the interface font (Calculator 5x7), whole,
-# its top left corner at the hot spot, where a new text starts. It leaves no
-# pixel clear, since a click there picks no pixel. Its rows come from the
-# font when it is drawn (`draw`).
+# The Text tool: the bold letter T of Console 7x7, its top-left corner at the
+# hot spot, where a new text object starts. The bar is two rows deep, so the
+# clear pixel at the hot spot is closed on its right and below, as the
+# arrow's tip is. The rows come from the font when the pointer is first
+# drawn (`text_rows`).
+TEXT_FONT = "console8"
 POINTERS["text"] = ((0, 0), [])
+
+
+def text_rows() -> List[str]:
+    """The Text tool's pointer: the T of TEXT_FONT, with the pixel at its
+    top-left corner, the hot spot, left clear."""
+    if not POINTERS["text"][1]:
+        mark = set(fonts.font(TEXT_FONT).pixels("T"))
+        x0, y0 = min(i for i, _ in mark), min(j for _, j in mark)
+        mark = {(i - x0, j - y0) for i, j in mark} - {(0, 0)}
+        w, h = max(i for i, _ in mark) + 1, max(j for _, j in mark) + 1
+        POINTERS["text"] = ((0, 0), ["".join("k" if (i, j) in mark else "." for i in range(w))
+                                     for j in range(h)])
+    return POINTERS["text"][1]
 
 
 def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 1) -> None:
@@ -165,9 +181,7 @@ def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 1) -> None:
         return
     (hx, hy), rows = POINTERS[kind]
     if kind == "text":
-        mark = set(T.uifont().pixels("T"))
-        rows = ["".join("k" if (i, j) in mark else "." for i in range(max(i for i, _ in mark) + 1))
-                for j in range(max(j for _, j in mark) + 1)]
+        rows = text_rows()
     if kind == "help":    # the '?' in its head, drawn like the outline
         mark = {(HELP_MARK_AT[0] + mx, HELP_MARK_AT[1] + my) for mx, my in T.uifont().pixels("?")}
         rows = ["".join("k" if (i, j) in mark else ch for i, ch in enumerate(row))

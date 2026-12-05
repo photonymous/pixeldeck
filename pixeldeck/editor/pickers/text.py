@@ -5,10 +5,13 @@ a line's or a shape's outline).
 
 One row for each, the rows the selection does not have left out (a group
 of texts has a color, not a font). Up and Down (or Tab) choose a row,
-which is blue; Left and Right choose along it. C (or a click on the
-color) opens the color chooser over the box, and F (or a click on the
-font) the font picker; so does Space on the Color or Font row. Esc there
-puts back what there was. W, H, S, P and
+which is blue; Left and Right choose along it. On the Color row, Left and
+Right step through the deck's most recent colors and then its custom
+colors, the color chooser's two rows of swatches; on the Font row, they
+step through the fonts, smallest first. C (or a click on the color)
+opens the color chooser over the box, and F (or a click on the font) the
+font picker; so does Space on the Color or Font row. Esc there puts back
+what there was. W, H, S, P and
 J go to their rows, and `Ctrl+Shift`+arrows change the scale from any row, as
 they do while typing. Only what was changed is set: on several texts,
 changing the scale leaves each one's font as it was. Enter keeps it all as
@@ -54,7 +57,7 @@ class TextBox(RowsBox):
     cells_x = 40              # clear of Spacing, the longest name
     labels = {"color": "&Color", "font": "&Font", "wide": "&Width", "tall": "&Height", "spacing": "&Spacing",
               "pixels": "&Pixels", "justify": "&Justify"}
-    keys = [[("↑↓", "row"), ("←→", "choose")], [("C", "color"), ("F", "font")], OK_LINE]
+    keys = [[("↑↓", "row"), ("←→", "choose")], [("C", "color"), ("F", "font"), ("Space", "open")], OK_LINE]
 
     def __init__(self, ed, values: Dict[str, object], rows, at, apply: Optional[Callable] = None,
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None):
@@ -70,7 +73,12 @@ class TextBox(RowsBox):
 
     def step(self, by: int) -> None:
         row = self.rows[self.row]
-        if row == "wide":
+        if row == "color":
+            self.step_color("ink", by)
+        elif row == "font":
+            keys = fonts.keys()
+            self.set(font=keys[clamp(keys.index(self.values["font"]) + by, 0, len(keys) - 1)])
+        elif row == "wide":
             self.scale(by, 0)
         elif row == "tall":
             self.scale(0, by)

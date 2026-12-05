@@ -22,7 +22,7 @@ class Ellipse(BoxShape):
         s = self.style
         r = Raster()
         mask = shapes.ellipse_mask(self.x, self.y, self.w, self.h)
-        paint = s.fill_paint()
+        paint = s.fill_paint(mask)
         if paint:
             r.add_points(mask, paint)
         if s.ink is not None and s.width > 0:

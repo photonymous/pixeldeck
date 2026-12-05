@@ -149,7 +149,7 @@ class Obj:
     def colors(self) -> List[tuple]:
         """The colors this object contributes to the color chooser's memory."""
         s = self.style
-        return [c for c in (s.ink, s.fill, s.fill2) if c is not None] if s else []
+        return s.colors() if s else []
 
     def pixel_blocks(self) -> tuple:
         """The RGBA pixels it holds as its own, block by block: none for a

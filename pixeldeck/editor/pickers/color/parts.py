@@ -136,7 +136,8 @@ class Pair(Part):
 
 class Swatches(Part):
     """The two rows of swatches (ROWS), sixteen slots each: Left and Right
-    go along a row, Up and Down from row to row; a click takes a color.
+    go along a row, Home and End to its first and last slot, and Up and
+    Down from row to row; a click takes a color.
     In the custom row the arrows and a click choose the slot being edited
     (`ColorPicker.editing`, `ColorPicker.take_slot`), empty or not, and the
     keys come back to it after a Tab away."""
@@ -166,6 +167,9 @@ class Swatches(Part):
         elif k in ("Up", "Down"):
             self.row = (self.row + (1 if k == "Down" else -1)) % len(ROWS)
             self.index = max(self.index, 0)
+        elif k in ("Home", "End"):
+            count = SWATCHES if self.row == CUSTOM else len(self.picker.colors()[self.row])
+            self.index = 0 if k == "Home" else count - 1
         else:
             return False
         row = self.picker.colors()[self.row]

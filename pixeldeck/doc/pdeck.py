@@ -34,14 +34,14 @@ from .objects.gif import Frames
 from .objects.mirroring import Mirroring, kept as kept_mirror
 from .objects.polygon import Pivot
 from .objects.rotatable import BACKDROPS, CHECKER, Pin
-from .style import Style, hex_color, parse_color
+from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 
 # The format this program writes. Format 1 is the first public one. The
 # number goes up whenever the file changes, so that a deck is never misread.
 # While the version starts with 0 nothing older is promised: an older format
 # is brought up to date by a step in UPGRADES where one is cheap, and
 # refused otherwise (SPECIFICATION.md, section 5).
-FORMAT = 2
+FORMAT = 3
 OLDEST = 1                             # the oldest format this program still reads
 EXTENSION = ".pdeck"
 
@@ -83,8 +83,17 @@ def _format_1(raw: dict) -> dict:
     return dict(raw, slides=slides)
 
 
+def _format_2(raw: dict) -> dict:
+    """The `deck.json` of format 2 as format 3 writes it: unchanged. Format
+    3 added gradients of a new form, beside the old one: a gradient
+    background's `colors`, `angle`, `smooth` and `dither`, and a style's
+    `gradient`.
+    A deck of format 2 has none of them and draws as it did."""
+    return raw
+
+
 # Format n: a function from its deck.json to format n + 1's.
-UPGRADES: Dict[int, object] = {1: _format_1}
+UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2}
 
 
 class DeckError(Exception):
@@ -115,10 +124,13 @@ def _color(c):
 
 
 def _style(s: Style) -> dict:
-    return {"ink": _color(s.ink), "width": s.width, "fill": _color(s.fill),
-            "fill2": _color(s.fill2), "pattern": s.pattern,
-            "dash": list(s.dash) if s.dash else None,
-            "arrow_start": s.arrow_start, "arrow_end": s.arrow_end}
+    out = {"ink": _color(s.ink), "width": s.width, "fill": _color(s.fill),
+           "fill2": _color(s.fill2), "pattern": s.pattern,
+           "dash": list(s.dash) if s.dash else None,
+           "arrow_start": s.arrow_start, "arrow_end": s.arrow_end}
+    if s.gradient is not None:
+        out["gradient"] = ramp_json(s.gradient)
+    return out
 
 
 # How a field of an object is written and read back, by its declared type.
@@ -651,10 +663,28 @@ def _read_style(d: dict) -> Style:
         _within(v, 1, COORD_LIMIT, "a dash")
     width = _within(d.get("width", 1), 0, WIDTH_LIMIT, "a width")
     width = int(width)
+    gradient = d.get("gradient")
+    if gradient is not None:
+        if not isinstance(gradient, dict):
+            raise DeckError("damaged: an interior gradient")
+        gradient = _checked_ramp(ramp_from_json(gradient))
     return Style(ink=_opt_color(d.get("ink")), width=width, fill=_opt_color(d.get("fill")),
                  fill2=_opt_color(d.get("fill2")), pattern=str(d.get("pattern", "solid")),
                  dash=(int(dash[0]), int(dash[1])) if dash else None,
-                 arrow_start=bool(d.get("arrow_start")), arrow_end=bool(d.get("arrow_end")))
+                 arrow_start=bool(d.get("arrow_start")), arrow_end=bool(d.get("arrow_end")),
+                 gradient=gradient)
+
+
+GRADIENT_COLORS_LIMIT = 64       # a gradient's colors (the program makes up to 9)
+BANDS_LIMIT = 256                # a gradient's bands from one color to the next (the program makes up to 16)
+
+
+def _checked_ramp(ramp):
+    """The gradient, if its values are within a deck's limits."""
+    if len(ramp.colors) > GRADIENT_COLORS_LIMIT:
+        raise DeckError("damaged: too many colors in a gradient")
+    _within(ramp.bands, 1, BANDS_LIMIT, "a gradient's bands")
+    return ramp
 
 
 def _exact_out(n):
@@ -760,11 +790,13 @@ def _read_background(d: dict, asset):
         raise DeckError(f"unknown background: {d.get('type')!r}")
     bg = cls.from_json(d, asset)
     if isinstance(bg, GradientBg):
-        if len(bg.stops) > 64:
+        if len(bg.stops) > GRADIENT_COLORS_LIMIT:
             raise DeckError("damaged: too many colors in a gradient")
-        _within(bg.bands, 0, 256, "a gradient's bands")
+        _within(bg.bands, 0, BANDS_LIMIT, "a gradient's bands")
         for y, _c in bg.stops:
             _within(y, -COORD_LIMIT, COORD_LIMIT, "a gradient's stop")
+        if bg.ramp is not None:
+            _checked_ramp(bg.ramp)
     return bg
 
 

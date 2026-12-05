@@ -144,7 +144,7 @@ class NumberedList(Dialog):
             is_sel = n == self.current
             if is_sel:
                 c.fill_rect(x + 1, ry, right + 3 - x, LIST_H, T.SEL)
-            c.text(x + PAD, ry + TEXT_DY, "%2d" % (n + 1), f, T.HOT)
+            c.text(x + PAD, ry + TEXT_DY, "%2d" % (n + 1), f, T.SEL_TEXT if is_sel else T.TEXT)
             room = right - (x + 16) - (text_w(at_right) + 6 if at_right else 0) - (text_w(after) + 6 if after else 0)
             text = shortened(text, room)             # a long title stops short of what is beside it
             c.text(x + 16, ry + TEXT_DY, text, f, T.SEL_TEXT if is_sel else T.TEXT)

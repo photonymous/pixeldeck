@@ -12,10 +12,11 @@ from typing import Callable
 
 from ..doc import pdeck
 from ..doc.objects import Bitmap
-from ..doc.objects.base import ARROWS, DASHES, FILL, GIF, TEXT, TEXT_INK, WIDTH
+from ..doc.objects.base import ARROWS, DASHES, DITHER, FILL, GIF, TEXT, TEXT_INK, WIDTH
 from ..doc.style import NO_COLOR, visible
 from ..edit import clipboard, ops, rotation
 from ..pixels.geom import clip
+from ..pixels.patterns import SOLID_BLACK, SOLID_WHITE, Ramp
 from ..ui import theme as T
 from ..ui.widgets import HELP
 from .actions.object import ink_names, ink_title
@@ -23,6 +24,7 @@ from .dialogs.message import MessageBox, note
 from .pickers.base import previewing
 from .pickers.color import ColorPicker, drawing_colors, one_color, shape_colors
 from .pickers.dither import DitherPicker
+from .pickers.gradient import GradientPicker
 from .pickers.outline import OutlineBox
 from .pickers.playback import PlaybackBox
 from .pickers.recolor import ReplaceColorBox
@@ -348,9 +350,9 @@ class ObjectOps:
         s = self.session
         d = obj.defaults()
         if "style" in d:
-            keep = dict(ink=s.style.ink, fill=s.style.fill)
-            if FILL not in obj.props():      # an object without an interior leaves the dither fill as it is too
-                keep.update(fill2=s.style.fill2, pattern=s.style.pattern)
+            keep = dict(ink=s.style.ink, fill=s.style.fill, gradient=d["style"].gradient)
+            if FILL not in obj.props():      # an object without an interior leaves the dither and gradient as they are too
+                keep.update(fill2=s.style.fill2, pattern=s.style.pattern, gradient=s.style.gradient)
             s.style = d["style"].with_(**keep)
         s.font, s.sx, s.sy = d.get("font", s.font), d.get("sx", s.sx), d.get("sy", s.sy)
         s.smooth = d.get("smooth", s.smooth)
@@ -559,6 +561,23 @@ class ObjectOps:
         self.app.stack.push(DitherPicker(
             self.ed, st.fill or st.ink or T.INK, st.fill2, st.pattern, self.app.picker_at(),
             *self.restyling("dither", lambda a, b, p: {"fill": a, "fill2": b, "pattern": p})))
+
+    def pick_gradient(self) -> None:
+        """Object > Interior > Gradient...: the Gradient box for the interiors
+        of the selected rectangles, circles and closed polygons, or of the
+        next one that the tool draws. It starts from their gradient, or
+        from their interior's colors: the interior color, then the dither's
+        second color or the outline color."""
+        st = self.style_target(DITHER)
+        ramp = st.gradient
+        if ramp is None:
+            first = st.fill or st.ink or T.INK
+            second = next((c for c in (st.fill2, st.ink) if c is not None and c != first),
+                          SOLID_WHITE if first[:3] == SOLID_BLACK[:3] else SOLID_BLACK)
+            ramp = Ramp((first, second))
+        self.app.stack.push(GradientPicker(
+            self.ed, ramp, None, self.app.picker_at(),
+            *self.restyling(DITHER, lambda r, _kept: {"fill": r.colors[0], "gradient": r})))
 
     # -- text and GIFs ------------------------------------------------------------------------
     def text_scale(self, dx, dy) -> None:

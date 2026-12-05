@@ -243,8 +243,9 @@ def tick_box(c, x: int, y: int, on: bool, ink, tick_ink) -> None:
 
 class Radios(Part):
     """One of several, as radio buttons a row each (or side by side, with
-    `across`): the arrows choose, and so does a click on one. A label may
-    mark its hot letter with '&', shown in yellow."""
+    `across`): the arrows choose, and so does a click on one. Side by side,
+    only Left and Right choose, so Up and Down are left to the dialog. A
+    label may mark its hot letter with '&', shown in yellow."""
 
     hints = (("↑↓", "choose"),)
 
@@ -260,7 +261,7 @@ class Radios(Part):
         return sum(10 + text_w(parse_hot(t)[0]) + 6 for t in self.labels) - 6
 
     def key(self, ev: Key) -> bool:
-        if ev.key not in ARROWS:
+        if ev.key not in (("Left", "Right") if self.across else ARROWS):
             return False
         step = 1 if ev.key in ("Down", "Right") else -1
         self.index = (self.index + step) % len(self.labels)

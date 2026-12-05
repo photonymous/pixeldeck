@@ -95,9 +95,9 @@ class Polygon(Obj):
             return _drawn(self).raster()
         s = self.style
         r = Raster()
-        paint = s.fill_paint()
-        if paint and self.closed:
-            r.add_points(shapes.polygon_mask(self.points), paint)
+        if self.closed and (s.fill is not None or s.gradient is not None):
+            mask = shapes.polygon_mask(self.points)
+            r.add_points(mask, s.fill_paint(mask))
         if s.ink is not None and s.width > 0:
             r.add_points(self.line_mask(s.dash), s.ink)
         return r
@@ -152,18 +152,20 @@ class Polygon(Obj):
         round (cx, cy), the whole polygon moved by whole pixels with it,
         and its angle is added to."""
         pts, a0, c = self.points, self.angle, self.pivot()
+        style = self.style.rotated(angle, flip)       # an interior gradient rotates with the polygon
         if flip:
             pts = [rotate_index(x, y, 0, cx, cy, True) for x, y in pts]
             c, a0 = (2 * cx - c[0], c[1]), (-a0) % 360
         if not a0 and angle % 90 == 0:
-            return replace(self, points=tuple(rotate_index(x, y, angle, cx, cy) for x, y in pts), angle=0)
+            return replace(self, points=tuple(rotate_index(x, y, angle, cx, cy) for x, y in pts), angle=0,
+                           style=style)
         a1 = (a0 + angle) % 360
         nx, ny = rotate_point(c[0], c[1], angle, cx, cy)
         dx, dy = math.floor(nx - c[0] + 0.5), math.floor(ny - c[1] + 0.5)
         pts, c = [(x + dx, y + dy) for x, y in pts], (c[0] + dx, c[1] + dy)
         if a1 % 90 == 0:
-            return replace(self, points=tuple(rotate_index(x, y, a1, *c) for x, y in pts), angle=0)
-        return replace(self, points=tuple(pts), angle=a1, about=c)
+            return replace(self, points=tuple(rotate_index(x, y, a1, *c) for x, y in pts), angle=0, style=style)
+        return replace(self, points=tuple(pts), angle=a1, about=c, style=style)
 
     def original(self):
         """Untransform: upright, its own points, the point it rotated
@@ -173,7 +175,9 @@ class Polygon(Obj):
     def rotated_back(self, angle, cx, cy):
         """Exactly: its corners are its own, and the point it rotates about
         is where it was, so no corner moves but those its walls moved."""
-        return replace(self, angle=angle, about=(cx, cy)) if angle % 90 else self.rotated(angle, cx, cy)
+        if angle % 90:
+            return replace(self, angle=angle, about=(cx, cy), style=self.style.rotated(angle))
+        return self.rotated(angle, cx, cy)
 
     def resized(self, box):
         """Upright, its corners stretch to fill the box, the outline's

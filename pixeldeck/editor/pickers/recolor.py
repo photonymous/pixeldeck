@@ -3,7 +3,8 @@ one color in the selected bitmaps, and in every frame of the selected GIFs,
 made another color, shown on the slide at once.
 
 Two rows, From and To, each a color. Up and Down (or Tab) choose a row,
-which is blue; C, Space or a click on its color opens the color chooser
+which is blue, and Left and Right step its color through the deck's
+swatch colors. C, Space or a click on its color opens the color chooser
 over the box for it, and F and T do that for their own row at once. From
 starts as the left button's drawing color, which Ctrl+click with the
 Pencil takes from the picture, and To as the right button's. A line under
@@ -28,11 +29,11 @@ TITLES = {"from": "REPLACE THIS COLOR", "to": "WITH THIS COLOR"}
 class ReplaceColorBox(RowsBox):
     help_name = "picker.recolor"
     help_title = title = "REPLACE COLOR"
-    width = 116
+    width = 118               # wide enough for its line of hints
     cells_x = 26
     below = 8                 # the line that says how many pixels change
     labels = {"from": "&From", "to": "&To"}
-    keys = [[("↑↓", "row"), ("C", "color")], OK_LINE]
+    keys = [[("↑↓", "row"), ("←→", "color"), ("Space", "open")], OK_LINE]
 
     def __init__(self, ed, old, new, at, count: Callable, apply: Optional[Callable] = None,
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None):
@@ -51,6 +52,9 @@ class ReplaceColorBox(RowsBox):
         before = self.values[row]
         color_over(self, TITLES[row], before, lambda col: self.set(**{row: tuple(col)}),
                         lambda: self.set(**{row: before}))
+
+    def step(self, by: int) -> None:
+        self.step_color(ROWS[self.row], by)
 
     def own_key(self, ev: Key) -> bool:
         k = ev.key.upper() if len(ev.key) == 1 else ev.key

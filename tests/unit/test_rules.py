@@ -255,7 +255,7 @@ def test_tools_transitions_and_backgrounds_are_each_listed_once_and_everything_f
         assert cls.TYPE == kind and cls.to_json is not Background.to_json
         if kind in BACKGROUND_PICKERS:
             start = cls.from_colors([(1, 2, 3, 255)])
-            assert cls(*start.choice()) == start and cls.from_json(start.to_json(), None) == start
+            assert cls.made(*start.choice()) == start and cls.from_json(start.to_json(), None) == start
 
 
 # ---------------------------------------------------------------------------

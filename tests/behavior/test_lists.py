@@ -158,6 +158,23 @@ def test_the_font_picker_scrolls_by_the_wheel_and_a_double_click_is_ok():
     assert d.app.stack.top is not p and chosen and chosen[0][0] == key
 
 
+def test_the_font_picker_dragged_partly_off_the_screen_draws_nothing_at_the_other_side():
+    """A font picker dragged as far as it goes to the left or to the right
+    leaves the rest of the screen untouched: its list's pixels past the
+    screen's edge do not appear at the other side of the screen."""
+    from pixeldeck.editor.pickers.font import FONT_PICKER, FontPicker
+    from pixeldeck.pixels.surface import H, W, Surface
+    from pixeldeck.ui.boxtext import GRAB_KEPT
+    d = Driver().open_sample(5)
+    p = FontPicker(d.app.editor, "calculator", 1, 1, None)
+    w = FONT_PICKER[0]
+    for x, outside in ((GRAB_KEPT - w, range(GRAB_KEPT, W)), (W - GRAB_KEPT, range(0, W - GRAB_KEPT))):
+        c = Surface(W, H)
+        p.paint(c, x, 0)
+        drawn = [(qx, qy) for qy in range(H) for qx in outside if c.get(qx, qy) != (0, 0, 0)]
+        assert not drawn, (x, drawn[:5])
+
+
 # -- a row scrolled out of sight -------------------------------------------------------------------
 def test_a_key_does_nothing_to_a_slide_scrolled_out_of_sight_but_bring_it_back():
     d, p = long_deck_list()

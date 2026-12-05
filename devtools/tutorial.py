@@ -866,7 +866,7 @@ def selecting() -> Page:
 def outline_box() -> Page:
     d = demo()
     d.click(*spot(d, "axis")).move(200, 60)
-    d.key("Alt+o", "l", "4", "a", "Right", "Right").move(170, 104)
+    d.key("Alt+o", "l", *["Right"] * 3, "a", "Right", "Right").move(170, 104)    # 1 px to 4 px
     return shot(d, (8, 152), "THE SLIDE IS THE PREVIEW")
 
 

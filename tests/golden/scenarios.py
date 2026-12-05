@@ -134,11 +134,11 @@ def object_menu(slide: int, tag: str, *path: str, at: int = 0) -> Driver:
 
 @golden("pick_outline_line")
 def _():
-    # The Line box of a line: 4 px chosen, the arrows row has the keys
+    # The Line box of a line: 4 px chosen, stepped up from 2 px, and the arrows row has the keys
     # (Object > Line...). It opens by the pointer, clear of the line.
     d = Driver().open_sample(4, modified=True)
     d.click(*d.pixel_of("arrow")).move(60, 40)
-    d.key("Alt+o", "l", "4", "a", "Right", "Right", "Right")
+    d.key("Alt+o", "l", "Right", "Right", "a", "Right", "Right", "Right")
     d.app.frame()
     x, y = d.app.stack.top.box[:2]
     return d.move(x + 120, y + 56)
@@ -734,6 +734,17 @@ def _():
     d.app.frame()
     x, y = d.app.stack.top.box[:2]
     return d.move(x + 84, y + 37)
+
+
+@golden("pick_gradient_interior")
+def _():
+    # Object > Interior > Gradient... for a rectangle: Dither and Smooth
+    # both checked (Floyd-Steinberg), pointing down and to the right (300
+    # degrees), the Angle row has the keys.
+    d = Driver().open_sample(4, modified=True)
+    d.click(*d.pixel_of("rect")).move(150, 120)
+    d.key("Alt+o", "n", "g", "End", "Right", "Space", "Up", "Right", "Right")
+    return d.move(300, 20)
 
 
 @golden("import_image")

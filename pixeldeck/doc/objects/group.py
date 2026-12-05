@@ -16,7 +16,7 @@ from ..style import Style
 from .base import ARROWS, DASHES, DITHER, FILL, INK, TEXT_INK, WIDTH, Obj, raster_of, register
 
 # Which style property each restyle keyword belongs to.
-KW_PROP = {"ink": INK, "fill": FILL, "fill2": DITHER, "pattern": DITHER, "width": WIDTH,
+KW_PROP = {"ink": INK, "fill": FILL, "fill2": DITHER, "pattern": DITHER, "gradient": DITHER, "width": WIDTH,
            "dash": DASHES, "arrow_start": ARROWS, "arrow_end": ARROWS}
 # What a group has of its members' properties: their style, and a text's color.
 STYLE_PROPS = frozenset(KW_PROP.values()) | {TEXT_INK}

@@ -74,6 +74,7 @@ action("obj.image", "&Image", needs=ORIGINAL_SIZE, sub="image", run=lambda ed: N
 action("obj.fill", "&Color...", "C", bind=False, needs=FILL, run=lambda ed: ed.objects.pick_color(interior=True),
        styles_next=True)
 action("obj.dither", "&Dither...", needs=DITHER, run=lambda ed: ed.objects.pick_dither(), styles_next=True)
+action("obj.gradient", "&Gradient...", needs=DITHER, run=lambda ed: ed.objects.pick_gradient(), styles_next=True)
 # A polygon's points and sides: gone into, as a text is typed in (`Editor.step_in`)
 action("obj.edit_points", "Edit &points", "Enter", needs=POINTS, run=lambda ed: ed.step_in(), half_view=False)
 # Text: its color, font, scale and alignment are in the Text style box

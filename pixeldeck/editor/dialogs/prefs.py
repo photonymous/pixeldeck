@@ -2,7 +2,8 @@
 starts. A row for each preference: the mode (Dark or Light), and the color
 of the bars beside the picture, where the window is not the picture's
 shape (Default: the mode's own gray; Custom...: one color, the same in
-every mode, chosen in the color chooser).
+every mode, chosen in the color chooser). Up and Down, or Tab, move from
+one row to the other; Left and Right choose along the row.
 
 The whole screen follows the choice as it moves, the box included, and
 nothing behind the box is veiled, so the slide and the status readout
@@ -131,6 +132,8 @@ class PreferencesBox(Dialog):
                 self.bars_chosen(was)
             else:
                 self.follow()
+        elif ev.key in ("Up", "Down") and not ev.ctrl:          # from one row to the other, as Tab does
+            self.parts.key(Key("Tab", frozenset({"shift"}) if ev.key == "Up" else frozenset()), self.ed.app.now)
         elif ev.char and not ev.ctrl:
             for part in (self.radios, self.bars):
                 n = index_by_hot_letter(part.labels, ev.char)

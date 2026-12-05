@@ -621,6 +621,9 @@ class MenuChain(Layer):
             level.move(-1)
         elif k == "Down":
             level.move(1)
+        elif k in ("Home", "End"):                  # the first or last entry, as the arrows reach it
+            level.selected = None
+            level.move(1 if k == "Home" else -1)
         elif k == "Right":
             if level.selected is not None and level.items[level.selected].sub and level.enabled(level.selected):
                 self.open_sub(len(self.levels) - 1, level.selected, select_first=True)

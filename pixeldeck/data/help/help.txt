@@ -177,7 +177,7 @@ Fills the slide background with a single solid color.
 Fills the slide background with one of 16 two-color dither patterns.
 
 == bg.gradient
-Fills the slide background with a vertical gradient of up to 9 color stops, blended with dithered bands between stops. Changes preview live on the slide.
+Fills the slide background with a gradient of up to 9 colors, spaced evenly from one edge of the slide to the opposite edge, at any angle in steps of 15 degrees. Between two colors the gradient has dithered bands, flat bands of blended colors, a smooth dither, or a smooth blend. Changes preview live on the slide.
 
 == bg.image
 also: background picture, wallpaper
@@ -453,7 +453,12 @@ Opens the color chooser for the selected rectangles, circles, or closed polygons
 == obj.dither
 also: pattern, checkerboard
 gray: Select a shape, or choose the Rectangle, Circle, or Polygon tool, to set its dither pattern.
-Fills a shape with one of 16 two-color dither patterns.
+Fills a shape with one of 16 two-color dither patterns. A dither replaces an interior gradient.
+
+== obj.gradient
+also: gradient fill, color ramp, fade, blend, shading
+gray: Select a shape, or choose the Rectangle, Circle, or Polygon tool, to set its interior gradient.
+Opens the Gradient box for the interiors of the selected rectangles, circles, and closed polygons, with changes previewed live on the slide. The gradient runs through up to 9 colors, spaced evenly from one edge of the shape to the opposite edge, with dithered bands, flat bands of blended colors, a smooth dither, or a smooth blend between two colors. When you rotate or flip a shape, its gradient rotates or flips with it. With nothing selected and the Rectangle, Circle, or Polygon tool active, the box sets the interior of the next shape. Interior > Color... and Interior > Dither... replace the gradient.
 
 == obj.edit_text
 gray: Select a text object to edit its text.
@@ -514,7 +519,7 @@ Standard bit depths match established palettes: 1 bit is black and white, 2 bits
 B&W converts the palette to grayscale (up to 256 shades). Dither applies Floyd-Steinberg error diffusion to approximate intermediate shades using the palette's colors; without dithering, each pixel maps to its nearest palette color, producing flat bands. Dither is disabled for auto and full (full retains every color, so no dithering is needed). The line below the rows reports the total color count including grays (for auto, it shows the detected count, such as auto: 16 colors).
 Type digits from any row to set bit depth directly (for example, 1 then 2 for 12), or use +, -, Left, or Right on the Colors row. Press A from any row to toggle auto (Space on the Colors row or clicking the checkbox also toggles it). Use Up, Down, or Tab to move between rows; Left, Right, or clicking - and + to step Size; Space, Left, Right, or clicking to toggle checkboxes; and S, L, C, B, or D to jump directly to their rows.
 Press Enter to keep the image as one undo step, or Esc to cancel and discard it. A photo stays a photo: press Enter at any time to adjust its palette, and it re-dithers automatically whenever resized. A photo's colors are not added to the color chooser's swatches.
-keys: ↑↓:row | ←→:change | 0-9:bits | + -:bits | A:auto | Space:check | S L C B D:row | Enter:ok | Esc:cancel
+keys: ↑↓:row | ←→:choose | 0-9:bits | + -:bits | A:auto | Space:check | S L C B D:row | Enter:ok | Esc:cancel
 
 == box.working
 name: Progress box
@@ -562,9 +567,9 @@ keys: ↑↓:row | C:choose color | F T:From, To | Enter:ok | Esc:cancel
 == picker.recolor
 title: REPLACE COLOR
 Replaces every pixel of the From color with the To color across all selected bitmaps and every frame of selected GIFs.
-Use Up and Down to select a row, then press C, Space, or click its swatch to open the color chooser; press F or T to open the chooser directly for From or To. A counter below the rows shows how many pixels are affected.
+Use Up and Down to select a row. Left and Right step the row's color through the deck's most recent colors and then its custom colors. Press C or Space, or click the row's swatch, to open the color chooser; press F or T to open the chooser directly for From or To. A counter below the rows shows how many pixels are affected.
 Press Enter to apply the change as one undo step, or Esc to cancel and revert.
-keys: ↑↓:row | C:color | Enter:ok | Esc:cancel
+keys: ↑↓:row | ←→:color | Space:open | C:color | F T:From, To | Enter:ok | Esc:cancel
 
 == frame.onion
 gray: Select or edit one GIF to see its frames as onion skin.
@@ -776,19 +781,19 @@ Boxes that preview live changes on the slide initially open near the pointer wit
 name: Outline box
 also: arrowhead, arrow ends, arrow, line width, thickness, dashes, dotted line
 Configures a line or shape outline: color, width, dash style, and arrowheads (for lines and polygons only), with changes previewed live on the slide.
-Use Up/Down (or Tab) to select a row (highlighted in blue) and Left/Right to change its value. Press a row's highlighted yellow letter to jump to it, or press 1 through 6 to set the width directly. Press C, press Space on the Color row, or click the color swatch to open the color chooser. For rectangles, circles, and closed polygons, the color chooser shows the shape's outline and interior, so that you can set both colors together.
+Use Up/Down (or Tab) to select a row (highlighted in blue) and Left/Right to change its value. On the Color row, Left/Right step through the deck's most recent colors and then its custom colors; the alpha stays as it is. Press a row's highlighted yellow letter to jump to it. Press C, press Space on the Color row, or click the color swatch to open the color chooser. For rectangles, circles, and closed polygons, the color chooser shows the shape's outline and interior, so that you can set both colors together.
 Only modified settings are applied: changing width on multiple objects preserves each object's dash style. Press Enter to apply all changes as one undo step, or Esc to cancel and revert. Drag the heading to move the box.
-keys: ↑↓:row | ←→:choose | W D A:row | 1-6:width | C:color | Enter:ok | Esc:cancel
+keys: ↑↓:row | ←→:choose | Space:open | W D A:row | C:color | Enter:ok | Esc:cancel
 
 == picker.text
 title: TEXT STYLE
 also: line spacing, leading, space between lines, line gap, soft, hard, smooth, rotsprite
 Configures text color, font, scale, line spacing, pixel rendering, and justification, with changes previewed live on the slide.
-Use Up/Down (or Tab) to select a row (highlighted in blue) and Left/Right to change its value: Width and Height set the horizontal and vertical scale (1/16x to 16x); Spacing sets the gap between lines in slide pixels (-8 to 32, where 0 places lines directly adjacent and spacing does not scale with text size); Pixels selects Soft or Hard rendering; and Justify aligns multi-line text left, center, or right relative to the widest line. Press C or click the color swatch to open the color chooser, and press F or click the font name to open the font picker. You can also press Space on the Color row or the Font row to open that row's chooser. Press W, H, S, P, or J to jump directly to those rows, or use Ctrl+Shift+arrows to adjust scale from any row.
+Use Up/Down (or Tab) to select a row (highlighted in blue) and Left/Right to change its value: Width and Height set the horizontal and vertical scale (1/16x to 16x); Spacing sets the gap between lines in slide pixels (-8 to 32, where 0 places lines directly adjacent and spacing does not scale with text size); Pixels selects Soft or Hard rendering; and Justify aligns multi-line text left, center, or right relative to the widest line. On the Color row, Left/Right step through the deck's most recent colors and then its custom colors, the two rows of swatches in the color chooser; the alpha stays as it is. On the Font row, Left/Right step through the fonts, smallest first. Press C or click the color swatch to open the color chooser, and press F or click the font name to open the font picker. You can also press Space on the Color row or the Font row to open that row's chooser. Press W, H, S, P, or J to jump directly to those rows, or use Ctrl+Shift+arrows to adjust scale from any row.
 Pixels determines how text is rendered at non-integer scales or when rotated. Soft blends font pixels like a Linear bitmap, producing semi-transparent edges at any scale other than 1x and when rotated. Hard keeps every pixel in the text's solid color. When Hard text is enlarged, each pixel takes the font pixel at its center. When it is shrunk, any pixel that contains the center of a lit font pixel stays lit, so every stroke stays visible, although letters appear bolder. When Hard text is rotated to an angle that is not a multiple of 90 degrees, Pixel Deck draws it with RotSprite: the font is enlarged 8 times with Scale2x, which turns each staircase step into a clean diagonal, and each pixel then takes the enlarged pixel under its center. As a result, curves and diagonal strokes look cleaner and have fewer stray corner pixels.
 For a group containing text, only the color option is shown. Only modified settings are applied: changing scale on multiple text objects preserves each object's font.
 Press Enter to apply all changes as one undo step, or Esc to cancel and revert. Drag the heading to move the box.
-keys: ↑↓:row | ←→:choose | C:color | F:font | W H S P J:row | Ctrl+Shift+arrows:scale | Enter:ok | Esc:cancel
+keys: ↑↓:row | ←→:choose | C:color | F:font | Space:open | W H S P J:row | Ctrl+Shift+arrows:scale | Enter:ok | Esc:cancel
 
 == picker.color
 name: Color chooser
@@ -829,8 +834,9 @@ keys: Click:sample | PgUp/PgDn:slide | Esc:back
 
 == picker.dither
 name: Dither chooser
-Choose from 16 two-color dither patterns by clicking a swatch or pressing its shortcut key (1-9, 0, A-F). Press G or H to set the two colors, and X to swap them. Drag the heading to move the box.
-keys: 1-9 0 A-F:pattern | G H:colors | X:swap | Enter:ok | Esc:cancel
+Choose from 16 two-color dither patterns by clicking a swatch, pressing its shortcut key (1-9, 0, A-F), or using the arrow keys. Press G or H, or click a color in the heading, to open the color chooser for one of the two colors, and press X to swap them. Drag the heading to move the box.
+Press Tab to move the keys from the patterns to color 1, then to color 2, and back to the patterns. Shift+Tab goes the other way. The color that has the keys is highlighted in blue. On a color, Left and Right step through the deck's most recent colors and then its custom colors, and Space opens the color chooser. The hint line above Enter and Esc shows the keys for the part that has them.
+keys: Arrows:pattern | 1-9 0 A-F:pattern | Tab:patterns, color 1, color 2 | ←→:step a color | Space:open a color | G H:colors | X:swap | Enter:ok | Esc:cancel
 
 == picker.font
 name: Font picker
@@ -839,10 +845,22 @@ Lists all available pixel fonts from smallest to largest, each previewed in its 
 keys: ↑↓:font | PgUp/PgDn:page | Ctrl+Shift+arrows:scale | Enter:ok | Esc:cancel
 
 == picker.gradient
-name: Gradient chooser
-Defines color stops at vertical positions along the slide, blended with dithered bands between stops. Changes preview live on the slide. Drag the heading to move the box.
-Press Up or Down, or click a stop, to select it. Press A to add a stop halfway between the selected stop and the next stop. If there is no room after the selected stop, A adds the new stop halfway between the selected stop and the stop before it. Click the stop's swatch, or click Color, to open the color chooser for that stop. Click the stop's hex code to open the color chooser with the hex code ready to type. Click Add to add a stop, as A does, or click Remove to remove the selected stop.
-keys: ↑↓:stop | ←→:position | + -:bands | C:color | A:add | R:remove | Enter:ok
+name: Gradient box
+also: gradient chooser, angle, direction, smooth, bands, Floyd-Steinberg
+Configures a gradient for a slide background or for the interiors of shapes, with changes previewed live on the slide. The gradient runs through its colors, spaced evenly, from one edge of the slide or shape to the opposite edge. Drag the heading to move the box.
+The box has a numbered row for each color, then the Bands and Angle rows, then a row with the Dither and Smooth check boxes. Use Up/Down (or Tab) to select a row (highlighted in blue) and Left/Right to change its value. Home and End select the first and last rows.
+On a color's row, Left/Right step through the deck's most recent colors and then its custom colors. Press C, press Space, or click the color's swatch to open the color chooser for that color. Click the color's hex code to open the color chooser with the hex code ready to type. Press A, or click Add, to add a color after the selected color, in the same color (up to 9 colors). Press R or Del, or click Remove, to remove the selected color.
+Bands sets the number of bands from one color to the next, from 1 to 16; + and - set it from any row. Angle sets the direction that the gradient points, in steps of 15 degrees: 0 points right, 90 up, 180 left, and 270 down. The first color is at the edge that the gradient points away from, and the last color is at the edge that it points to. The small square beside the angle shows the direction.
+On the check boxes' row, Left/Right select Dither or Smooth, and Space checks or unchecks the selected check box. Press D or S to select its check box, or click a check box. Together, the two check boxes choose how the gradient goes from one color to the next:
+- Dither checked: bands of ordered dither that use only the two colors. This is the default.
+- Dither and Smooth checked: Floyd-Steinberg dithering that uses only the two colors, with no visible steps. Its pattern changes when the shape's size or the angle changes.
+- Neither checked: flat bands, each a solid blend of the two colors.
+- Smooth checked: each pixel takes the color blended between the two colors.
+With Smooth checked, the Bands row is grayed out.
+An interior gradient rotates and flips with its shape, so its angle changes when you rotate or flip the shape. A shape rotated to an angle that is not a multiple of 15 degrees keeps its gradient's angle until you change it; the next press of Left or Right goes to the nearest step of 15 degrees.
+A background gradient saved by an earlier version, whose colors were at heights of their own, looks as it was saved until you change it in the box. The first change spaces its colors evenly.
+Press Enter to apply all changes as one undo step, or Esc to cancel and revert.
+keys: ↑↓:row | ←→:choose | Space:open | C:color | A:add | R:remove | + -:bands | B N:row | D S:check box | Enter:ok | Esc:cancel
 
 == dialog.files
 name: File lists
@@ -871,17 +889,17 @@ Reports an operation that could not be completed, explaining what failed and whe
 
 == dialog.preferences
 title: PREFERENCES
-Configures Pixel Deck's interface appearance, saved for future sessions. Mode switches between Dark and Light with a live preview. Press Enter to save or Esc to revert to the previous settings.
+Configures Pixel Deck's interface appearance, saved for future sessions. Mode switches between Dark and Light with a live preview. Use Up/Down (or Tab) to move between the Mode and Bars rows, and Left/Right to choose along a row. Press Enter to save or Esc to revert to the previous settings.
 Bars sets the letterbox color shown beside or above and below the slide when the window aspect ratio differs from the slide. Default uses the current mode's gray. Custom... opens the color chooser with a live preview on the bars; press Enter to confirm that color, and select Custom... again to change it later. The custom bar color is shared by both modes, while presentations always use black bars. The preview square at the end of the row displays the active bar color (useful on 16:9 screens, where fullscreen windows show no bars).
 Existing slides are unaffected by the theme, except an unmodified default startup deck, which updates to match the new mode. Drag the heading to move the dialog; its position is remembered until you quit.
-keys: ←→:choose | Tab:next row | D:dark | L:light | F:default bars | C:custom bars | Enter:ok | Esc:cancel
+keys: ↑↓:row | ←→:choose | Tab:next row | D:dark | L:light | F:default bars | C:custom bars | Enter:ok | Esc:cancel
 
 # ---------------------------------------------------------------- Keys
 == keys
 name: Shortcut keys
 title: KEYBOARD SHORTCUTS
 also: hotkeys, hot keys, keyboard shortcuts, shortcuts, keys, keyboard, key bindings, keybindings, accelerators, cheat sheet, quick reference, key list, controls
-All keyboard shortcuts, grouped by context. Shortcuts without Ctrl apply to the slide and are inactive while typing text or when a box is open. For details on any command, highlight it in a menu and press ?, or search help.
+All keyboard shortcuts, grouped by context. Shortcuts without Ctrl apply to the slide and are inactive while typing text or when a box is open. For details on any command, highlight it in a menu and press ?, or search help. Wherever the arrow keys move through a set of items, such as menu entries, the rows of a box, list rows, swatches, or dither patterns, Home and End go to the first and last item.
 ANYWHERE
 - ?: help for what you click next
 - / (in help): search help

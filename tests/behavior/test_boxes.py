@@ -190,7 +190,7 @@ def test_the_outline_box_sets_width_dashes_and_arrows_as_one_step_shown_at_once(
     p = opened(d)
     assert isinstance(p, OutlineBox) and p.title == "LINE"
     assert p.rows == ["color", "width", "dashes", "arrows"] and line.style.arrows_name() == "end"
-    d.key("4", "d", "Right", "Right", "a", "Right", "Right")   # 4 px, dashed, End to Start to Both
+    d.key("Right", "Right", "d", "Right", "Right", "a", "Right", "Right")   # 2 to 4 px, dashed, End to Start to Both
     shown = d.session.slide.find(line.id).style
     assert (shown.width, shown.dash, shown.arrow_start, shown.arrow_end) == (4, (4, 3), True, True)
     assert d.obj("arrow") == line                        # not kept yet
@@ -204,7 +204,7 @@ def test_the_outline_box_sets_width_dashes_and_arrows_as_one_step_shown_at_once(
 def test_esc_puts_back_everything_the_outline_box_changed():
     d = Driver().open_sample(4)
     before = d.session.deck
-    d.click(*d.pixel_of("circle")).key("Alt+o", "l", "6", "d", "Right")
+    d.click(*d.pixel_of("circle")).key("Alt+o", "l", *["Right"] * 4, "d", "Right")
     assert opened(d).rows == ["color", "width", "dashes"]        # a circle has no arrow ends
     d.key("Esc")
     assert d.session.view == before and d.session.deck == before
@@ -256,48 +256,107 @@ def test_a_click_chooses_in_a_row_and_on_the_color_or_its_hex_code_opens_its_cho
     assert d.app.stack.top is p and p.values["ink"] == (16, 32, 48, 255)
 
 
-def test_in_the_gradient_box_clicks_act_on_stops_and_buttons_and_a_adds_before_a_stop_with_no_room_after():
-    from pixeldeck.editor.pickers.gradient import HEX_X, SWATCH_X
+def test_in_the_gradient_box_clicks_act_on_colors_and_buttons():
     d = Driver().open_sample(0)
     d.key("Alt+s", "b", "g")
     p = opened(d)
-    x, y = p.box[:2]
-    stops = len(p.stops)
-
-    def row(n):
-        return y + p.stop_y(n) + 3
-
-    d.click(x + p.box[2] - 10, row(1))                        # the stop's row: selected
-    assert p.current == 1 and d.app.stack.top is p
-    d.click(x + SWATCH_X + 2, row(0))                         # its swatch: its color chooser
-    assert p.current == 0 and d.app.stack.top.title == "STOP 1 COLOR" and d.app.stack.top.typed is None
+    colors = len(p.colors)
+    d.click(*center(p.cells[("stop0", 0)]))                   # a color's swatch: its color chooser
+    assert p.row == 0 and d.app.stack.top.title == "COLOR 1" and d.app.stack.top.typed is None
     d.key("Esc")
-    d.click(x + HEX_X + 4, row(1))                            # its hex code: typed at once
-    assert d.app.stack.top.title == "STOP 2 COLOR" and d.app.stack.top.typed == ""
+    d.click(*center(p.cells[("stop1", "hex")]))               # its hex code: typed at once
+    assert d.app.stack.top.title == "COLOR 2" and d.app.stack.top.typed == ""
     d.type("102030").key("Enter", "Enter")
-    assert d.app.stack.top is p and p.stops[1][1][:3] == (16, 32, 48)
+    assert d.app.stack.top is p and p.colors[1][:3] == (16, 32, 48)
 
-    def button(n):                                            # Color, Add or Remove: they move as stops come and go
+    def button(n):                                            # Color, Add or Remove: they move as colors come and go
         d.app.frame()
         return center(p.buttons(*p.box[:2])[n])
 
     d.click(*button(1))
-    assert len(p.stops) == stops + 1 and p.current == 2
+    assert len(p.colors) == colors + 1 and p.row == 2 and p.colors[2] == p.colors[1]
     d.click(*button(2))
-    assert len(p.stops) == stops
+    assert len(p.colors) == colors
     d.click(*button(0))
-    assert d.app.stack.top.title == f"STOP {p.current + 1} COLOR"
-    d.key("Esc", *["Down"] * 9, *["Shift+Right"] * 8)          # the last stop, moved to the bottom
-    last, bottom = p.current, p.stops[-1][0]
-    assert last == len(p.stops) - 1 and bottom == 179
-    d.key("a")                                                # no room after it: a stop before it
-    assert len(p.stops) == last + 2 and p.current == last and p.stops[last][0] < bottom == p.stops[-1][0]
-    d.key("1")
-    assert p.current == last                                  # the arrows select a stop, and digits do not
+    assert d.app.stack.top.title == f"COLOR {p.row + 1}"
+    d.key("Esc")
+    d.click(*center(p.cells[("checks", 1)]))                  # Smooth checked: Bands is gray
+    assert p.values["smooth"] and p.is_gray("bands")
+    d.click(*center(p.cells[("checks", 0)]))                  # Dither unchecked
+    assert not p.values["dither"] and p.values["smooth"]
+    d.click(*center(p.cells[("angle", -1)]))
+    assert p.values["angle"] == 255
+
+
+def test_the_gradient_box_keys_step_colors_bands_and_angle_and_add_and_remove_colors():
+    d = Driver().open_sample(0)
+    red, green = (200, 0, 0), (0, 200, 0)
+    d.session.deck = replace(d.session.deck, recent=(red, green), custom=())
+    d.key("Alt+s", "b", "g")
+    p = opened(d)
+    colors = len(p.colors)
+    assert p.rows == [f"stop{n}" for n in range(colors)] + ["bands", "angle", "checks"] and p.values["angle"] == 270
+    d.key("Right")                                            # the first color: the first swatch color
+    assert p.colors[0] == red + (255,)
+    d.key("a", "Right")                                       # a second red, stepped to green
+    assert p.colors[:2] == [red + (255,), green + (255,)] and p.row == 1
+    d.key("End")                                              # the last row: Dither and Smooth
+    assert p.rows[p.row] == "checks" and p.check == 0
+    d.key("Up", "Right", "Right")                             # Angle: 270 to 300
+    assert p.values["angle"] == 300
+    d.key("Up", "Left", "Left", "Left", "Left", "Left")       # Bands: 5 to 1, and no fewer
+    assert p.values["bands"] == 1
+    d.key("+", "+")
+    assert p.values["bands"] == 3
+    d.key("Home", "Del")                                      # the first color removed
+    assert len(p.colors) == colors and p.colors[0] == green + (255,)
+    d.key("Enter")
+    ramp = d.session.slide.background.ramp
+    assert (ramp.colors[0], ramp.bands, ramp.angle, ramp.smooth, ramp.dither) == (green + (255,), 3, 300, False, True)
+
+
+def test_the_gradient_box_checks_dither_and_smooth_with_the_keys():
+    d = Driver().open_sample(0)
+    d.key("Alt+s", "b", "g")
+    p = opened(d)
+    d.key("End", "Space")                                     # Dither unchecked
+    assert (p.values["dither"], p.values["smooth"]) == (False, False)
+    d.key("Right", "Space")                                   # Smooth checked
+    assert (p.values["dither"], p.values["smooth"], p.check) == (False, True, 1)
+    d.key("Home", "d")                                        # D goes to Dither's check box
+    assert p.rows[p.row] == "checks" and p.check == 0
+    d.key("Space", "Enter")
+    ramp = d.session.slide.background.ramp
+    assert ramp.dither and ramp.smooth
+
+
+def test_the_gradient_angle_steps_by_15_degrees_wrapping_around():
+    from pixeldeck.editor.pickers.gradient import stepped_angle
+    assert [stepped_angle(a, 1) for a in (0, 100, 345, 359)] == [15, 105, 0, 0]
+    assert [stepped_angle(a, -1) for a in (0, 100, 105, 15)] == [345, 90, 90, 0]
+
+
+def test_an_old_gradient_is_drawn_as_saved_until_the_box_changes_it():
+    from pixeldeck.doc.background import GradientBg
+    d = Driver().open_sample(0)
+    old = GradientBg(((0, (9, 9, 9)), (40, (200, 0, 0)), (179, (0, 0, 200))), 5)
+    d.session.commit(d.session.base.with_slide(0, replace(d.session.slide, background=old)))
+    d.key("Alt+s", "b", "g")
+    p = opened(d)
+    assert [c[:3] for c in p.colors] == [(9, 9, 9), (200, 0, 0), (0, 0, 200)]
+    d.key("Enter")                                            # nothing changed: kept as it was
+    assert d.session.slide.background == old
+    d.key("Alt+s", "b", "g", "End", "Space", "Esc")             # changed, then put back
+    assert d.session.slide.background == old
+    d.key("Alt+s", "b", "g", "c").key("Esc", "Enter")         # the color chooser canceled: nothing changed
+    assert d.session.slide.background == old
+    d.key("Alt+s", "b", "g", "End", "Space", "Space", "Enter")  # changed: evenly spaced, the new form
+    bg = d.session.slide.background
+    assert bg.ramp is not None and bg.ramp.colors == tuple(c for _, c in old.stops) and bg.ramp.angle == 270
 
 
 def test_with_a_drawing_tool_the_outline_box_styles_the_next_object():
-    d = Driver().key("l", "Alt+o", "l", "3", "a", "Right", "Enter")
+    d = Driver().key("l", "Alt+o", "l", "Right", "Right", "a", "Right", "Enter")
     assert not d.session.slide.objects
     d.drag((10, 10), (60, 40))
     st = d.session.slide.objects[0].style
@@ -641,6 +700,43 @@ def test_esc_puts_back_everything_and_esc_in_the_font_picker_puts_back_its_font(
     assert d.obj("line1") == before and d.session.slide.find(before.id) == before
 
 
+def test_left_and_right_on_the_font_row_step_through_the_fonts_stopping_at_the_ends():
+    d = Driver().open_sample(1)
+    before = d.obj("line1")
+    d.click(*d.pixel_of("line1"))
+    p = text_style(d)
+    keys = fonts.keys()
+    n = keys.index(before.font)
+    d.key("f", "Esc", "Right")                                 # F gives the Font row the keys
+    assert p.values["font"] == keys[n + 1] and d.session.slide.find(before.id).font == keys[n + 1]
+    d.key(*["Left"] * (n + 3))
+    assert p.values["font"] == keys[0]
+    d.key("Enter")
+    assert d.obj("line1").font == keys[0]
+
+
+def test_left_and_right_on_the_color_row_step_through_the_recent_then_the_custom_colors():
+    d = Driver().open_sample(1)
+    red, green, blue = (200, 0, 0), (0, 200, 0), (0, 0, 200)
+    d.session.deck = replace(d.session.deck, recent=(red, green), custom=(green, None, blue))
+    d.session.commit_slide(d.session.current.replace_obj(
+        replace(d.obj("line1"), style=d.obj("line1").style.with_(ink=(9, 9, 9, 128)))))
+    d.click(*d.pixel_of("line1"))
+    p = text_style(d)
+    assert p.swatch_colors() == [red, green, blue]             # each color once, empty slots left out
+    d.key("Right")                                             # not a swatch color: the first one
+    assert p.values["ink"] == red + (128,)                     # the alpha stays as it is
+    d.key("Right", "Right", "Right")                           # stopping at the end
+    assert p.values["ink"] == blue + (128,)
+    d.key("Left", "Enter")
+    assert d.obj("line1").style.ink == green + (128,)
+    d.click(*d.pixel_of("line1"))
+    p = text_style(d)
+    p.values["ink"] = NO_COLOR
+    d.key("Left")                                              # no color: the last one, solid
+    assert p.values["ink"] == blue + (255,)
+
+
 def test_on_several_texts_only_what_was_changed_is_set():
     d = Driver().open_sample(1)
     d.session.commit_slide(d.session.current.replace_obj(replace(d.obj("line2"), font="micro")))
@@ -656,8 +752,8 @@ def test_a_group_of_texts_has_only_a_color_row():
     d.click(*d.pixel_of("line1")).click(*d.pixel_of("line2"), shift=True).key("Ctrl+g")
     p = text_style(d)
     assert p.rows == ["color"]
-    d.key("f", "w", "Right")                                  # nothing to open or change
-    assert d.app.stack.top is p and not p.touched
+    d.key("f", "w")                                           # no Font or Width row: nothing to open or change
+    assert d.app.stack.top is p and not p.touched and p.row == 0
 
 
 def test_clicks_choose_in_the_text_style_box():
@@ -903,8 +999,7 @@ def test_every_boxs_key_lines_fit_inside_it_ending_with_enter_esc_and_help():
     from pixeldeck.editor.pickers import gradient, outline, photo, playback, recolor, text
     from pixeldeck.ui.boxtext import OK_LINE, hints_w
     boxes = [(c.width, c.keys) for c in (outline.OutlineBox, text.TextBox, recolor.ReplaceColorBox,
-                                           photo.PhotoBox, playback.PlaybackBox)]
-    boxes.append((gradient.W_, gradient.KEYS))
+                                           photo.PhotoBox, playback.PlaybackBox, gradient.GradientPicker)]
     for width, keys in boxes:
         assert all(hints_w(line) <= width - 8 for line in keys), (width, keys)
         assert keys[-1] == OK_LINE
@@ -944,3 +1039,115 @@ def test_three_periods_are_calculators_one_ellipsis_glyph_in_menus_and_three_in_
     d.key("Alt+f")
     plain = Driver().open_sample(4).key("Alt+f")
     assert d.frame() == plain.frame()                                   # (drawn, and nothing falls over)
+
+
+# -- keys shared by the boxes: color stepping, Up and Down, Home and End -----------------------------
+SWATCH_RED, SWATCH_GREEN = (200, 0, 0), (0, 200, 0)
+
+
+def with_swatches(d):
+    d.session.deck = replace(d.session.deck, recent=(SWATCH_RED, SWATCH_GREEN), custom=())
+    return d
+
+
+def test_left_and_right_on_the_outline_color_row_step_through_the_swatch_colors():
+    d = with_swatches(Driver().open_sample(4))
+    d.click(*d.pixel_of("arrow")).key("Alt+o", "l")
+    p = opened(d)
+    assert p.rows[p.row] == "width"
+    d.key("c", "Esc", "Right")                                 # C opened the chooser, which left the keys on Color
+    assert p.rows[p.row] == "color" and p.values["ink"][:3] == SWATCH_RED
+    d.key("Right", "Enter")
+    assert d.obj("arrow").style.ink[:3] == SWATCH_GREEN
+
+
+def test_the_outline_box_no_longer_takes_digits_for_the_width():
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("arrow")).key("Alt+o", "l")
+    p = opened(d)
+    d.key("5")
+    assert not p.touched
+
+
+def test_left_and_right_in_the_replace_color_box_step_the_rows_color():
+    d = with_swatches(Driver().open_sample(6))
+    d.click(*d.pixel_of("slime2")).key("Alt+o", "i", "l")
+    p = opened(d)
+    d.key("Down", "Left")                                      # To: the last swatch color
+    assert p.values["to"][:3] == SWATCH_GREEN
+    d.key("Left")
+    assert p.values["to"][:3] == SWATCH_RED
+
+
+def test_home_and_end_go_to_the_first_and_last_row_of_a_box_and_change_no_value():
+    d = Driver().open_sample(1)
+    d.click(*d.pixel_of("line1")).key("Alt+o", "s")
+    p = opened(d)
+    d.key("End")
+    assert p.rows[p.row] == "justify" and not p.touched
+    d.key("Home")
+    assert p.row == 0 and not p.touched
+
+
+def test_up_and_down_move_between_the_rows_of_preferences():
+    from pixeldeck.editor.dialogs.prefs import PreferencesBox
+    d = Driver().key("Alt+f", "p")
+    p = d.app.stack.top
+    assert isinstance(p, PreferencesBox) and p.parts.focus is p.radios
+    d.key("Down")
+    assert p.parts.focus is p.bars and p.bars.index == 0 and d.app.stack.top is p   # no color chooser
+    d.key("Up")
+    assert p.parts.focus is p.radios
+    d.key("Esc")
+
+
+def test_home_and_end_in_a_menu_highlight_its_first_and_last_entry():
+    d = Driver().key("Alt+o")
+    level = d.app.stack.top.top
+    d.key("End")
+    last = level.selected
+    assert last == max(n for n, item in enumerate(level.items) if item is not None)
+    d.key("Home")
+    assert level.selected == min(n for n, item in enumerate(level.items) if item is not None)
+
+
+def test_home_and_end_in_the_title_menu_highlight_its_first_and_last_entry_that_can_be_chosen():
+    d = Driver().key("Esc")
+    menu = d.app.stack.top
+    assert type(menu).__name__ == "TitleMenu"
+    d.key("End")
+    assert menu.selected == max(n for n in range(6) if menu.enabled(n))
+    d.key("Home")
+    assert menu.selected == min(n for n in range(6) if menu.enabled(n))
+
+
+def test_home_and_end_on_the_swatches_take_the_first_and_last_swatch_of_the_row():
+    d = with_swatches(Driver().open_sample(4))
+    d.click(*d.pixel_of("arrow")).key("c")
+    p = d.app.stack.top
+    assert type(p) is ColorPicker
+    p.parts.give(p.swatches, 0)
+    d.key("End")
+    assert p.swatches.index == 1 and p.color[:3] == SWATCH_GREEN
+    d.key("Home")
+    assert p.swatches.index == 0 and p.color[:3] == SWATCH_RED
+
+
+def test_tab_in_the_dither_box_moves_from_the_patterns_to_each_color():
+    from pixeldeck.editor.pickers.dither import DitherPicker
+    d = with_swatches(Driver().open_sample(4))
+    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "d")
+    p = opened(d)
+    assert isinstance(p, DitherPicker) and p.focus == 0
+    d.key("End")
+    assert p.pattern == "weave"
+    d.key("Home")
+    assert p.pattern == "solid"
+    d.key("Tab", "Right")                                      # color 1: the first swatch color
+    assert p.focus == 1 and p.a[:3] == SWATCH_RED and p.pattern == "solid"
+    d.key("Tab", "Left")                                       # color 2: the last swatch color
+    assert p.focus == 2 and p.b[:3] == SWATCH_GREEN
+    d.key("Space")
+    assert d.app.stack.top.title == "COLOR 2"
+    d.key("Esc", "Shift+Tab", "Shift+Tab", "Right")            # back to the patterns
+    assert p.focus == 0 and p.pattern == "d14"

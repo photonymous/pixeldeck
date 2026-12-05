@@ -1,7 +1,9 @@
 """What the boxes of rows share (Outline, Text style, Playback, Replace
 color): one row for each value, the row that has the keys blue. Up and
-Down (or Tab) choose a row, Left and Right step along it, a row's hot
-letter jumps to it, and a click on a choice chooses it. A click on a
+Down (or Tab) choose a row, Left and Right step along it, Home and End go
+to the first and last row, a row's hot letter jumps to it, and a click on
+a choice chooses it. On a color row, Left and Right step through the
+deck's swatch colors (`stepped_color`). A click on a
 color's swatch opens the color chooser, and a click on its hex code opens
 the chooser with the hex code being typed. Only what was changed is set,
 and the keys the box takes are listed at its foot.
@@ -86,6 +88,13 @@ class RowsBox(Picker):
             self.changed()
         return cancel
 
+    def step_color(self, name: str, by: int) -> None:
+        """Left or Right on a color row: the value `name` becomes the next
+        or previous swatch color (`stepped_color`)."""
+        color = self.stepped_color(self.values[name], by)
+        if color is not None:
+            self.set(**{name: color})
+
     # -- what each box says about its rows ------------------------------------------------------
     def step(self, by: int) -> None:
         """Left or Right along the row that has the keys."""
@@ -123,6 +132,9 @@ class RowsBox(Picker):
             self.move_row(-1 if ev.shift else 1)
         elif k in ("Left", "Right"):
             self.step(1 if k == "Right" else -1)
+        elif k in ("Home", "End"):
+            self.row = len(self.rows) - 1 if k == "Home" else 0
+            self.move_row(1 if k == "Home" else -1)
         elif len(k) == 1:
             n = index_by_hot_letter(["" if self.is_gray(r) else self.labels[r] for r in self.rows], k)
             if n is not None:
@@ -175,12 +187,13 @@ class RowsBox(Picker):
             ry = y + self.row_y(i)
             lit = i == self.row
             name = self.labels[row]
-            if lit:                                  # the row that has the keys: blue
-                c.fill_rect(x + 2, ry, text_w(name.replace("&", "")) + 5, CELL_H, T.SEL)
-            if self.is_gray(row):
-                label(c, x + PAD, ry + TEXT_DY, name, T.DIM, T.DIM)
-            else:
-                label(c, x + PAD, ry + TEXT_DY, name, T.SEL_TEXT if lit else T.TEXT)
+            if name:                                 # a row with no name: its choices name themselves (check boxes)
+                if lit:                              # the row that has the keys: blue
+                    c.fill_rect(x + 2, ry, text_w(name.replace("&", "")) + 5, CELL_H, T.SEL)
+                if self.is_gray(row):
+                    label(c, x + PAD, ry + TEXT_DY, name, T.DIM, T.DIM)
+                else:
+                    label(c, x + PAD, ry + TEXT_DY, name, T.SEL_TEXT if lit else T.TEXT)
             self.paint_row(c, row, x + self.cells_x, ry, lit)
         self.paint_below(c, x, y)
         box_foot(c, x, y, w, h, self.keys)

@@ -108,6 +108,18 @@ def gif_of(sw: int, sh: int, frames: int, fw: int = 1, fh: int = 1, min_code: in
     ("a GIF's mirror line of text", lambda r: first(r, "gif").update(mirror={"down": True, "y": "middle"})),
     ("a gradient of a thousand stops",
      lambda r: r["slides"][0].update(background={"type": "gradient", "stops": [[0, "#000000"]] * 1000})),
+    ("a gradient of a thousand colors",
+     lambda r: r["slides"][0].update(background={"type": "gradient", "colors": ["#000000"] * 1000})),
+    ("a gradient of no colors", lambda r: r["slides"][0].update(background={"type": "gradient", "colors": []})),
+    ("a gradient of a billion bands",
+     lambda r: r["slides"][0].update(background={"type": "gradient", "colors": ["#000000"], "bands": 10 ** 9})),
+    ("an interior gradient of a thousand colors",
+     lambda r: first(r, "rect")["style"].update(gradient={"colors": ["#FF0000"] * 1000})),
+    ("an interior gradient of no bands",
+     lambda r: first(r, "rect")["style"].update(gradient={"colors": ["#FF0000"], "bands": 0})),
+    ("an interior gradient that is a list", lambda r: first(r, "rect")["style"].update(gradient=["#FF0000"])),
+    ("an interior gradient at an angle of text",
+     lambda r: first(r, "rect")["style"].update(gradient={"colors": ["#FF0000"], "angle": "up"})),
 ])
 def test_a_hostile_deck_json_is_refused_or_drawn(name, change):
     start = time.monotonic()

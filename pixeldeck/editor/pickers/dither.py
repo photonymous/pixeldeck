@@ -1,5 +1,12 @@
 """Sixteen two-color fill patterns, each with its own key. G and H open the
-color chooser for the two colors; X swaps them."""
+color chooser for the two colors; X swaps them.
+
+Tab moves the keys from the patterns to color 1, then to color 2, and back
+to the patterns (Shift+Tab goes the other way). On the patterns, the
+arrows choose a pattern, and Home and End choose the first and the last.
+On a color, Left and Right step it through the deck's swatch colors, and
+Space opens the color chooser for it. The line of hints above Enter, Esc
+and `?` shows the keys of the part that has them."""
 
 from __future__ import annotations
 
@@ -18,6 +25,8 @@ CELL, COLS = 14, 8
 TOP = BODY + 1                  # the first row of patterns, down from the top
 STEP_X, STEP_Y = CELL + 2, CELL + 9    # one pattern to the next, across and down (its key below it)
 KEYS_X, KEY_STEP = 34, 20       # the two colors' keys in the heading, across
+PATTERN_HINTS = [("Arrows", "pattern"), ("Tab", "next")]
+COLOR_HINTS = [("←→", "color"), ("Space", "open"), ("Tab", "next")]
 
 
 def cell_spot(x: int, y: int, n: int):
@@ -33,7 +42,7 @@ def key_box(x: int, y: int, n: int):
 
 def size():
     bottom = TOP + 2 * STEP_Y
-    return COLS * STEP_X + 8, bottom + foot_h([()])
+    return COLS * STEP_X + 8, bottom + foot_h([(), ()])
 
 
 class DitherPicker(Picker):
@@ -44,6 +53,7 @@ class DitherPicker(Picker):
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None):
         super().__init__(ed, at, apply, done, cancel)
         self.a, self.b, self.pattern = a, b, pattern
+        self.focus = 0                   # what has the keys: 0 the patterns, 1 color 1, 2 color 2
         self.box = (0, 0) + size()
 
     def chosen(self) -> tuple:
@@ -51,17 +61,28 @@ class DitherPicker(Picker):
 
     def key(self, ev: Key) -> None:
         k = ev.key
-        if ev.letter in ("G", "H") and not ev.ctrl:
+        if ev.ctrl:
+            return
+        if k == "Tab":
+            self.focus = (self.focus + (-1 if ev.shift else 1)) % 3
+        elif ev.letter in ("G", "H"):
             self.choose_color(ev.letter)
-        elif ev.letter == "X" and not ev.ctrl:
+        elif ev.letter == "X":
             self.a, self.b = (self.b or (0, 0, 0, 0)), self.a
             self.changed()
-        elif k in ("Left", "Right", "Up", "Down"):
+        elif self.focus and k in ("Left", "Right"):
+            self.step_color(1 if k == "Right" else -1)
+        elif self.focus and k == "Space":
+            self.choose_color("GH"[self.focus - 1])
+        elif not self.focus and k in ("Left", "Right", "Up", "Down", "Home", "End"):
             n = PATTERNS.index(self.pattern) if self.pattern in PATTERNS else 0
-            n += {"Left": -1, "Right": 1, "Up": -COLS, "Down": COLS}[k]
+            if k in ("Home", "End"):
+                n = 0 if k == "Home" else len(PATTERNS) - 1
+            else:
+                n += {"Left": -1, "Right": 1, "Up": -COLS, "Down": COLS}[k]
             self.pattern = PATTERNS[n % len(PATTERNS)]
             self.changed()
-        elif len(k) == 1 and k.upper() in PATTERN_KEYS and not ev.ctrl:
+        elif len(k) == 1 and k.upper() in PATTERN_KEYS:
             self.pattern = PATTERNS[PATTERN_KEYS.index(k.upper())]
             self.changed()
 
@@ -71,13 +92,27 @@ class DitherPicker(Picker):
             for n, pat in enumerate(PATTERNS):
                 cx, cy = cell_spot(x, y, n)
                 if cx - 1 <= ev.x < cx + CELL + 1 and cy - 1 <= ev.y < cy + CELL + 1:
+                    self.focus = 0
                     self.pattern = pat
                     self.changed()
             for n, key in enumerate("GH"):
                 if inside(key_box(x, y, n), ev.x, ev.y):
                     self.choose_color(key)
 
+    def step_color(self, by: int) -> None:
+        """Left or Right on a color: the next or previous swatch color."""
+        now = self.a if self.focus == 1 else self.b
+        color = self.stepped_color(now, by)
+        if color is not None:
+            if self.focus == 1:
+                self.a = color
+            else:
+                self.b = color
+            self.changed()
+
     def choose_color(self, key: str) -> None:
+        self.focus = 1 if key == "G" else 2
+
         def put(col):
             if key == "G":
                 self.a = col
@@ -102,6 +137,8 @@ class DitherPicker(Picker):
         box_panel(c, x, y, w, h, "DITHER")
         for n, (key, col) in enumerate((("G", a), ("H", b))):
             kx = key_box(x, y, n)[0]
+            if self.focus == n + 1:              # the color that has the keys: blue, as a row that has them
+                c.fill_rect(kx - 2, y + 1, KEY_STEP - 3, HEAD_H - 1, T.SEL)
             c.text(kx, y + TITLE_Y, key, f, T.HOT)
             c.text(kx + 4, y + TITLE_Y, ":", f, T.DIM)
             if col is None:
@@ -110,14 +147,16 @@ class DitherPicker(Picker):
             else:
                 swatch(c, kx + 9, y + 2, col, 5)
         hints(c, key_box(x, y, 2)[0] + 2, y + TITLE_Y, [("X", "swap")])
-        see_through = b is None or (len(b) == 4 and b[3] < 255)
+        clear = b is None or (len(b) == 4 and b[3] < 255)
         for n, pat in enumerate(PATTERNS):
             cx, cy = cell_spot(x, y, n)
-            if see_through:
+            if clear:
                 checker(c, cx, cy, CELL, CELL)
             c.fill_rect(cx, cy, CELL, CELL, Paint(a, b, pat))
-            # The pattern there is now is what its keys change: yellow, as every ring in a box.
-            c.frame(cx - 1, cy - 1, CELL + 2, CELL + 2, T.HOT if pat == current else T.BACK)
+            # The chosen pattern is ringed: yellow while the arrows choose
+            # patterns, as every ring in a box, and white while a color has the keys.
+            ring = (T.HOT if not self.focus else T.FRONT) if pat == current else T.BACK
+            c.frame(cx - 1, cy - 1, CELL + 2, CELL + 2, ring)
             c.text(cx + (CELL - 3) // 2, cy + CELL + 2, PATTERN_KEYS[n], f, T.HOT)
-        box_foot(c, x, y, w, h, [OK_LINE])
+        box_foot(c, x, y, w, h, [COLOR_HINTS if self.focus else PATTERN_HINTS, OK_LINE])
         return (x, y, w, h)

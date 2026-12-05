@@ -117,10 +117,11 @@ class TitleMenu(Layer):
             k = ev.key
             if k == "Esc":
                 self.close()
-            elif k in ("Up", "Down"):
-                n = self.selected
+            elif k in ("Up", "Down", "Home", "End"):
+                # Home and End: the first or last entry that can be chosen, as the arrows reach it.
+                n = {"Home": -1, "End": len(ENTRIES)}.get(k, self.selected)
                 for _ in ENTRIES:
-                    n = (n + (1 if k == "Down" else -1)) % len(ENTRIES)
+                    n = (n + (1 if k in ("Down", "Home") else -1)) % len(ENTRIES)
                     if self.enabled(n):
                         self.selected = n
                         break

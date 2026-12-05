@@ -106,7 +106,7 @@ class PhotoBox(RowsBox):
     cells_x = 32
     below = ROW_H + 1
     labels = {"size": "&Size", "blend": "B&lend", "bits": "&Colors", "gray": "&B&W", "dither": "&Dither"}
-    keys = [[("↑↓", "row"), ("←→", "change")], [("0-9", "bits"), ("A", "auto"), ("Space", "check")],
+    keys = [[("↑↓", "row"), ("←→", "choose")], [("0-9", "bits"), ("A", "auto"), ("Space", "check")],
             [("Enter", "ok"), ("Esc", "cancel"), HELP]]
 
     def __init__(self, ed, start: dict, at, apply: Optional[Callable] = None,

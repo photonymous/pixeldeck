@@ -20,7 +20,7 @@ class Rect(BoxShape):
     def upright_raster(self) -> Raster:
         s = self.style
         r = Raster()
-        paint = s.fill_paint()
+        paint = s.fill_paint(corners((self.x, self.y, self.w, self.h)))
         if paint:
             r.add_rect(self.x, self.y, self.w, self.h, paint)
         if s.ink is None or s.width <= 0:

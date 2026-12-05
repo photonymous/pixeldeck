@@ -21,7 +21,7 @@ from pixeldeck.doc.objects.rotatable import regrown, upright_at
 from pixeldeck.doc.style import Style
 from pixeldeck.pixels import font
 from pixeldeck.pixels.palette import AUTO, FULL
-from pixeldeck.pixels.patterns import PATTERNS
+from pixeldeck.pixels.patterns import PATTERNS, Ramp
 from pixeldeck.pixels.surface import Image
 
 from devtools.driver import sample_deck, sample_bytes
@@ -107,9 +107,11 @@ def every_option(asset, nid: int):
         replace(Photo.from_image(own, 120, 10, ids(), "own.png", bits=FULL), w=36, h=24, interp="linear"),
         replace(Photo.from_image(own, 160, 10, ids(), "own.png", bits=AUTO), auto=Asset.of_image(drawn, "drawn.png")),
     ]
+    ramp = Ramp(((1, 2, 3, 255), (4, 5, 6, 99), (7, 8, 9, 255)), 7, 30, True)
     shapes = [
         Line(1, 2, 30, 40, st, ids()), Rect(3, 4, 5, 6, st, ids()), Ellipse(-5, 9, 40, 2, st, ids()),
         Polygon(((0, 0), (9, 3), (4, 8)), st, False, ids()).rotated(30, 4, 4),
+        Rect(20, 4, 9, 6, st.with_(gradient=ramp), ids()),
     ]
     title = Text(5, 60, "Two\nlines", "lcd", 2, 3, st, ids(), 33, True, "center", True, 2)
     inner = Group((Text(0, 90, "Inner", "tiny4x6", id=ids()), Rect(0, 100, 9, 9, st, ids())), ids())
@@ -118,6 +120,7 @@ def every_option(asset, nid: int):
                   ImageBg(asset, FOLDER + "/pictures/slime.gif"), "wipe left", title.id, False)
     others = (Slide((), DitherBg((1, 2, 3), (4, 5, 6), "d8"), "dissolve"),
               Slide((), GradientBg(((0, (9, 9, 9)), (90, (200, 0, 0)), (179, (0, 0, 0))), 5)),
+              Slide((), GradientBg(ramp=Ramp(((9, 9, 9), (200, 0, 0)), 4, 45, True, False))),
               Slide((), ColorBg((40, 50, 60))))
     return (first,) + others, nid
 

@@ -1059,8 +1059,8 @@ def test_c11_with_a_drawing_tool_and_nothing_selected_the_object_menu_styles_the
     d = Driver()
     assert live(d) == set()                          # the Select tool makes nothing
     d.key("r")
-    assert live(d) == {"obj.outline", "obj.fill_menu", "obj.fill", "obj.dither"}
-    d.key("Alt+o", "l", "4", "d", "Right", "Right", "Enter")   # Outline...: 4 px wide, dashed
+    assert live(d) == {"obj.outline", "obj.fill_menu", "obj.fill", "obj.dither", "obj.gradient"}
+    d.key("Alt+o", "l", *["Right"] * 3, "d", "Right", "Right", "Enter")   # Outline...: 4 px wide, dashed
     d.key("Alt+o", "n", "c", "Tab", "Tab", "Tab", "Down", "Enter")   # a fill
     assert not d.session.slide.objects               # nothing was drawn or changed yet
     d.drag((50, 50), (90, 80))
@@ -1221,7 +1221,7 @@ def test_d6_a_rotated_shape_resizes_and_restyles_as_what_it_is_and_is_saved():
     assert bigger.KIND == "RECT" and bigger.angle == 45 and (bigger.w, bigger.h) == (80, 40)
     after = ed.tool.selected_outline(ed).corners
     assert all(abs(a - b) <= 1 for a, b in zip(before["nw"], after["nw"]))     # the opposite corner stays
-    d.key("Alt+o", "l", "w", "3")
+    d.key("Alt+o", "l", "w", "Right", "Right")
     assert d.session.selected()[0].style.width == 3
     data = pdeck.dumps(d.session.deck)
     assert pdeck.loads(data) == d.session.deck

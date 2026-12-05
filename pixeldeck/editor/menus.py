@@ -72,7 +72,7 @@ CLIPBOARD = ["edit.cut", "edit.copy", "edit.copy_bitmap", "edit.duplicate", "edi
 SINGLE_ONLY = {"obj.edit_text", "obj.edit_points", "file.export_gif", "obj.edit_frames"}  # exactly one
 
 SUBMENUS = {
-    "fill": ["obj.fill", "obj.dither"],
+    "fill": ["obj.fill", "obj.dither", "obj.gradient"],
     # Add frame is the image's own: it is how a bitmap becomes a GIF. The
     # rest of the frame actions, Edit frames (`Enter`) first, are in Frames.
     "image": ["obj.photo_colors", "obj.to_bitmap", "obj.interpolation", "obj.recolor", SEP,

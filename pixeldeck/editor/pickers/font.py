@@ -159,7 +159,12 @@ class FontPicker(Picker):
         list_top, list_bottom = y + LIST_TOP, y + LIST_BOTTOM
         keys = fonts.keys()
         saved = c.clip
-        c.clip = (x + 1, list_top, x + w - 7, list_bottom)
+        # The list's box, kept within the clip box already in effect. A box
+        # dragged partly off the screen would otherwise reach past the frame
+        # buffer's edge, and a row's pixels past that edge would appear at
+        # the other side of the screen.
+        c.clip = (max(x + 1, saved[0]), max(list_top, saved[1]),
+                  min(x + w - 7, saved[2]), min(list_bottom, saved[3]))
         cy = list_top
         shown = 0
         self.list.rows = rows = {}
