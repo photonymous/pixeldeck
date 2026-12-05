@@ -60,6 +60,21 @@ def test_the_readme_deck_opens():
     assert pdeck.loads(pdeck.dumps(deck, docs), docs) == deck
 
 
+def test_the_readme_pictures_and_slides_can_be_made():
+    """devtools/readme.py makes the README's pictures of slides 2 to 5 of
+    docs/readme.pdeck, and rebuilds slides 2 to 4 with menus and boxes
+    captured from the program. Each capture must still reach its menu or
+    box, and the deck must have a slide for each picture."""
+    from devtools import readme
+    from devtools import tutorial
+    del tutorial.FAULTS[:]
+    for make in (readme.shapes_slide, readme.text_slide, readme.menus_slide):
+        assert make().slide().objects
+    assert tutorial.FAULTS == []
+    for name, slide in readme.SHOTS:
+        assert len(readme.export(slide)) == readme.W * readme.H * 3, name
+
+
 def test_the_showcase_deck_opens_and_shows_every_kind():
     """docs/showcase.pdeck is made and polished in the program; what it says
     and where things sit are its own. This holds it to showing everything:

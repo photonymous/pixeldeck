@@ -3,6 +3,10 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- Added screenshots to the README and tweaked its text.
+
 ## 0.2.0 (December 5, 2026)
 
 - New 2x2 tip size for the Pencil and the Select pixels Brush.

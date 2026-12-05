@@ -23,19 +23,60 @@ Key capabilities and features:
 
 - Automatic and configurable palettization (indexing) of colors for imported JPEGs.
 
+- Work almost entirely from the keyboard, including while you draw.
+  Press `?` at any time to explain whatever is on screen.
+
+The pictures below are slides made in Pixel Deck. Each slide is 320x180
+slide pixels, shown here at 12x. The first slide is the deck's title
+slide.
+
 ![The Pixel Deck title slide](docs/readme.png)
+
+The Tools menu lists each drawing tool with its one-key shortcut. Lines
+can be thick or thin, dashed or dotted, and can end in arrows. A
+rectangle, circle or closed polygon can be filled with any of 16
+two-color dither patterns, which you choose in the Dither box. Each
+pattern has its own key, from `1` to `F`.
+
+![Lines and shapes, with the Tools menu and the Dither box](docs/readme-2.png)
+
+A text object can use any of 23 bitmap fonts, including a classic serif,
+a typewriter font, an italic, a console font and tiny capitals. The Text
+style box sets a text object's color, font, scale, line spacing, pixels
+(Soft or Hard) and alignment, and the slide shows each change
+immediately. A text object can be scaled to up to 16 times its normal
+size. To insert a character that is hard to type, open the character map
+(`F2`) and choose the character there.
+
+![Text in several fonts, with the Text style box and the Character map](docs/readme-3.png)
+
+Menus and boxes appear only when you need them. Hold `Alt` to show the
+menu bar, and press `Esc` to close whatever is open. Each box lists its
+keys along its bottom edge, so you can work without the mouse. The color
+chooser keeps a row of your most recent colors and a row of custom
+colors. In File > Preferences..., you can switch between dark and light
+mode and choose the color of the bars that fill any space around the
+slide.
+
+![The menu bar with the File menu open, the color chooser and the Preferences box](docs/readme-4.png)
+
+The Pencil draws pixel by pixel in a bitmap, so a slide can hold an
+entire drawing. The picture on this slide is a single bitmap of 320x180
+slide pixels, and the title is a text object in front of the bitmap.
+
+![A pixel-art lighthouse at night, drawn as a bitmap](docs/readme-5.png)
 
 Pixel Deck runs on Linux and Windows. With some help (please help!) it may
 someday work on macOS. I do not have a Mac to assist development.
 
-Version 0.1 is the first public release. Pixel Deck is still in an early
-phase of development, so expect it to change quickly. Until version 1.0,
-a deck saved by one version may not open in a later version, but it will
-always open in the version that saved it. Hopefully I can get to a 1.0
-release soon, at which point Pixel Deck will start supporting backward
-compatibility for older files. Note that the file format is essentially
-a ZIP file containing a JSON file and supporting assets, such as PNGs
-and GIFs. There is no autosave, so save your work often (`Ctrl+S`).
+Pixel Deck is still in an early phase of development, so expect it to
+change quickly. Until version 1.0, a deck saved by one version may not
+open in a later version, but it will always open in the version that
+saved it. Hopefully I can get to a 1.0 release soon, at which point
+Pixel Deck will start supporting backward compatibility for older
+files. Note that the file format is essentially a ZIP file containing a
+JSON file and supporting assets, such as PNGs and GIFs. There is no
+autosave, so save your work often (`Ctrl+S`).
 
 ## Installation
 
@@ -164,36 +205,38 @@ and every key as you press it, and saves the result as
 attached to a bug report. Because both files include the names of your
 folders, review them before you send them.
 
-## Keyboard shortcuts
+## Finding commands and keyboard shortcuts
 
-| Key | Action |
-|---|---|
-| `Esc` | Closes whatever is open, then clears the selection; when nothing is open or selected, opens the title menu |
-| `Alt` (held) | Shows the menu bar with the last-used menu highlighted; `←` `→` move along the bar, `↓` opens the highlighted menu |
-| `Alt`+`F` | Opens a menu (`F` = File); in a menu, `→` opens a submenu and `←` closes it |
-| `?` | Explains whatever is currently on screen |
-| `?` then `/` | Searches help: type a word ("eraser", "make a GIF"), and `Enter` opens a topic |
-| `S Q L R I G P F T` | Select objects, Select pixels (a marquee), Line, Rectangle, Circle, Polygon, Pencil, Floodfill, Text |
-| `Q O B U A` | Select pixels five ways: a marquee, a lasso, a brush (`+` `-` change its size), by color in a connected area, or by color anywhere. `Shift` adds to the selection, `Ctrl` or the right mouse button removes from it, and `V` inverts it; the Pencil and Floodfill then draw only inside the selection |
-| `+` / `-` | Makes the pencil tip larger or smaller |
-| `N` | Starts a new sketch (the pencil draws in the selected bitmap) |
-| `M`+`H`, `M`+`V`, `M`+`C` | Hold `M`, then press `H` or `V`: mirrors what you draw in a bitmap or GIF left to right, or top to bottom. The same keys switch it off. `M`+`C` returns moved mirror lines to the center |
-| `C` | Opens the color chooser for what is selected, for the next object the tool draws, or for the drawing colors, without ending a drawing in progress. Check Keep open to leave the chooser open while you work. In the chooser, `E` selects the eyedropper and `#` enters a hex code |
-| `Ctrl`+click | With the pencil or the fill active: picks the color under the pointer (with the right button, picks it as the background color) |
-| `Ctrl+Z`, `Ctrl+Y` or `Ctrl+Shift+Z` | Undo, redo |
-| `Ctrl+R` / `Ctrl+L` | Rotate the selection a quarter rotation right / left (drag the rotation handle for any angle) |
-| `Ctrl+G` | Group the selection, or ungroup a selected group |
-| `Ctrl+C`, `Ctrl+B`, `Ctrl+V` | Copy (other programs receive a picture), copy as a single bitmap, paste (also pictures and text from other programs) |
-| Right-click | Shows every action available for the item you clicked |
-| `PgUp` / `PgDn`, `Tab` | Previous / next slide; opens the slide list |
-| `F5`, `Shift+F5` | Present from the first slide; present from the current slide |
-| `F11` | Switches fullscreen on and off |
-| Mouse wheel | Zoom in and out, centered on the pointer |
-| Arrow keys | Move the selection by one pixel. While you draw in a bitmap or type, they control the active tool: the Pencil's pointer, the selected pixels, or the text cursor; never the entire bitmap or text object |
-| `Shift`+arrow keys | When zoomed in, move the view, regardless of what is selected |
-| `Enter` on a GIF | Edit its frames on the slide: `,` `.` go to the previous and next frame, `Space` plays, `K` shows the onion skin, `Esc` finishes |
-| `Enter` on a bitmap | Draw in it with the pencil, as a double-click does (to animate it, choose Edit frames from a menu) |
-| Drag inside selected pixels | On a bitmap or a GIF frame: moves the selected pixels (the arrow keys also move them); `Enter` places them, `Esc` returns them to where they were; `Del` or `Backspace` clears them. When no pixels are selected, `Del`, `Ctrl+X` and `Ctrl+R` do nothing; to delete, cut or rotate the entire picture, first press `Esc` to return to it as an object |
+Pixel Deck follows one principle in its design: every feature must be
+easy to discover. You do not need to memorize a list of keyboard
+shortcuts, because the program shows you the keys while you work:
+
+- **The menu bar lists every command.** Hold `Alt` to show the menu bar.
+  Every command has exactly one place in the File, Edit, Slide, Tools or
+  Object menu, together with its keyboard shortcut if it has one. A
+  command that does not apply at the moment is gray rather than hidden,
+  so the menus always show everything that the program can do. Each
+  entry has a hot letter, so every command can be reached from the
+  keyboard. For example, `Alt`+`F` opens the File menu.
+- **A right-click menu lists what you can do to the clicked item.** It
+  holds every command that applies to that item, with the same names,
+  hot letters and order as in the menu bar.
+- **Hints show the keys for the current task.** Every box, picker and
+  multi-step tool ends with a line of hints, such as
+  `Enter:OK  Esc:Cancel  ?:Help`. While you drag or draw, the hint line
+  shows any key that changes what you are doing. For example,
+  `Shift:square` appears while you drag to draw a rectangle.
+- **`?` explains whatever is on screen.** When a menu is open, `?`
+  explains the highlighted entry. Otherwise, `?` changes the mouse
+  pointer into the help pointer, and a click with the help pointer
+  explains the item under it. This works on parts of the interface too,
+  such as the status readout. The menu bar, every hint line and the
+  heading of every right-click menu show `?:help` as a reminder.
+- **Help can be searched.** Press `?` and then `/`, and type the name of
+  a command or an everyday word, such as "eraser" or "make a GIF". Press
+  `Enter` to open the highlighted topic.
+
+## Saving, exporting and preferences
 
 Decks are saved as `.pdeck` files. To use a deck outside the program,
 export it (File > Export) as PNG files, as a PDF, or as a single web page
@@ -265,6 +308,12 @@ These commands need:
   the slides for this README, is also edited in the program.
   `docs/readme.png` is its first slide, exported with
   File > Export > All slides as PNGs... at 12x and renamed.
+  `python3 devtools/readme.py` exports slides 2 to 5 at the same scale
+  as `docs/readme-2.png` to `docs/readme-5.png`. Slides 2 to 4 show menus
+  and boxes that are captured from the program. After the interface
+  changes, run `python3 devtools/readme.py --slides` to rebuild those
+  three slides. The rebuild replaces any changes made to them in the
+  program.
 - To build a release or install from this repository with `make`, see
   Dependencies.
 
