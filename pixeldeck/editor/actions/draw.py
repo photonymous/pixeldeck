@@ -3,6 +3,7 @@ from ...pixels import shapes
 from ..tools import TOOLS
 from ..tools.base import TIP_SIZES
 from ..tools.pixshapes import SHAPES
+from ..qrbox import open_box
 from .registry import action
 
 for _tool in TOOLS:
@@ -38,6 +39,7 @@ action("pixels.fill", "&Fill with color...", "C",
        run=lambda ed: ed.objects.pick_pixels_color(), half_view=False, on_pixels=True)
 
 action("draw.new_sketch", "&New sketch", "N", run=lambda ed: ed.new_sketch(), while_sketching=True, half_view=False)
+action("draw.new_qr", "New QR c&ode...", run=lambda ed: open_box(ed), half_view=False)
 # + and - are the pencil's own keys (tools/pencil.py), and the Brush's of
 # Select pixels (tools/marquee.py); here they are only shown. The sizes are
 # of whichever of the two is in hand (`Editor.tip_now`), the Pencil's else.

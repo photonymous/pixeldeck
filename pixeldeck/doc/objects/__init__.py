@@ -11,3 +11,4 @@ from .text import Text  # noqa: F401
 from .group import Group  # noqa: F401
 from .photo import Photo  # noqa: F401
 from .frame import GifFrame  # noqa: F401
+from .qr import QrCode  # noqa: F401

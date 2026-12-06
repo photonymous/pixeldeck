@@ -49,7 +49,7 @@ BAR = {
               "slide.title", "slide.background", "slide.transition", SEP,
               "slide.next", "slide.previous", "slide.list", SEP, "slide.preview", "slide.present",
               "slide.present_here"],
-    "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_sketch", "draw.tip", "draw.mirror", "draw.tiled",
+    "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_sketch", "draw.new_qr", "draw.tip", "draw.mirror", "draw.tiled",
                                                   SEP, "draw.colors", "draw.swap"],
 }
 
@@ -60,7 +60,7 @@ BAR = {
 # same groups and submenus: gray in the one, left out of the other.
 OBJECT_GROUPS = [
     ["obj.order", "obj.rotate", "obj.untransform", "obj.merge"],
-    ["obj.outline", "obj.fill_menu", "obj.edit_points", "obj.text", "obj.edit_text", "edit.char_map", "obj.image"],
+    ["obj.outline", "obj.fill_menu", "obj.edit_points", "obj.text", "obj.edit_text", "edit.char_map", "obj.edit_qr", "obj.image"],
 ]
 # What the right-click menus never hold: nothing at present. (Image >
 # Frames is there too: before a GIF is edited, each of its actions starts

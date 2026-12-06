@@ -181,13 +181,13 @@ TOPIC_SECTIONS = {
     "frame.list": (LISTS,),
     "picker.color": (COLORS,),
     **{k: (OBJECTS, EDIT, TOOLS) for k in ("kind.line", "kind.rect", "kind.circle", "kind.polygon", "kind.text",
-                                           "kind.bitmap", "kind.photo", "kind.gif", "kind.group",
+                                           "kind.bitmap", "kind.photo", "kind.gif", "kind.group", "kind.qr",
                                            "selection.several")},
 }
 # Boxes of their own: their keys are in their foot and their help topic.
 EXCLUDED_TOPICS = {"title.menu", "picker.playback", "picker.photo", "obj.recolor", "picker.recolor",
                    "picker.outline", "picker.text", "picker.screen", "picker.dither", "picker.font",
-                   "picker.gradient", "dialog.files", "dialog.preferences", "box.working", "dialog.about"}
+                   "picker.gradient", "dialog.files", "dialog.preferences", "box.working", "dialog.about", "box.qr"}
 
 
 def hint_sources():
@@ -215,7 +215,7 @@ MODULE_SOURCES = {
     DRAWING: ["editor/tools/pencil.py", "editor/tools/fill.py", "editor/editor.py", "editor/keypointer.py"],
     PIXELS: ["editor/tools/marquee.py", "editor/editor.py"],
     POLYGON: ["editor/tools/polygon.py"],
-    TYPING: ["editor/tools/text.py"],
+    TYPING: ["editor/tools/text.py", "editor/textedit.py"],
     FRAMES: ["editor/gifedit.py", "app/app.py", "editor/editor.py"],
     LISTS: ["editor/dialogs/slides.py"],
     MENUS: ["ui/menu.py", "editor/menus.py", "app/menubar.py"],

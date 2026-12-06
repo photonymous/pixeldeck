@@ -12,7 +12,7 @@ from typing import Callable
 
 from ..doc import pdeck
 from ..doc.objects import Bitmap
-from ..doc.objects.base import ARROWS, DASHES, DITHER, FILL, GIF, TEXT, TEXT_INK, WIDTH
+from ..doc.objects.base import ARROWS, DASHES, DITHER, FILL, GIF, INK, TEXT, TEXT_INK, WIDTH
 from ..doc.style import NO_COLOR, visible
 from ..edit import clipboard, ops, rotation
 from ..pixels.geom import clip
@@ -446,7 +446,7 @@ class ObjectOps:
             return one_color("TEXT COLOR", self.shown_color({TEXT_INK}, "ink"),
                              *self.restyling(TEXT_INK, lambda col: {"ink": col}), of=of + ("text",))
         kinds = {type(o).TYPE for o in objs if FILL in o.props()}
-        ink = self.shown_color({WIDTH, TEXT_INK}, "ink")
+        ink = self.shown_color({WIDTH, TEXT_INK, INK}, "ink")
         if kinds:
             fill, kind = self.shown_color({FILL}, "fill"), kinds.pop() if len(kinds) == 1 else "rect"
 

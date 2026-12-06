@@ -41,7 +41,7 @@ from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 # While the version starts with 0 nothing older is promised: an older format
 # is brought up to date by a step in UPGRADES where one is cheap, and
 # refused otherwise (SPECIFICATION.md, section 5).
-FORMAT = 3
+FORMAT = 4
 OLDEST = 1                             # the oldest format this program still reads
 EXTENSION = ".pdeck"
 
@@ -92,8 +92,15 @@ def _format_2(raw: dict) -> dict:
     return raw
 
 
+def _format_3(raw: dict) -> dict:
+    """The `deck.json` of format 3 as format 4 writes it: unchanged. Format
+    4 added an object kind, the QR code (`qr`). A deck of format 3 has none
+    and draws as it did."""
+    return raw
+
+
 # Format n: a function from its deck.json to format n + 1's.
-UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2}
+UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2, 3: _format_3}
 
 
 class DeckError(Exception):

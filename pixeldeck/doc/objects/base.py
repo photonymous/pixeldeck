@@ -34,6 +34,7 @@ BLENDED = "blended"          # its Interpolation can be Linear: blending gives i
                              # (a bitmap, a GIF, a photo in every color; not a photo in a palette)
 PHOTO = "photo"              # a photo: its colors can be chosen again, and it can become a bitmap
 POINTS = "points"            # its points and sides are edited, gone into (a polygon)
+QR = "qr"                    # a QR code: its text is edited in a box, and it has an error correction level
 
 KINDS: Dict[str, Type["Obj"]] = {}
 

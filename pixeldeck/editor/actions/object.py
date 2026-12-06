@@ -1,5 +1,6 @@
-from ...doc.objects.base import BLENDED, DITHER, FILL, FRAMES, GIF, INTERP, ORIGINAL_SIZE, PHOTO, POINTS, TEXT_INK, TEXT, WIDTH
+from ...doc.objects.base import BLENDED, DITHER, FILL, FRAMES, GIF, INTERP, ORIGINAL_SIZE, PHOTO, POINTS, QR, TEXT_INK, TEXT, WIDTH
 from ...edit import ops
+from ..qrbox import open_box
 from .registry import action, on_selection
 
 
@@ -80,6 +81,9 @@ action("obj.edit_points", "Edit &points", "Enter", needs=POINTS, run=lambda ed: 
 # Text: its color, font, scale and alignment are in the Text style box
 action("obj.edit_text", "Edit te&xt", "Enter", needs=TEXT, run=lambda ed: ed.edit_selected_text(),
        half_view=False)
+# A QR code: its text and error correction level, in the QR CODE box (editor/qrbox.py)
+action("obj.edit_qr", "Edit &QR code...", "Enter", needs=QR, applies=lambda ed: ed.session.selected_one(QR) is not None,
+       run=lambda ed: open_box(ed, ed.session.selected_one(QR)), half_view=False)
 def group_label(ed) -> str:
     objs = ed.session.selected()
     return "Un&group" if len(objs) == 1 and objs[0].members is not None else "&Group"

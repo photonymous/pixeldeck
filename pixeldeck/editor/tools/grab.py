@@ -30,7 +30,7 @@ from typing import NamedTuple, Optional
 
 import math
 
-from ...doc.objects.base import ORIGINAL_SIZE, TEXT
+from ...doc.objects.base import ORIGINAL_SIZE, QR, TEXT
 from ...pixels.geom import along_one_axis, further_out, in_proportion, limited_sides, with_sides_crossed
 from ...pixels.rotate import cos_sin
 from ...pixels.surface import AROUND
@@ -271,7 +271,7 @@ def snaps(obj) -> bool:
         return not obj.smooth
     if obj.ANY_SIZE:              # a photo takes any size up to its own
         return False
-    return ORIGINAL_SIZE in obj.props() and obj.interp != LINEAR
+    return bool({ORIGINAL_SIZE, QR} & obj.props()) and obj.interp != LINEAR
 
 
 def outline_color(obj):

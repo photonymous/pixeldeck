@@ -153,3 +153,4 @@ cannot_save_program_folder
 colors_kept_shape
 pick_text_color
 pick_gradient_interior
+qr_box

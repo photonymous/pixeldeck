@@ -10,7 +10,7 @@ from typing import Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
 from ..doc.deck import Slide
 from ..doc.objects import Group, Obj, Bitmap
-from ..doc.objects.base import (ARROWS, BLENDED, DASHES, FILL, FRAMES, GIF, INTERP, PHOTO, TEXT,
+from ..doc.objects.base import (ARROWS, BLENDED, DASHES, FILL, INK, FRAMES, GIF, INTERP, PHOTO, TEXT,
                                 TEXT_INK, WIDTH)
 from ..doc.objects.gif import MAX_SPEED, MIN_SPEED
 from ..doc.objects.text import next_step
@@ -236,7 +236,7 @@ def restyle_colors(slide: Slide, selection: Iterable[int], values: dict) -> Tupl
     or a text color, and the fill to every object that has an interior.
     Bitmaps and GIFs have none of these, and keep their colors."""
     last = None
-    for prop, name in ((WIDTH, "ink"), (TEXT_INK, "ink"), (FILL, "fill")):
+    for prop, name in ((WIDTH, "ink"), (TEXT_INK, "ink"), (INK, "ink"), (FILL, "fill")):
         if name in values:
             slide, got = restyle(slide, selection, prop, **{name: values[name]})
             last = got or last

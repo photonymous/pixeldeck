@@ -23,7 +23,7 @@ from typing import Optional, Tuple
 
 from ..doc.background import ColorBg
 from ..doc.objects import Text, raster_of
-from ..doc.objects.base import FRAMES, GIF, PHOTO, PIXELS, TEXT
+from ..doc.objects.base import FRAMES, GIF, PHOTO, PIXELS, QR, TEXT
 from ..doc.objects.gif import LOOK_MS
 from ..doc.render import render_around, render_slide
 from ..pixels.events import HELD_M, LEFT, RIGHT, Key, MouseDown, MouseMove, MouseUp, Wheel
@@ -49,6 +49,7 @@ from .keypointer import NUDGE_KEYS, KeyPointer
 from .objects import ObjectOps
 from .outline import outline_of
 from .pixelsel import PixelSelection
+from .qrbox import open_box
 from .readout import EMPTY_HINT, PENCIL_HINT_MS, Readout  # noqa: F401  (the tests read the two here)
 from .pickers.charmap import CharMap
 from .slides import SlideOps
@@ -330,6 +331,10 @@ class Editor(Layer):
             self.start_typing(obj, len(obj.text))
             if at is not None and not obj.is_rotated:
                 self.typing.clicked_in(*at, ev, double)
+            return True
+        if QR in props:
+            self.session.select({obj.id})
+            open_box(self, obj)
             return True
         if not ({GIF, PHOTO, PIXELS} & props):
             return False
@@ -799,7 +804,7 @@ class Editor(Layer):
         if self.editing is not None or self.tool.busy:
             return None
         objs = self.session.selected()
-        if len(objs) != 1 or not ({TEXT, GIF, PIXELS} & objs[0].props() or objs[0].EDITS_POINTS):
+        if len(objs) != 1 or not ({TEXT, GIF, PIXELS, QR} & objs[0].props() or objs[0].EDITS_POINTS):
             return None
         if self.tool.editing_points(self) is not None:
             return None                            # in it already

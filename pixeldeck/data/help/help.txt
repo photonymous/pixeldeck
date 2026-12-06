@@ -384,6 +384,10 @@ When using the Pencil or Floodfill tool, press X to swap the foreground (left bu
 == draw.new_sketch
 Starts a new sketch bitmap for your next Pencil stroke, sized to fit what you draw. Normally, Pencil strokes are added to the currently selected bitmap so they stay one object; New sketch deselects it so your next stroke begins a separate bitmap. Select any existing bitmap to draw into it again.
 
+== draw.new_qr
+also: barcode, link, url
+Opens the QR CODE box for a new QR code. Type or paste the text for the QR code, such as a URL or a short message. The QR code appears at the right of the current slide as soon as it has text, and the box opens beside it. A new QR code has one slide pixel per module; drag a corner handle to enlarge the QR code in whole-number multiples. Press Ctrl+Enter or click outside the box to keep the new QR code, or press Esc to cancel.
+
 == draw.tip
 also: brush size, pen size, pencil size
 Sets the size of the Pencil tip, a square 1, 2, 3, 5, 7, or 9 pixels across. The 2-pixel tip has no center pixel, so it covers a 2x2 square with the pixel under the pointer at its bottom-right corner. While using the Pencil tool, press + or - to adjust it. In the menu, press Space or click to select the highlighted size while keeping the menu open so you can test different sizes; press Enter or the size's number key to select it and close the menu. When the Select pixels Brush is active, this sets the independent Brush tip size instead. The pointer previews the exact tip size with a contrasting outline so it remains visible over any color.
@@ -464,6 +468,10 @@ Opens the Gradient box for the interiors of the selected rectangles, circles, an
 gray: Select a text object to edit its text.
 Enters text editing mode for the selected text object (press Enter, double-click it, or click the small Enter icon beside it). Click to position the cursor, Shift+click or drag to select characters, double-click to select a word, and triple-click to select the entire text.
 
+== obj.edit_qr
+gray: Select one QR code to edit it.
+Opens the QR CODE box for the selected QR code, where you can change its text and its error correction level. You can also press Enter, double-click the QR code, or click the small Enter icon beside it.
+
 == obj.edit_points
 also: vertices, corners, reshape, move a point, move a vertex
 gray: Select one polygon to edit its points.
@@ -526,6 +534,14 @@ name: Progress box
 also: progress, working, busy, wait, slow, large picture
 Displays progress while Pixel Deck brings in (imports or pastes) a large image (such as a multi-megapixel photograph), tracking file reading, color analysis, and resizing. It appears only if the operation takes longer than a third of a second, so most imports do not show it. Once processing finishes, the PICTURE box opens or the image is placed directly on the slide. Press Esc to cancel without adding the image.
 keys: Esc:cancel
+
+== box.qr
+title: QR CODE
+Edits the text of a QR code, and the QR code on the slide changes as you type. Enter starts a new line, and a long line wraps at a space near the edge of the box.
+Click to position the cursor, Shift+click or drag to select characters, double-click to select a word, and triple-click to select the entire text. Ctrl+A selects the entire text. Ctrl+X, Ctrl+C and Ctrl+V cut, copy and paste the selected characters. Ctrl+Z and Ctrl+Y undo and redo your changes one word at a time. If pasted text does not fit, nothing is pasted and a message says so.
+The line under the text shows how many bytes the text uses, how many bytes fit at the current level, and the QR code version. Press Tab to move to Error correction, and press Left or Right to choose a level. The level sets how much of the QR code can be damaged or covered while a scanner can still read it: about 7% for L, 15% for M, 25% for Q and 30% for H. A higher level makes a larger QR code that holds less text. You cannot choose a level that is too small for the text. Press Tab again to return to the text.
+Press Ctrl+Enter or click outside the box to keep the change as one undo step, or press Esc to cancel the change. Deleting all of the text deletes the QR code.
+keys: Ctrl+Enter:ok | Tab:next | Esc:cancel
 
 == obj.edit_frames
 also: make a gif, animate, animation, frames
@@ -673,6 +689,15 @@ A photo set to auto uses its detected source palette without averaging or dither
 Drag a corner handle to resize a photo to any size up to its original dimensions while keeping its proportions, or drag a side handle to move that edge independently; hold Ctrl to stretch freely. Beyond its original size, resizing snaps to whole-number multiples (2x, 3x, and so on) unless the photo is set to full with Linear interpolation.
 You cannot draw directly on a photo. Selecting Pencil or Floodfill while a photo is selected prompts you to convert it to a bitmap first; the converted bitmap looks identical, but its palette can no longer be changed and resizing no longer re-dithers it (Ctrl+Z undoes the conversion). Use Edit > Copy as bitmap to copy it as a bitmap while keeping the original photo intact. A photo's colors are never added to the color chooser's swatches.
 keys: Drag:move | Arrows:move 1 px | Enter:photo colors | ] [:raise/lower | Del:delete | Right-click:menu
+
+== kind.qr
+name: QR code object
+also: barcode, link, url
+title: QR CODE
+A QR code that holds text, such as a URL or a short message, stored as UTF-8 in byte mode. It uses the smallest QR code version that holds the text at its error correction level. Press Enter or double-click the QR code to edit its text and level in the QR CODE box.
+Each module is a square of whole slide pixels. Dragging a corner handle resizes the QR code in whole-number multiples of one slide pixel per module. The object includes the quiet zone of 4 modules that scanners need around the code. Hold Ctrl to resize the QR code freely, which can make it hard to scan. A QR code rotates only in quarter rotations.
+Press C to choose the colors of the QR code. DARK COLOR sets the dark modules, and LIGHT COLOR sets the light modules and the quiet zone. Choose No color to make the light modules and the quiet zone transparent. A QR code scans best with dark modules on a light background.
+keys: Drag:move | Arrows:move 1 px | Enter:edit | Double-click:edit | C:colors | ] [:raise/lower | Del:delete | Right-click:menu
 
 == obj.photo_colors
 gray: Select one photo to adjust its colors.

@@ -29,6 +29,7 @@ from ....doc.style import rgba
 from ....ui import theme as T
 
 SHAPE_TITLES = ("OUTLINE COLOR", "INTERIOR COLOR")
+QR_TITLES = ("DARK COLOR", "LIGHT COLOR")          # a QR code's modules, and its quiet zone with the light ones
 
 
 def _nothing(*_chosen) -> None:
@@ -60,8 +61,9 @@ def one_color(title: str, color, apply: Optional[Callable] = None, done: Optiona
 
 def shape_colors(kind: str, outline, interior, which: int, apply: Optional[Callable] = None,
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None, **kw) -> Target:
-    """A rectangle's, circle's or closed polygon's outline and interior."""
-    return Target("shape", [outline, interior], SHAPE_TITLES, which, kind, apply or _nothing, done or _nothing,
+    """A rectangle's, circle's or closed polygon's outline and interior, or
+    a QR code's dark and light colors."""
+    return Target("shape", [outline, interior], QR_TITLES if kind == "qr" else SHAPE_TITLES, which, kind, apply or _nothing, done or _nothing,
                   cancel or _nothing, **kw)
 
 

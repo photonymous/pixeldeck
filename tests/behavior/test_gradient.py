@@ -204,7 +204,7 @@ def test_an_interior_gradient_is_saved_and_read_back():
     data = pdeck.dumps(d.session.deck)
     assert pdeck.loads(data) == d.session.deck
     raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
-    assert raw["format"] == pdeck.FORMAT == 3
+    assert raw["format"] == pdeck.FORMAT >= 3
     styles = [o["style"] for s in raw["slides"] for o in s["objects"] if "style" in o]
     assert sum("gradient" in st for st in styles) == 1          # written only where it is set
     saved = [st["gradient"] for st in styles if "gradient" in st][0]

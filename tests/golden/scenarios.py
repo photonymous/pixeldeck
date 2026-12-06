@@ -1566,3 +1566,14 @@ def _():
     d = Driver().open_sample(4)
     d.click(*d.pixel_of("title")).move(100, 30)
     return d.key("c").move(60, 170)
+
+
+@golden("qr_box")
+def _():
+    # Tools > New QR code...: a URL and a line of sales copy pasted into the
+    # QR CODE box, the copy wrapped at a space and its last word selected.
+    # The code appears at the right of the slide, and the box opens clear of it.
+    d = Driver().open_sample(5)
+    d.app.platform.put_clipboard_text("https://example.com/sale\nSpring sale: 30% off every deck template until Friday.")
+    d.key("Alt+t", "o", "Ctrl+v")
+    return d.key(*["Shift+Left"] * 7).move(300, 170)

@@ -3,6 +3,12 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- Tools > New QR code... makes a QR code from typed or pasted text.
+- The deck file format is now version 4, which adds QR codes. Decks
+  saved by this version do not open in 0.3.0 or earlier.
+
 ## 0.3.0 (December 6, 2026)
 
 - Added screenshots to the README and tweaked its text.

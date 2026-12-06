@@ -400,17 +400,19 @@ the new form, in the style's `gradient` key with the same `colors`,
 `bands`, `angle`, `smooth` and `dither`. The key is written only when the interior
 has a gradient. The style's `fill` then holds the gradient's first color.
 
-The format version is 3. Format 1 is the first public format, which
+The format version is 4. Format 1 is the first public format, which
 version 0.1.0 writes. Format 2 renamed three keys: a photo's `bits` of 17
 (every color) and 18 (the palette that the picture was drawn in) became
 `palette`, a group's `children` became `members`, and a background
 image's `source` became `file`. Format 2 also stopped writing a bitmap's
 `src_w` and `src_h`, which no version reads. Format 3 added the new form
 of gradient: a gradient background's `colors`, `angle`, `smooth` and
-`dither`, and a style's `gradient`. A deck of format 1 or 2 is upgraded as it is read
-(`pdeck.UPGRADES`); a deck of format 2 needs no change. A deck saved in
-format 2 does not open in version 0.1.0, and a deck saved in format 3
-does not open in versions 0.1.0 and 0.2.0.
+`dither`, and a style's `gradient`. Format 4 added the QR code, an
+object of the kind `qr`. A deck of format 1, 2 or 3 is upgraded as it is
+read (`pdeck.UPGRADES`); a deck of format 2 or 3 needs no change. A deck
+saved in format 2 does not open in version 0.1.0, a deck saved in format
+3 does not open in versions 0.1.0 and 0.2.0, and a deck saved in format 4
+does not open in versions 0.3.0 and earlier.
 
 The number increases whenever the file format changes, so that no
 version of the program misreads a deck. While Pixel Deck's version number
@@ -541,6 +543,7 @@ either mode.
 | Bitmap | Pencil tool (a sketch), Import (a PNG or a one-frame GIF), a paste from another program (with few colors, or with transparency: section 9), Copy as bitmap, Select pixels | Its own pixels, in any colors, transparent where clear | Nearest neighbor: becomes blockier (or Linear, section 9). Scaled by whole multiples or whole fractions of its native size (section 9) |
 | Photo | Import (a JPEG), or a picture with many colors that is imported or pasted (section 9) | The picture as it was imported (no larger than a slide) and its palette settings: bits (or `auto`, the palette it was drawn in), black and white, and dithering | Made smaller: averaged, then dithered at the displayed size. Made bigger: dithered at its native size, then enlarged by nearest neighbor in whole multiples. At `auto`, never averaged or dithered: each pixel is a color from its palette. Always Nearest with a palette; Linear only at `full`. Section 9 |
 | GIF | Import, or a paste (an animated GIF) | The original file, played frame by frame; once edited, its own frames and their times | Nearest neighbor (or Linear), by whole multiples or whole fractions of its native size |
+| QR code | Tools > New QR code... (section 9.3) | Its text, its error correction level (`level`: `L`, `M`, `Q` or `H`) and its style's `ink` (the dark modules) and `fill` (the light modules and the quiet zone, or none for transparent) | Nearest neighbor, by whole multiples of one slide pixel per module. Rotates by quarter rotations only |
 | Group | Edit > Group | Its members, each stored as its own kind | Each member keeps its position and its share of the group's box |
 
 There is no anti-aliasing in any rasterization. Only pictures set to
@@ -3384,6 +3387,52 @@ trying speeds would mean reopening the menu for every step (section
   without the box.
 - Hint lines: `↑↓:row ←→:choose`, `+ -:speed Enter:ok`, `Esc:cancel ?:help`.
 - Screens: `pick_playback`, `pick_playback_held`.
+
+### 9.3 QR codes
+
+Tools > New QR c**o**de... opens the `QR CODE` box for a new QR code.
+Object > Edit **Q**R code... opens the box for the selected QR code, and
+so do `Enter`, a double-click on the QR code and the `↵` mark.
+
+- **The code:** the text is stored as UTF-8 in byte mode. The QR code
+  uses the smallest version (1 to 40) that holds the text at the chosen
+  error correction level: L, M, Q or H. A scanner can still read a QR
+  code with about 7%, 15%, 25% or 30% of it damaged or covered, at L, M,
+  Q and H respectively. The mask is chosen by the standard's penalty
+  rules, scored as libqrencode scores them, so that a QR code matches
+  the code that `qrencode -8` makes for the same text and level
+  (`tests/unit/test_qr.py`).
+- **A new QR code** is level M, black on white and at 1x: one slide pixel
+  per module. Its corner handles enlarge it. Its right edge is 8 slide
+  pixels from the slide's right edge and its middle is halfway down. The
+  box opens clear of the square of 64 slide pixels there.
+- **On the slide:** the object includes the quiet zone of 4 modules.
+  Resizing snaps to whole multiples of one slide pixel per module unless
+  `Ctrl` is held. Rotating the QR code snaps to quarter rotations. `C`
+  opens the color chooser with two colors: `DARK COLOR` sets the dark
+  modules, and `LIGHT COLOR` sets the light modules and the quiet zone.
+  The light color may be No color. When the text changes, the QR code
+  keeps its module size, and its middle stays where it was.
+- **The box:** a text area 39 characters wide and 8 lines high, which
+  scrolls. A long line wraps after its last space within 39 characters,
+  or after 39 characters if it has no space there. Editing works as it
+  does in a text object (section 7): the cursor keys, `Ctrl` with the
+  arrows, selecting with `Shift` and the mouse, double-clicks and
+  triple-clicks, and undo and redo one word at a time. `Enter` starts a
+  new line, and every other character is typed, including `?`. `Ctrl+A`
+  selects the entire text, and `Ctrl+X`, `Ctrl+C` and `Ctrl+V` cut, copy
+  and paste the selected characters. The line under the text shows the
+  bytes used, the bytes that fit at the current level and the version.
+- **The level:** `Tab` moves to Error correction, where `Left` and
+  `Right` choose L, M, Q or H, and `Tab` moves back to the text. A level
+  that cannot hold the text cannot be chosen. A typed character that
+  does not fit is refused. A paste that does not fit is refused, and a
+  `CANNOT PASTE` message says why.
+- **Live:** the QR code on the slide follows each change. `Ctrl+Enter`,
+  or a click outside the box, keeps the change as one undo step. `Esc`
+  returns the QR code to what it was. Deleting all of the text deletes
+  the QR code, and a new QR code is created only when it has text.
+- Hint line: `Ctrl+Enter:ok Tab:next Esc:cancel`.
 
 ## 10. Slides and presenting
 
