@@ -38,7 +38,6 @@ action("pixels.fill", "&Fill with color...", "C",
        applies=lambda ed: ed.marquee_region() is not None and ed.pixels.picture() is not None,
        run=lambda ed: ed.objects.pick_pixels_color(), half_view=False, on_pixels=True)
 
-action("draw.new_sketch", "&New sketch", "N", run=lambda ed: ed.new_sketch(), while_sketching=True, half_view=False)
 action("draw.new_qr", "New QR c&ode...", run=lambda ed: open_box(ed), half_view=False)
 # + and - are the pencil's own keys (tools/pencil.py), and the Brush's of
 # Select pixels (tools/marquee.py); here they are only shown. The sizes are

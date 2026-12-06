@@ -266,7 +266,7 @@ bottom.
   drag cancels the drag and then does what File > Quit does (section
   11.5).
 - **Single keys act directly:** the tool keys `S L R I G P F T`, the Select
-  pixels shapes `Q O B U A` (section 6), `N` for a new sketch, `C` for the
+  pixels shapes `Q O B U A` (section 6), `C` for the
   color chooser (section 8.1), `[ ] { }` for object order, `,` `.` for a GIF's previous
   and next frame (section 9.1), and holding `Space` for the preview
   (above). Holding `M` and pressing `H` or `V` switches Mirror's Horizontal or Vertical setting, and `M+C` returns the folds to the middle (section 6). Fullscreen is `F11`, the usual key; a bare `F` does not toggle
@@ -1529,8 +1529,9 @@ do not count as another key, because `Ctrl` with one of them is a
 whatever its origin: a sketch (a bitmap the Pencil made, section 5.1), an
 imported PNG, or a paste. With no bitmap selected, a stroke starts a new
 sketch, a bitmap just large enough to hold the stroke, which is then
-selected so that the next stroke is added to it. Tools > **N**ew sketch
-(`N`) starts a fresh sketch. Each stroke is one undo step.
+selected so that the next stroke is added to it. To start a separate
+sketch, press `Esc` twice to deselect the bitmap, then press `P`. Each
+stroke is one undo step.
 
 **Strokes without doubled corners.** With the 1x1 tip, wherever three
 pixels of a freehand stroke form an "L" (the first and the last touching
@@ -3859,7 +3860,6 @@ enabled (section 6).
 | **P**encil | `P` |
 | **F**lood fill | `F` |
 | **T**ext | `T` |
-| **N**ew sketch | `N` |
 | Tip si**z**e ▸ (`+ -`) | **1** px, **2** px, **3** px, **5** px, **7** px, **9** px, each with a drawn sample |
 | **M**irror ▸ | **H**orizontal `M+H`, **V**ertical `M+V`, **C**enter `M+C` (section 6) |
 | Til**e**d | |

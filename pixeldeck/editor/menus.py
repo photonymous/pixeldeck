@@ -49,7 +49,7 @@ BAR = {
               "slide.title", "slide.background", "slide.transition", SEP,
               "slide.next", "slide.previous", "slide.list", SEP, "slide.preview", "slide.present",
               "slide.present_here"],
-    "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_sketch", "draw.new_qr", "draw.tip", "draw.mirror", "draw.tiled",
+    "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_qr", "draw.tip", "draw.mirror", "draw.tiled",
                                                   SEP, "draw.colors", "draw.swap"],
 }
 

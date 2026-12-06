@@ -128,11 +128,11 @@ def test_5_a_row_of_rectangles_each_its_own_object_the_fill_changed_for_the_next
     assert objs[2].style.fill != objs[1].style.fill and objs[0].style == objs[1].style
 
 
-def test_5_pencil_strokes_build_one_sketch_and_n_starts_another():
+def test_5_pencil_strokes_build_one_sketch_and_esc_esc_p_starts_another():
     d = Driver().key("p")
     d.drag((20, 100), (40, 110)).drag((50, 100), (70, 120))
     assert len(d.session.slide.objects) == 1
-    d.key("n").drag((200, 100), (220, 110))
+    d.key("Esc", "Esc", "p").drag((200, 100), (220, 110))
     assert len(d.session.slide.objects) == 2
 
 

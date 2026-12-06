@@ -70,10 +70,10 @@ def test_2_3_a_bigger_tip_and_a_straight_line_are_drawn_as_before():
     d = Driver().open_sample(0)
     d.key("p", "+").click(100, 100)                          # 2x2: the pixel pointed at, and those
     assert drawn(d) == {(99, 99), (100, 99), (99, 100), (100, 100)}         # above and left of it
-    d.key("n", "+")                                          # 3x3
+    d.key("Esc", "Esc", "p", "+")                            # a new sketch, 3x3
     stairs(d)
     assert len(drawn(d)) == 4 * 4 + 1 + 4                   # each step of the 3x3 square, all of it
-    d.key("n", "-", "-").click(100, 100).click(110, 103, shift=True)
+    d.key("Esc", "Esc", "p", "-", "-").click(100, 100).click(110, 103, shift=True)
     assert len(drawn(d)) == 11                               # Shift+click: a straight line, every pixel
 
 
@@ -729,7 +729,7 @@ def test_space_does_nothing_on_a_command_a_submenu_or_a_gray_entry():
     down_to(d, "draw.tip")                                     # a submenu: Space does not open it
     d.key("Space")
     assert d.app.stack.top.levels == [root]
-    down_to(d, "draw.new_sketch")                              # a command: Space does not run it
+    down_to(d, "draw.new_qr")                                  # a command: Space does not run it
     d.key("Space")
     assert d.session.tool == "select" and d.app.stack.top.levels == [root]
 

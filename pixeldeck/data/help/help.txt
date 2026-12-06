@@ -317,7 +317,7 @@ When the polygon is finished, it is selected and the Select tool becomes active,
 
 == tool.pencil
 also: eraser, erase, rubber, brush, freehand, draw, paint, eyedropper, pick color, pixel perfect
-Draws freehand with the foreground color using the left mouse button and the background color using the right button. Strokes are drawn into the selected bitmap (an imported image, pasted bitmap, or Pencil sketch) so multiple strokes stay in one object; use Tools > New sketch (N) or draw a line or shape to start a separate sketch.
+Draws freehand with the foreground color using the left mouse button and the background color using the right button. Strokes are drawn into the selected bitmap (an imported image, pasted bitmap, or Pencil sketch) so multiple strokes stay in one object. To start a separate sketch, press Esc twice to deselect the bitmap, then press P, or draw a line or shape first.
 Drag any edge or corner of the bitmap's dashed border to resize its canvas without stretching existing pixels. At 1x zoom, the border overlaps the bitmap's outermost pixels; zoom in if you need to start a stroke on those edge pixels (when zoomed in, the border sits only on the outer edge).
 A fully transparent color erases pixels. The background color starts transparent, so right-click erases until you choose a different background color or interior color. Press X to swap the two colors; the cursor tip always previews the foreground color.
 Ctrl+click samples the color under the pointer as the foreground color, and Ctrl+right-click samples it as the background color. This samples the visible color rendered on the slide, including any overlapping objects or background. Holding Ctrl switches the pointer to an eyedropper when the mouse moves or after half a second. If you press another key with Ctrl, such as Z for undo, the pointer stays the same until you release Ctrl.
@@ -380,9 +380,6 @@ Check Keep open (K) to leave the chooser open while you work on the slide. See t
 == draw.swap
 gray: Choose the Pencil or Floodfill tool to swap the drawing colors.
 When using the Pencil or Floodfill tool, press X to swap the foreground (left button) and background (right button) drawing colors. The Pencil cursor tip updates immediately to show the foreground color, displaying a small checkerboard when fully transparent so the cursor remains visible.
-
-== draw.new_sketch
-Starts a new sketch bitmap for your next Pencil stroke, sized to fit what you draw. Normally, Pencil strokes are added to the currently selected bitmap so they stay one object; New sketch deselects it so your next stroke begins a separate bitmap. Select any existing bitmap to draw into it again.
 
 == draw.new_qr
 also: barcode, link, url
@@ -780,7 +777,7 @@ Add, duplicate, remove, and reorder slides; set titles, backgrounds, and transit
 
 == menu.Tools
 title: TOOLS MENU
-Contains Select objects, Select pixels (rectangle, lasso, brush, or by color), and the drawing tools, followed by New sketch, Pencil tip size, Mirror, Tiled, and the foreground/background drawing colors (used by both Pencil and Floodfill).
+Contains Select objects, Select pixels (rectangle, lasso, brush, or by color), and the drawing tools, followed by New QR code, Pencil tip size, Mirror, Tiled, and the foreground/background drawing colors (used by both Pencil and Floodfill).
 
 == menu.Object
 title: OBJECT MENU
@@ -966,7 +963,6 @@ TOOLS
 - P: pencil
 - F: floodfill
 - T: text
-- N: new sketch
 - M+H: mirror horizontally, on or off (hold M, then press H)
 - M+V: mirror vertically, on or off (hold M, then press V)
 - M+C: return the mirror axes to the center (hold M, then press C)

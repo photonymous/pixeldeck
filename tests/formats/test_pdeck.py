@@ -14,7 +14,7 @@ from pixeldeck.doc import pdeck
 from pixeldeck.doc.assets import Asset
 from pixeldeck.doc.background import ColorBg, DitherBg, GradientBg, ImageBg
 from pixeldeck.doc.deck import TRANSITION_NAMES, Deck, Slide
-from pixeldeck.doc.objects import Ellipse, Gif, Group, Line, Bitmap, Photo, Polygon, Rect, Text
+from pixeldeck.doc.objects import Ellipse, Gif, Group, Line, Bitmap, Photo, Polygon, QrCode, Rect, Text
 from pixeldeck.doc.objects.gif import Frames
 from pixeldeck.doc.objects.mirroring import Mirroring
 from pixeldeck.doc.objects.rotatable import regrown, upright_at
@@ -113,10 +113,14 @@ def every_option(asset, nid: int):
         Polygon(((0, 0), (9, 3), (4, 8)), st, False, ids()).rotated(30, 4, 4),
         Rect(20, 4, 9, 6, st.with_(gradient=ramp), ids()),
     ]
+    codes = [                                       # resized freely (as with Ctrl), and at 1x
+        QrCode(200, 10, 58, 87, "Hé ♥ https://example.com", "H", ids(), Style(ink=(0, 0, 90, 255), fill=None), 90, True),
+        QrCode(260, 10, 29, 29, "plain", id=ids()),
+    ]
     title = Text(5, 60, "Two\nlines", "lcd", 2, 3, st, ids(), 33, True, "center", True, 2)
     inner = Group((Text(0, 90, "Inner", "tiny4x6", id=ids()), Rect(0, 100, 9, 9, st, ids())), ids())
     group = Group((Line(0, 80, 9, 89, st, ids()), inner, replace(pinned[0], id=ids())), ids())
-    first = Slide(tuple(pictures + pinned + photos + shapes) + (title, group),
+    first = Slide(tuple(pictures + pinned + photos + shapes + codes) + (title, group),
                   ImageBg(asset, FOLDER + "/pictures/slime.gif"), "wipe left", title.id, False)
     others = (Slide((), DitherBg((1, 2, 3), (4, 5, 6), "d8"), "dissolve"),
               Slide((), GradientBg(((0, (9, 9, 9)), (90, (200, 0, 0)), (179, (0, 0, 0))), 5)),

@@ -225,7 +225,7 @@ class Editor(Layer):
 
     def keeps_sketching(self, ev: Key) -> bool:
         """Does this key leave the pencil's drawing as it is? The keys of the
-        actions that do (the drawing colors, a new sketch)."""
+        actions that do (the drawing colors)."""
         name = self.key_action(ev)
         if name is None:
             # The menu bar leaves it so: the command chosen there decides
@@ -1094,12 +1094,6 @@ class Editor(Layer):
             was, now = SHAPE[old], SHAPE[shape]
             if was.by_color and now.by_color and not self.tools["marquee"].busy:
                 self.pixels.regathered(now.contiguous)
-
-    def new_sketch(self) -> None:
-        """Tools > New sketch: the pencil, with nothing selected, so the next
-        stroke starts a sketch of its own."""
-        self.set_tool("pencil")
-        self.session.select(())
 
     def brushing(self) -> bool:
         """Is Select pixels' Brush in hand? Then + and - and Tools > Tip

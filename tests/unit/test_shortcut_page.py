@@ -163,7 +163,7 @@ ACTION_SECTIONS = {
     "file.fullscreen": (ANYWHERE,), "file.title_menu": (ANYWHERE,), "edit.screenshot": (ANYWHERE,),
     "edit.char_map": (TYPING,), "obj.group": (EDIT, OBJECTS),
     "draw.colors": (DRAWING,), "draw.swap": (DRAWING,), "draw.tip": (DRAWING, PIXELS),
-    "draw.new_sketch": (TOOLS,), "mirror.across": (TOOLS,), "mirror.down": (TOOLS,),
+    "mirror.across": (TOOLS,), "mirror.down": (TOOLS,),
     "mirror.center": (TOOLS,),
 }
 PREFIX_SECTIONS = {

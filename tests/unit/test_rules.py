@@ -201,7 +201,7 @@ def test_which_actions_leave_typing_and_drawing_alone_is_a_decision():
     frames = {"frame.next", "frame.previous", "frame.play", "frame.hold", "frame.onion", "frame.add", "frame.remove", "frame.earlier",
               "frame.later", "frame.time", "frame.list", "list.frame_add", "list.frame_remove",
               "list.frame_time", "list.frame_time_all", "list.frame_backdrop"}  # a GIF's editing goes on
-    assert sketching == ({"draw.new_sketch", "draw.tip", "draw.colors", "draw.swap",
+    assert sketching == ({"draw.tip", "draw.colors", "draw.swap",
                           "draw.mirror", "mirror.across", "mirror.down", "mirror.center", "draw.tiled",   # the drawing aids
                           "obj.recolor",                  # a GIF's colors, replaced while it is edited
                           "slide.preview"}                # the slide as presented, a look and no more

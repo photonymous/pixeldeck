@@ -1197,7 +1197,7 @@ def test_plus_and_minus_change_the_pencil_tip_and_the_draw_menu_shows_them():
 
 
 # -- Pencil: sketches ---------------------------------------------------------------------------
-def test_pencil_strokes_join_the_selected_sketch_until_new_sketch():
+def test_pencil_strokes_join_the_selected_sketch_until_it_is_deselected():
     d = Driver().open_sample(0)
     slide = lambda: d.session.deck.slides[0]
     n = len(slide().objects)
@@ -1207,7 +1207,7 @@ def test_pencil_strokes_join_the_selected_sketch_until_new_sketch():
     assert sketch.box() == (40, 100, 51, 31) and d.session.selection == {sketch.id}
     d.key("Ctrl+z")
     assert slide().objects[-1].box() == (40, 100, 21, 11)       # undo: one stroke at a time
-    d.key("Ctrl+y", "n")                                        # New sketch
+    d.key("Ctrl+y", "Esc", "Esc", "p")                          # deselected: a new sketch
     d.drag((150, 50), (160, 60))
     assert len(slide().objects) == n + 2
     d.key("s").click(40, 100).key("p")                          # select the first again, by a pixel of its own: it grows

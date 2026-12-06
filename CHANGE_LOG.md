@@ -6,6 +6,7 @@ messages have the details.
 ## Unreleased
 
 - Tools > New QR code... makes a QR code from typed or pasted text.
+- Removed Tools > New sketch (N) since it was redundant.
 - The deck file format is now version 4, which adds QR codes. Decks
   saved by this version do not open in 0.3.0 or earlier.
 

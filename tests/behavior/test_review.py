@@ -726,7 +726,7 @@ def test_b3_the_right_button_erases_from_the_first_stroke():
     pic = d.session.selected()[0]
     assert [pic.image().pixel(x, 0)[3] for x in (4, 5, 10, 11)] == [255, 0, 0, 255]
     assert pic.box() == (20, 25, 21, 1) and top(d) == "Editor"       # nothing grew; no menu opened
-    d.key("n").down(60, 60, button=3).up(60, 60, button=3)
+    d.key("Esc", "Esc", "p").down(60, 60, button=3).up(60, 60, button=3)
     assert len(d.session.slide.objects) == 1                         # erasing nothing makes nothing
 
 
@@ -880,7 +880,7 @@ def test_b4_shift_click_with_the_pencil_draws_a_straight_line_from_the_last_stro
 
 def test_b4_with_no_stroke_before_it_in_this_sketch_shift_click_is_a_dot():
     d = Driver()
-    d.key("p").drag((20, 20), (30, 20)).key("n")
+    d.key("p").drag((20, 20), (30, 20)).key("Esc", "Esc", "p")
     d.down(60, 60, shift=True).up(60, 60)
     assert d.session.selected()[0].box() == (60, 60, 1, 1)
 
@@ -977,7 +977,7 @@ def test_b1_fill_is_gray_and_f_does_nothing_without_a_bitmap():
 
 def test_b1_fill_keeps_to_bitmaps_and_gives_way_to_select_when_none_is_left():
     d = a_ring()
-    d.key("n").drag((100, 100), (110, 100))              # a second sketch, selected
+    d.key("Esc", "Esc", "p").drag((100, 100), (110, 100))   # a second sketch, selected
     d.key("f").click(41, 41)                             # another bitmap: it is selected, and Floodfill stays
     assert d.session.tool == "fill" and d.session.selected()[0].box() == (40, 40, 21, 21)
     d.click(4, 4)                                        # empty slide: nothing
