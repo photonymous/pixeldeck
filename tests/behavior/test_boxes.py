@@ -503,6 +503,25 @@ def test_at_alpha_0_the_rectangle_and_the_brightness_strip_are_grayed_out():
     assert colors()[0][:3] == (255, 0, 0)                      # the rectangle's top left, red again
 
 
+def test_at_brightness_0_the_rectangle_sets_the_brightness_to_the_maximum():
+    """Black shows no hue or saturation, so a change in the rectangle also
+    brightens the color fully. Any other brightness stays as it is."""
+    from pixeldeck.editor.pickers.color import hs_box
+    d = Driver().open_sample(4)
+    d.click(*d.pixel_of("rect")).key("c")
+    p = opened(d)
+    fx, fy, _fw, _fh = hs_box(*p.box[:2])
+    p.set_hsv(120, 255, 0)
+    d.click(fx + 2, fy)                                        # near red, at full saturation
+    assert p.hsv()[2] == 255 and max(p.color[:3]) == 255
+    p.set_hsv(120, 255, 0)
+    d.key("Right")                                             # the keys are on the rectangle
+    assert p.hsv() == (121, 255, 255)
+    p.set_hsv(120, 255, 40)
+    d.click(fx + 2, fy)
+    assert p.hsv()[2] == 40                                    # dark, not black: it stays dark
+
+
 def test_alpha_0_takes_a_color_away_and_clicks_go_through_it():
     d = Driver().open_sample(4)
     rect = d.obj("rect")

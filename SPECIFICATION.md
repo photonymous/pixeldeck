@@ -2204,7 +2204,9 @@ Object menu itself.
   brightness: a step that rounds to the same red, green and blue still
   moves the ring, and a gray (no hue) or black (no saturation either)
   keeps the previous values, so brightening black brings back the color
-  being mixed. These values are recalculated from the color when it is
+  being mixed. When the brightness is 0, a click, a drag or an arrow key
+  in the rectangle also sets the brightness to the maximum, because no hue
+  or saturation shows in black. These values are recalculated from the color when it is
   changed some other way (a typed value or hex code, a swatch, the
   eyedropper).
 - **A row of values**, R G B A, each 0 to 255 in a box under the

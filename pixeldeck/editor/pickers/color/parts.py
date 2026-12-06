@@ -28,13 +28,16 @@ class Dragged(Part):
 class HSField(Dragged):
     """The hue and saturation rectangle: Left and Right change the hue,
     Up and Down the saturation (16 at a time with Shift); a click or a drag
-    sets both, the edges reaching 0 and the most."""
+    sets both, the edges reaching 0 and the most. At brightness 0, a change
+    here also sets the brightness to the maximum, because no hue or
+    saturation shows in black."""
 
     name = "field"
     hints = (("←→", "hue"), ("↑↓", "saturation"))
 
     def key(self, ev) -> bool:
         h, s, v = self.picker.hsv()
+        v = v or 255
         step = 16 if ev.shift else 1
         if ev.key in ("Left", "Right"):
             self.picker.set_hsv(h + (step if ev.key == "Right" else -step), s, v)
@@ -46,7 +49,7 @@ class HSField(Dragged):
 
     def track(self, x: int, y: int) -> None:
         bx, by, _w, _h = hs_box(*self.picker.box[:2])
-        self.picker.set_hsv(hue_at(x - bx), level_at(y - by), self.picker.hsv()[2])
+        self.picker.set_hsv(hue_at(x - bx), level_at(y - by), self.picker.hsv()[2] or 255)
 
 
 class Strip(Dragged):

@@ -17,14 +17,16 @@ Key capabilities and features:
 
 - Import pictures and animated GIFs
 
+- Create QR codes with error correction, then edit their pixels to make custom QR codes
+
 - Present fullscreen with transitions
 
 - Export the deck as PNG files, a PDF, or a single .html page that plays in a browser
 
-- Automatic and configurable palettization (indexing) of colors for imported JPEGs.
+- Automatic and configurable palettization (indexing) of colors for imported JPEGs
 
 - Work almost entirely from the keyboard, including while you draw.
-  Press `?` at any time to explain whatever is on screen.
+  Press `?` at any time to explain whatever is on screen
 
 The screenshots below are of slides made in Pixel Deck.
 
