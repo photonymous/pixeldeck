@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.3.0 (December 6, 2026)
 
 - Added screenshots to the README and tweaked its text.
 - Improved the behavior / friendliness of the Text style box.
