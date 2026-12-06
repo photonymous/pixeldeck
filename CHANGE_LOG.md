@@ -6,7 +6,7 @@ messages have the details.
 ## Unreleased
 
 - Added screenshots to the README and tweaked its text.
-- Improved the behavior / friendliness of the the Text style box.
+- Improved the behavior / friendliness of the Text style box.
 - Fixed: the font picker, dragged partly off the screen, no longer draws
   part of its list at the other side of the screen.
 - Gradients have evenly spaced colors and an angle in steps of 15
@@ -15,9 +15,9 @@ messages have the details.
   smooth blend.
 - New Interior > Gradient... for rectangles, circles and closed polygons.
 - UI tweaks.
-- The Text tool's pointer is a bold T that leaves the clicked pixel
-  showing at its top-left corner.
-- The deck file format is now version 3, which adds the new gradients.
+- The Text tool's pointer is a bold T with a notched-out pixel
+  showing at its top-left corner indicating the click location.
+- The file format is now version 3, which adds the new gradients.
   This version opens decks saved by 0.1.0 and 0.2.0, and draws their
   gradients as they were saved. Decks saved by this version do not open
   in 0.2.0 or earlier.
