@@ -3,6 +3,10 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- Color chooser UI tweaks.
+
 ## 0.4.0 (December 7, 2026)
 
 - Tools > New QR code... makes a QR code from typed or pasted text.

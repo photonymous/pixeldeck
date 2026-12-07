@@ -121,7 +121,7 @@ def test_5_a_row_of_rectangles_each_its_own_object_the_fill_changed_for_the_next
     d = Driver().key("r")
     d.drag((20, 40), (50, 70)).key("r").drag((60, 40), (90, 70))
     assert len(d.session.slide.objects) == 2               # two gestures, two objects
-    d.key("Esc", "r", "Alt+o", "n", "c", "Left", "Enter")  # nothing selected: the next one's fill
+    d.key("Esc", "r", "Alt+o", "n", "c", "Right", "Enter")  # nothing selected: the next one's fill
     d.drag((100, 40), (130, 70))
     objs = d.session.slide.objects
     assert len(objs) == 3 and d.session.tool == "select"  # each finished shape: the Select tool

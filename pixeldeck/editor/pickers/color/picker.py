@@ -164,8 +164,12 @@ class ColorPicker(KeepOpen, Picker):
         return self._hsv
 
     def set_hsv(self, h: int, s: int, v: int) -> None:
-        """A new hue (0-360), saturation and brightness (0-255), each kept in range."""
+        """A new hue (0-360), saturation and brightness (0-255), each kept in range.
+        Values that are all as they were change nothing: a click on the
+        brightness strip where its knob already is leaves alpha 0 at 0."""
         hsv = (clamp(h, 0, 360), clamp(s, 0, 255), clamp(v, 0, 255))
+        if hsv == self.hsv():
+            return
         rgb = hsv_rgb(*hsv)
         self._hsv, self._hsv_rgb = hsv, rgb
         self.set_rgb(*rgb)

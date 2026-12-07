@@ -482,9 +482,9 @@ def test_o_i_the_sample_and_the_right_button_select_the_outline_or_the_interior_
     assert opened(d).which == 0                                # though the rectangle is filled
 
 
-def test_at_alpha_0_the_rectangle_and_the_brightness_strip_are_grayed_out():
+def test_at_alpha_0_the_rectangle_and_the_brightness_strip_show_the_checkerboard():
     """No color is not white: while A is 0 the rectangle and the brightness
-    strip are gray, and they take their colors back once A is raised."""
+    strip show the checkerboard, and they take their colors back once A is raised."""
     from pixeldeck.editor.pickers.color import HS_W, hs_box, strip_box
     d = Driver().key("g")
     d.click(200, 40).click(260, 50).click(240, 90).key("Enter")
@@ -497,7 +497,8 @@ def test_at_alpha_0_the_rectangle_and_the_brightness_strip_are_grayed_out():
         f = d.app.frame()
         return [f.get(fx + i, fy) for i in (0, HS_W // 3, 2 * HS_W // 3)] + [f.get(sx + 2, sy)]
 
-    assert all(max(px[:3]) - min(px[:3]) <= 8 for px in colors())   # grays only (tinted like the box)
+    f = d.app.frame()
+    assert colors()[0][:3] != (255, 0, 0) and f.get(fx, fy) != f.get(fx, fy + 2)   # red, half over the checkerboard
     d.key("Tab", "Tab", "Up")                                  # to alpha, raised to 1
     assert p.color[3] == 1
     assert colors()[0][:3] == (255, 0, 0)                      # the rectangle's top left, red again

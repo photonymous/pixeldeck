@@ -1053,7 +1053,7 @@ def test_the_right_button_selects_the_background_with_the_eyedropper_too_and_the
     from pixeldeck.editor.pickers.color import strip_box
     sx, sy, _sw, _sh = strip_box(*p.box[:2], 0)
     d.right_click(sx + 2, sy)                                  # right-click the top of brightness: background
-    assert p.which == 1 and p.hsv()[2] == 255 and max(p.held[1][:3]) == 255    # black, brightened
+    assert p.which == 1 and p.hsv()[2] == 255 and p.held[1][3] == 0   # the knob was there: still transparent
     d.key("Down")                                              # the keys now change the background's brightness
     d.key("Enter")
     assert d.session.style.ink == (254, 255, 255, 255)

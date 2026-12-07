@@ -68,17 +68,35 @@ def draw_sample(c, kind: str, x: int, y: int, outline, interior) -> None:
 _hs_pictures = {}
 
 
-def hs_picture(grayed: bool):
-    """The rectangle's colors at full brightness (or grayed out, as R, G and
-    B are at alpha 0), made once for each look."""
-    key = (grayed, T.BG)
+BLACK_HUES = 85           # how bright the rectangle's hues are drawn at brightness 0 (of 255)
+CLEAR_HUES = 128          # how strongly the hues are drawn over the checkerboard at alpha 0 (of 255)
+
+
+def shown(col, i: int, j: int, dark: bool, clear: bool) -> tuple:
+    """A color of the rectangle or the brightness strip at (i, j), as the
+    state of the color shows it: nearly black at brightness 0, and over the
+    checkerboard at alpha 0 (a darker one at both). The hues stay visible,
+    because a click there brings the brightness and the alpha back."""
+    if dark:
+        col = tuple(b * BLACK_HUES // 255 for b in col[:3])
+    if not clear:
+        return tuple(col[:3])
+    under = CHECKER[((i // 2) + (j // 2)) & 1]
+    if dark:
+        under = tuple(b // 3 for b in under)
+    return tuple((under[k] * (255 - CLEAR_HUES) + col[k] * CLEAR_HUES + 127) // 255 for k in range(3))
+
+
+def hs_picture(dark: bool, clear: bool):
+    """The rectangle's colors at full brightness, as `shown` draws them,
+    made once for each look."""
+    key = (dark, clear)
     if key not in _hs_pictures:
         data = bytearray()
         for j in range(HS_H):
             s = level_at(j)
             for i in range(HS_W):
-                col = hsv_rgb(hue_at(i), s, 255)
-                data += bytes(grayed_out(col)[:3] if grayed else col) + b"\xff"
+                data += bytes(shown(hsv_rgb(hue_at(i), s, 255), i, j, dark, clear)) + b"\xff"
         _hs_pictures[key] = Image(HS_W, HS_H, bytes(data))
     return _hs_pictures[key]
 
@@ -125,13 +143,6 @@ def draw_keep(c, box, on: bool, ink) -> None:
     label(c, x + KEEP_BOX + 3, y + 1, KEEP, ink)
 
 
-def grayed_out(col) -> tuple:
-    """A color of an R, G or B track while alpha is 0: its brightness as a
-    gray, mostly the box's own color, so the track reads as off."""
-    level = luma_int(*col[:3])
-    return tuple((level + 3 * b) // 4 for b in T.BG) + (255,)
-
-
 def knob(c, x: int, y: int, w: int) -> None:
     """A strip's knob: a white line across it in black, a pixel beyond each side."""
     c.fill_rect(x - 2, y - 1, w + 4, 3, T.BLACK)
@@ -142,10 +153,11 @@ def draw_hsv(c, x, y, rgba_, hsv, lit, clear) -> None:
     """The rectangle, its ring, and the brightness and alpha strips, in a
     chooser at (x, y). Each is framed yellow while it has the keys (`lit`,
     a part's name). `clear`: alpha 0, the color is no color, and the
-    rectangle and the brightness strip are grayed out."""
+    rectangle and the brightness strip are drawn over the checkerboard
+    (`shown`). At brightness 0 the rectangle is drawn nearly black."""
     h, s, v = hsv
     fx, fy, fw, fh = hs_box(x, y)
-    c.blit(hs_picture(clear), fx, fy)
+    c.blit(hs_picture(v == 0, clear), fx, fy)
     c.frame(fx - 1, fy - 1, fw + 2, fh + 2, T.HOT if lit == "field" else T.EDGE)
     rx, ry = fx + hue_column(h), fy + level_row(s)
     c.frame(rx - 2, ry - 2, 5, 5, T.BLACK)              # a ring, the color's own pixel left inside
@@ -153,7 +165,8 @@ def draw_hsv(c, x, y, rgba_, hsv, lit, clear) -> None:
     vx, vy, vw, vh = strip_box(x, y, 0)
     for j in range(vh):
         col = hsv_rgb(h, s, level_at(j))
-        c.hline(vx, vy + j, vw, grayed_out(col) if clear else col)
+        for i in range(vw):
+            c.put(vx + i, vy + j, shown(col, i, j, False, clear))
     c.frame(vx - 1, vy - 1, vw + 2, vh + 2, T.HOT if lit == "brightness" else T.EDGE)
     knob(c, vx, vy + level_row(v), vw)
     ax, ay, aw, ah = strip_box(x, y, 1)

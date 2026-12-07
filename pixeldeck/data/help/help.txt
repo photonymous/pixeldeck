@@ -846,7 +846,7 @@ name: No color
 also: none, transparent, see-through, clear, invisible
 The no color swatch (located after the A field in the color chooser) is fully transparent, drawing nothing and allowing clicks to pass through. Use it as an eraser with the Pencil to clear pixels, or on a shape to remove its outline or fill.
 Click the swatch to select no color, press Right from A in the value row and press Space, or press N anywhere in the chooser. When the chooser edits two colors, left-click sets the selected color to no color, and right-click selects the background or the interior and sets it to no color.
-No color is always red, green, blue, and alpha 0 (hex 000000 00). The color rectangle and strips stay at their previous positions, grayed out; dragging in them or raising alpha restores that color.
+No color is always red, green, blue, and alpha 0 (hex 000000 00). The color rectangle and strips stay at their previous positions and are shown over a checkerboard. Dragging in them or raising alpha restores that color.
 
 == picker.screen
 name: Eyedropper

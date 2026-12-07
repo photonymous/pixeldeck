@@ -2207,7 +2207,11 @@ Object menu itself.
   keeps the previous values, so brightening black brings back the color
   being mixed. When the brightness is 0, a click, a drag or an arrow key
   in the rectangle also sets the brightness to the maximum, because no hue
-  or saturation shows in black. These values are recalculated from the color when it is
+  or saturation shows in black. At brightness 0, the rectangle is drawn at
+  a third of its brightness (`BLACK_HUES`), so that it reads as black
+  while its hues still show. A click, a drag or an arrow key that leaves
+  the hue, saturation and brightness as they were changes nothing, so it
+  does not make a transparent color solid. These values are recalculated from the color when it is
   changed some other way (a typed value or hex code, a swatch, the
   eyedropper).
 - **A row of values**, R G B A, each 0 to 255 in a box under the
@@ -2410,9 +2414,10 @@ Object menu itself.
   shape's fill), it starts fully transparent, `# FFFFFF 00`, and `Enter`
   with nothing changed leaves the fill or outline as it was; a swatch or a
   red, green or blue value makes the color solid (the exception below).
-  While alpha is 0, the rectangle and the brightness strip are grayed out,
-  drawn in dark grays (light grays in Light mode), and the R, G and B
-  letters and numbers are dim, so that a transparent color never looks
+  While alpha is 0, the rectangle and the brightness strip show their
+  colors at half strength over the alpha strip's checkerboard
+  (`CLEAR_HUES`), over a darker checkerboard when the brightness is also
+  0, and the R, G and B letters and numbers are dim, so that a transparent color never looks
   like the white its numbers would produce. The ring and the knob stay
   where the color is, and the part that has the keys is yellow as usual.
   Screen: `pick_hollow_fill`.
