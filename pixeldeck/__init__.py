@@ -4,4 +4,4 @@
 `pixeldeck --version` prints it, File > About Pixel Deck shows it, and the
 installer and the update check compare it (`installer.py`)."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

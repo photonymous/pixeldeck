@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.4.0 (December 7, 2026)
 
 - Tools > New QR code... makes a QR code from typed or pasted text.
 - Removed Tools > New sketch (N) since it was redundant.
