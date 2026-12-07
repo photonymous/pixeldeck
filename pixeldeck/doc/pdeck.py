@@ -42,7 +42,7 @@ from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 # is brought up to date by a step in UPGRADES where one is cheap, and
 # refused otherwise (SPECIFICATION.md, section 5).
 FORMAT = 4
-OLDEST = 1                             # the oldest format this program still reads
+OLDEST = 1                             # the oldest format read: always 1, so every deck saved opens (SPECIFICATION.md, 5)
 EXTENSION = ".pdeck"
 
 

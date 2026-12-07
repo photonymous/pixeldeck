@@ -203,7 +203,7 @@ def test_a_format_no_longer_read_is_refused_as_older(monkeypatch):
 
 
 def test_every_format_still_read_has_its_upgrade_step():
-    assert 1 <= pdeck.OLDEST <= pdeck.FORMAT
+    assert pdeck.OLDEST == 1                        # every deck that any version saved opens
     assert sorted(pdeck.UPGRADES) == list(range(pdeck.OLDEST, pdeck.FORMAT))
 
 

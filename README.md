@@ -69,13 +69,12 @@ Pixel Deck runs on Linux and Windows. With some help (please help!) it may
 someday work on macOS. I do not have a Mac to assist development.
 
 Pixel Deck is still in an early phase of development, so expect it to
-change quickly. As of version 0.2.0, though, the file format is unlikely
-to change much going forward, so a deck that you save now should still
-open in later versions. Fingers crossed! I can't promise that until
-version 1.0. Hopefully I can get to a 1.0 release soon, at which point
-Pixel Deck will start supporting backward compatibility for older
-files. In any case, a deck will always open in the version that saved
-it. Note that the file format is essentially a ZIP file containing a
+change quickly. Your decks are safe, though: every version opens decks
+saved by every earlier version, all the way back to 0.1.0. It only works in one
+direction: an older version of Pixel Deck can't open a deck saved by a newer version.
+If you try, Pixel Deck will tell you how to update the software instead. Hopefully
+I can get to a 1.0 release soon, at which point the file format should settle down.
+Fingers crossed! Note that the file format is essentially a ZIP file containing a
 JSON file and supporting assets, such as PNGs and GIFs. There is no
 autosave, but through the magic of `Ctrl+S` technology, you can save
 quickly, conveniently, and often :-)

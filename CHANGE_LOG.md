@@ -11,6 +11,8 @@ messages have the details.
   sets full brightness.
 - The deck file format is now version 4, which adds QR codes. Decks
   saved by this version do not open in 0.3.0 or earlier.
+- Decks saved by every version since 0.1.0 open, and will keep opening
+  in later versions.
 
 ## 0.3.0 (December 6, 2026)
 

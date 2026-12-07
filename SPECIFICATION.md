@@ -415,14 +415,15 @@ saved in format 2 does not open in version 0.1.0, a deck saved in format
 does not open in versions 0.3.0 and earlier.
 
 The number increases whenever the file format changes, so that no
-version of the program misreads a deck. While Pixel Deck's version number
-starts with 0, older decks are not guaranteed to open: at each format
-change, an older format is either upgraded as it is read, by a small step
-in `pdeck.UPGRADES`, or, where that would be costly, no longer read
-(`pdeck.OLDEST`). A deck in a format that is no longer read is refused,
-with a message saying that the version of Pixel Deck it was made with can
-still open it. A deck made by a newer Pixel Deck is refused, with a
-message saying so and explaining how to update. The file names object
+version of the program misreads a deck. Every deck that any version
+saved still opens: each format change comes with a step in
+`pdeck.UPGRADES` that upgrades the older format as it is read, and
+`pdeck.OLDEST`, the oldest format read, is 1 and stays 1. The tests open
+a deck saved by each release (`tests/formats/test_released.py`). A deck
+older than `pdeck.OLDEST` would be refused, with a message saying that
+the version of Pixel Deck it was made with can still open it. A deck
+made by a newer Pixel Deck is refused, with a message saying so and
+explaining how to update. The file names object
 kinds as the program does: a still image is a `bitmap` and a GIF is a
 `gif`.
 
@@ -444,7 +445,7 @@ kinds as the program does: a still image is a `bitmap` and a GIF is a
 - A limit on a value can rise and never falls.
 - The format number increases with every addition. A program refuses a
   deck with a larger number and explains how to update.
-- `pdeck.OLDEST` stays at the value it has in version 1.0.
+- `pdeck.OLDEST` stays 1, as it is before 1.0.
 - If a meaning must change, the change is a new key beside the old key,
   or a step in `pdeck.UPGRADES`.
 
