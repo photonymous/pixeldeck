@@ -60,14 +60,32 @@ canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-r
     return seq[seq.length - 1];
   }
 
-  // Has every GIF of the slide stopped for good (all of them Play once, and played)?
-  function stillAfter(slide, elapsed) {
+  // How long a GIF layer has played, `elapsed` ms after its slide appeared:
+  // a layer that starts on a click counts from the moment it started
+  // (`started`: click number -> the slide's time then), and is -1 while it
+  // waits on its first frame.
+  function played(l, elapsed, started) {
+    if (!l.start) return elapsed;
+    return started.hasOwnProperty(l.start) ? elapsed - started[l.start] : -1;
+  }
+
+  // The frame a GIF layer shows (Gif.frame_at).
+  function layerFrame(l, elapsed, started) {
+    var e = played(l, elapsed, started);
+    return e < 0 ? 0 : framePlaying(l.times, l.mode, l.speed, e);
+  }
+
+  // Has every GIF of the slide stopped for good (all of them Play once, and
+  // played, or waiting for a click)?
+  function stillAfter(slide, elapsed, started) {
     var layers = slide.layers;
     for (var i = 0; i < layers.length; i++) {
       var l = layers[i];
       if (!l.times) continue;
+      var p = played(l, elapsed, started);
+      if (p < 0) continue;
       if (l.mode !== "once") return false;
-      var e = l.speed >= 0 ? elapsed * Math.pow(2, l.speed) : Math.floor(elapsed / Math.pow(2, -l.speed));
+      var e = l.speed >= 0 ? p * Math.pow(2, l.speed) : Math.floor(p / Math.pow(2, -l.speed));
       var total = 0;
       for (var k = 0; k < l.times.length; k++) total += l.times[k];
       if (e < total) return false;
@@ -101,14 +119,15 @@ canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-r
   }
 
   // The slide `slide` this long after it appeared, into `out`. `pics` are
-  // the decoded pictures, by number.
-  function composeSlide(slide, pics, elapsed, out) {
+  // the decoded pictures, by number; `started`, the click numbers that
+  // have started (`played`).
+  function composeSlide(slide, pics, elapsed, out, started) {
     for (var i = 0; i < out.length; i += 4) { out[i] = 0; out[i + 1] = 0; out[i + 2] = 0; out[i + 3] = 255; }
     var layers = slide.layers;
     for (var n = 0; n < layers.length; n++) {
       var l = layers[n];
       if (l.times) {
-        var k = framePlaying(l.times, l.mode, l.speed, elapsed);
+        var k = layerFrame(l, elapsed, started);
         var pic = pics[l.pics[Math.floor(k / l.per)]];
         blit(out, pic, l.x, l.y, (k % l.per) * l.h, l.h);
       } else {
@@ -121,11 +140,11 @@ canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-r
 
   // What decides the slide's picture at this time: it is drawn again only
   // when this changes.
-  function slideState(slide, elapsed) {
+  function slideState(slide, elapsed, started) {
     var s = "", layers = slide.layers;
     for (var n = 0; n < layers.length; n++) {
       var l = layers[n];
-      if (l.times) s += framePlaying(l.times, l.mode, l.speed, elapsed) + ",";
+      if (l.times) s += layerFrame(l, elapsed, started) + ",";
     }
     return s;
   }
@@ -235,12 +254,13 @@ canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-r
     this.shownAt = now;
     this.tr = null;                   // {name, before, started}
     this.card = false;
+    this.started = {};                // click number -> the slide's time when that GIF started
     this.cur = new Uint8ClampedArray(4 * W * H);
     this.out = new Uint8ClampedArray(4 * W * H);
   }
 
   Show.prototype.frameOf = function (n, now, out) {
-    return composeSlide(this.deck.slides[n], this.pics, now - this.shownAt, out);
+    return composeSlide(this.deck.slides[n], this.pics, now - this.shownAt, out, this.started);
   };
 
   Show.prototype.go = function (n, now, name) {
@@ -248,11 +268,19 @@ canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-r
     var before = this.frameOf(this.n, now, new Uint8ClampedArray(4 * W * H));
     this.n = n;
     this.shownAt = now;
+    this.started = {};                // its GIFs that start on a click wait again
     this.tr = name !== "cut" ? { name: name, before: before, started: now } : null;
     return true;
   };
 
+  // An advance starts the slide's next waiting GIF; once all have started,
+  // it goes to the next slide.
   Show.prototype.next = function (now) {
+    var step = Object.keys(this.started).length + 1;
+    if (step <= (this.deck.slides[this.n].clicks || 0)) {
+      this.started[step] = now - this.shownAt;
+      return true;
+    }
     if (this.n + 1 < this.deck.slides.length) return this.go(this.n + 1, now, this.deck.slides[this.n].transition);
     return false;
   };
@@ -292,12 +320,13 @@ canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-r
   };
 
   Show.prototype.animating = function (now) {
-    return this.tr !== null || !stillAfter(this.deck.slides[this.n], now - this.shownAt);
+    return this.tr !== null || !stillAfter(this.deck.slides[this.n], now - this.shownAt, this.started);
   };
 
   Show.prototype.state = function (now) {
     var t = this.tr !== null ? now - this.tr.started : -1;
-    return this.n + ":" + (t >= 0 && t < DURATION ? t : "") + ":" + slideState(this.deck.slides[this.n], now - this.shownAt);
+    return this.n + ":" + (t >= 0 && t < DURATION ? t : "") + ":" +
+      slideState(this.deck.slides[this.n], now - this.shownAt, this.started);
   };
 
   var PD = { W: W, H: H, DURATION: DURATION, framePlaying: framePlaying, composeSlide: composeSlide,

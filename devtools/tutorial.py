@@ -428,7 +428,7 @@ class Page:
 
     def gif(self, asset: Asset, x, y, scale=1, mode="loop", speed=0, hold=False, flip=False):
         w, h = asset.size
-        return self.add(Gif(x, y, w * scale, h * scale, asset, mode, speed, hold, 0, 0, flip))
+        return self.add(Gif(x, y, w * scale, h * scale, asset, mode, speed, hold, id=0, angle=0, flip=flip))
 
     # -- what the slides are made of -----------------------------------------------------
     def key(self, x, y, name, w: Optional[int] = None, color=GOLD):

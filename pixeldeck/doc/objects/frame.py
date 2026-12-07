@@ -111,13 +111,21 @@ class GifFrame(Bitmap):
     def hold(self):
         return self.gif.hold
 
+    @property
+    def start(self):
+        return self.gif.start
+
+    def with_start(self, start: int) -> "GifFrame":
+        gif = self.gif.with_start(start)
+        return self if gif is self.gif else replace(self, gif=gif)
+
     def frame_count(self) -> int:
         return self.gif.frame_count()
 
     def animates(self) -> bool:
         return self.playing
 
-    def frame_at(self, elapsed_ms: int) -> int:
+    def frame_at(self, elapsed_ms: int, starts=None) -> int:
         """While it plays, the frame the slide would show (held or not);
         otherwise the frame being drawn in."""
         return self.gif.frame_playing(elapsed_ms) if self.playing and self.frame_count() > 1 else self.frame

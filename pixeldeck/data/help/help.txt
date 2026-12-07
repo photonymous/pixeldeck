@@ -210,6 +210,7 @@ Drag the heading to move the dialog; its position is remembered until you quit.
 == slide.present
 also: slideshow, slide show, presentation, show the deck
 Starts a fullscreen presentation from the first slide with the editor interface hidden. Press Esc to return to the editor. While presenting, press ? for a card of the keys and mouse buttons, and ? again to hide it.
+The mouse pointer appears when you move the mouse and hides after 5 seconds without movement. On a slide with GIFs that start on a click, each left click, or each press of a key that moves to the next slide, starts the next waiting GIF. Once every GIF on the slide has started, the next click or key press moves to the next slide. Going back always goes to the previous slide.
 
 == slide.preview
 also: preview, peek, see the slide clean, hide the selection, hide the pointer, how it will look
@@ -219,6 +220,7 @@ Space does not trigger preview while typing in a text object (it inserts a space
 
 == slide.present_here
 Starts a fullscreen presentation from the current slide with the editor interface hidden. Press Esc to return to the editor. While presenting, press ? for a card of the keys and mouse buttons, and ? again to hide it.
+The mouse pointer appears when you move the mouse and hides after 5 seconds without movement. On a slide with GIFs that start on a click, each left click, or each press of a key that moves to the next slide, starts the next waiting GIF. Once every GIF on the slide has started, the next click or key press moves to the next slide. Going back always goes to the previous slide.
 
 == view.zoom
 name: Zoom
@@ -506,16 +508,17 @@ A Linear bitmap or GIF resizes freely without snapping to whole multiples. Quart
 
 == obj.gif
 gray: Select a GIF to set how it plays.
-Opens the GIF playback box for the selected GIFs to set how they play on the slide: loop mode (Loop, Once, or Ping-pong), playback speed, and the frame to hold, if any. (Play, in the Frames submenu, only previews a GIF while its frames are edited.) Changes preview live while the GIF continues playing.
+Opens the GIF playback box for the selected GIFs to set how they play on the slide: loop mode (Loop, Once, or Ping-pong), playback speed, the frame to hold, if any, and whether a GIF starts immediately or on a click during a presentation. (Play, in the Frames submenu, only previews a GIF while its frames are edited.) Changes preview live while the GIF continues playing.
 With a GIF selected, press + or - to adjust playback speed one step without opening the box. Playback settings apply identically in the editor and during presentations.
 
 == picker.playback
 name: GIF playback box
-also: speed, loop, ping-pong, playback
-Configures GIF playback: Play (Loop, Once, or Ping-pong), Speed (from four steps slower to four steps faster, halving or doubling speed per step, with 1x as the original speed), and Hold (Off, or a specific frame to freeze on; use Left and Right or click the arrows beside the frame number to choose, limited to frame numbers shared by all selected GIFs). Changes preview live on the slide while the GIF continues playing.
+also: speed, loop, ping-pong, playback, start, click to start, start on click, wait for a click, play on click
+Configures GIF playback: Play (Loop, Once, or Ping-pong), Speed (from four steps slower to four steps faster, halving or doubling speed per step, with 1x as the original speed), Hold (Off, or a specific frame to freeze on; use Left and Right or click the arrows beside the frame number to choose, limited to frame numbers shared by all selected GIFs), and Start. Changes preview live on the slide while the GIF continues playing.
+Start sets when the GIF plays in a presentation: Immediately (as soon as its slide appears) or on a click (Click 1, Click 2, and so on). A GIF set to start on a click shows its first frame until its click. Each click starts the next waiting GIF in order, and once every GIF on the slide has started, the next click moves to the next slide. In the editor, every GIF plays as usual. The GIFs on a slide are numbered 1, 2, 3 with no gaps. Choosing a new number for one GIF moves the other GIFs along, and choosing Immediately moves each higher number down by one to close the gap. While the box is open, each GIF that starts on a click shows its number at its top-left corner. Start is gray while Hold is on, and with several GIFs selected, only Immediately can be chosen.
 Use Up/Down (or Tab) to select a row (highlighted in blue) and Left/Right to change its value. Press a row's highlighted yellow letter to jump to it, or press + and - to adjust speed from any row. You can also click any option directly.
 Only modified settings are applied: changing speed on multiple GIFs preserves each GIF's other settings. Press Enter to apply all changes as one undo step, or Esc to cancel and revert. Drag the heading to move the box.
-keys: ↑↓:row | ←→:choose | P S H:row | + -:speed | Enter:ok | Esc:cancel
+keys: ↑↓:row | ←→:choose | P S H T:row | + -:speed | Enter:ok | Esc:cancel
 
 == picker.photo
 name: PICTURE box
@@ -724,7 +727,7 @@ Keep photo (or Esc) leaves the photo unchanged and returns to the Select tool. D
 name: GIF object
 also: animation
 An animated GIF played frame by frame. By default (Nearest interpolation), resizing keeps pixels sharp and snaps to whole-number multiples or divisions (1/2, 1/3, and so on) of the original size unless you hold Ctrl. Setting Image > Interpolation to Linear (in the Object menu or the right-click menu) blends pixels and resizes freely.
-Playback behaves the same in the editor as during presentations. To select a playing GIF, click any pixel that is visible in at least one frame, not only the frame currently displayed.
+Playback behaves the same in the editor as during presentations, except for a GIF set to start on a click (Object > Image > GIF playback...), which waits on its first frame during a presentation until its click. To select a playing GIF, click any pixel that is visible in at least one frame, not only the frame currently displayed.
 Press Enter or double-click to edit frames in place, open Object > Image > Frames for all frame commands, or use Export GIF to save it as a separate file.
 keys: Drag:move | Arrows:move 1 px | Enter:edit frames | + -:GIF speed | ] [:raise/lower | Del:delete | Right-click:menu
 

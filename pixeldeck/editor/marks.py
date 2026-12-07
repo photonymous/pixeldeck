@@ -559,6 +559,22 @@ def box_tag(c: Surface, box: Box, text: str) -> Box:
     return tooltip(c, box[0] + box[2] + 4, box[1] + box[3] + 2, text)
 
 
+def start_tag(c: Surface, box: Box, number: int, lit: bool) -> Box:
+    """A GIF's click number (`1`), while the GIF PLAYBACK box is open: Nano
+    digits in a small tag at the top-left corner of the GIF's box, kept on
+    the screen. The tag of a GIF that the box changes (`lit`) is in the
+    selection color; every other tag is a panel with a black or white
+    outline, as the drag tag is."""
+    font = T.tiny()
+    text = str(number)
+    w, h = font.line_width(text) + 4, font.line_h + 3
+    x, y = clamp(box[0], 1, c.w - w - 1), clamp(box[1], 1, c.h - h - 1)
+    c.frame(x - 1, y - 1, w + 2, h + 2, T.BACK)
+    c.fill_rect(x, y, w, h, T.SEL if lit else T.BG)
+    c.text(x + 2, y + 2, text, font, T.SEL_TEXT if lit else T.TEXT)
+    return (x, y, w, h)
+
+
 # -- the Enter mark: a selected text, GIF or bitmap says that Enter (or a click here) edits it ---------
 ENTER_GLYPH = ("......#",
                "......#",

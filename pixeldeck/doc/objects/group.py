@@ -36,10 +36,10 @@ class Group(Obj):
         object.__setattr__(self, "members", tuple(self.members))
 
     # -- drawing -----------------------------------------------------------------
-    def frame_at(self, elapsed_ms: int):
+    def frame_at(self, elapsed_ms: int, starts=None):
         """Each member's frame, as a tuple (its drawing is cached against
         them all); 0 while every one shows its first."""
-        frames = tuple(c.frame_at(elapsed_ms) for c in self.members)
+        frames = tuple(c.frame_at(elapsed_ms, starts) for c in self.members)
         return frames if any(frames) else 0
 
     def animates(self) -> bool:

@@ -120,6 +120,32 @@ def split_gif():
     return deck, web.deck_data(deck), steps
 
 
+def click_gifs():
+    """(deck, its data, steps): the sample deck with three of slide 7's GIFs
+    starting on clicks 1, 2 and 3, and the last slide with one, walked
+    through by every advance there is, looking at frames as each GIF waits
+    and plays, going back and arriving again."""
+    from pixeldeck.doc.starts import gifs, set_start
+    deck = sample_deck()[0]
+    slide = deck.slides[6]
+    ids = [g.id for _n, g in gifs(slide)]
+    for k, oid in enumerate(ids[:3]):
+        slide = set_start(slide, [oid], k + 1)
+    last = deck.slides[-1]
+    last = last.add(replace(slide.find(ids[0]), id=deck.next_id(), start=1, x=200, y=20))
+    deck = with_transitions(deck.with_slide(6, slide).with_slide(len(deck.slides) - 1, last), "wipe left")
+    at, steps = 1000, [{"start": 5, "now": 0}, {"key": "ArrowRight", "now": 500}]
+    for move in [None, {"key": "ArrowRight"}, {"click": 1}, {"key": "?"}, {"key": " "}, {"key": "?"},
+                 {"key": "Enter"}, {"key": "PageDown"}, {"key": "ArrowLeft"}, {"key": "ArrowUp"},
+                 {"key": "ArrowDown"}, {"key": "ArrowDown"}, {"key": "End"}, {"click": 1},
+                 {"key": "ArrowRight"}, {"key": "ArrowRight"}]:
+        if move is not None:
+            steps.append(dict(move, now=at))
+        steps += [{"frame": at + t} for t in (0, 130, 420, 990)]
+        at += 1000
+    return deck, web.deck_data(deck), steps
+
+
 def with_transitions(deck: Deck, name: str) -> Deck:
     return Deck(tuple(replace(s, transition=name) for s in deck.slides))
 
@@ -137,13 +163,16 @@ def answers():
             [1440, 900, 2], [320, 180, 1], [319, 180, 1], [1000, 600, 1.25], [412, 915, 2.625]]
     gif_deck, gif_data, gif_steps = split_gif()
     runs.append({"steps": gif_steps, "deck": gif_data, "pics": decoded(gif_data)})
+    click_deck, click_data, click_steps = click_gifs()
+    runs.append({"steps": click_steps, "deck": click_data, "pics": decoded(click_data)})
     times = list(range(0, 520, 20))
     got = run_node({"script": player_script(), "deck": data, "pics": decoded(data), "runs": runs,
                     "fits": fits, "dissolve": times + times})
     n = len(deck.slides)
     return {"still": got["runs"][:n], "sample": got["runs"][n],
-            "moving": dict(zip(names, got["runs"][n + 1:-1])),
-            "split_gif": (gif_deck, gif_data, gif_steps, got["runs"][-1]),
+            "moving": dict(zip(names, got["runs"][n + 1:-2])),
+            "split_gif": (gif_deck, gif_data, gif_steps, got["runs"][-2]),
+            "click_gifs": (click_deck, click_steps, got["runs"][-1]),
             "fits": fits, "fit": got["fits"],
             "dissolve": got["dissolve"][:len(times)], "dissolve_again": got["dissolve"][len(times):],
             "decks": {name: with_transitions(deck, name) for name in names}}
@@ -179,6 +208,12 @@ def test_s2_a_gif_split_into_several_pictures_plays_every_frame_from_the_right_o
     deck, data, steps, got = answers["split_gif"]
     assert len(data["slides"][0]["layers"][1]["pics"]) == 2
     assert got == program_run(deck, steps)
+
+
+def test_gifs_that_start_on_a_click_wait_and_start_as_in_present_mode(answers):
+    deck, steps, got = answers["click_gifs"]
+    assert got == program_run(deck, steps)
+    assert len(set(got)) > 20                                  # the GIFs move: the frames are not all one
 
 
 # -- stage 3: the transitions -----------------------------------------------------------------

@@ -10,6 +10,15 @@ messages have the details.
   to help line up pixels and objects.
 - Holding shift between clicks in pencil mode previews the line that
   is about to be drawn.
+- Present mode shows the mouse pointer while the mouse moves, and hides
+  it after 5 seconds without movement.
+- GIF playback has a Start setting: Immediately, or Click 1, Click 2 and
+  so on. In present mode and in exported web pages, a GIF set to start
+  on a click waits on its first frame, and each click starts the next
+  GIF before the presentation moves to the next slide. While the GIF
+  playback box is open, each GIF that starts on a click shows its number.
+- The deck file format is now version 5. GIFs can now be told when to
+  start. Decks saved by this version do not open in 0.4.0 or earlier.
 
 ## 0.4.0 (December 7, 2026)
 

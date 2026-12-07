@@ -1274,6 +1274,47 @@ def _():
     return d
 
 
+def click_gifs(d: Driver) -> Driver:
+    """Slide 7 with its 1x GIF set to start on the first click and its wide
+    GIF on the second, each through the GIF PLAYBACK box (Start: Right
+    steps along to the click)."""
+    d.click(*d.pixel_of("slime1")).key("Alt+o", "i", "p", "t", "Right", "Enter")
+    d.click(*d.pixel_of("slimewide")).key("Alt+o", "i", "p", "t", "Right", "Right", "Enter")
+    return d
+
+
+@golden("pick_playback_start")
+def _():
+    # The GIF playback box of the 4x GIF, Start stepped to Click 1: it
+    # takes the 1x GIF's place, which moves along to Click 2, and the wide
+    # GIF to Click 3. Each GIF that starts on a click shows its number, the
+    # one being changed in the selection color.
+    d = click_gifs(Driver().open_sample(6, modified=True))
+    d.click(*d.pixel_of("slime4")).move(150, 60)
+    d.key("Alt+o", "i", "p", "t", "Right")
+    d.at(GIF_TIME)
+    d.app.frame()
+    x, y = d.app.stack.top.box[:2]
+    return d.move(x + 130, y + 40)
+
+
+@golden("present_gif_waiting")
+def _():
+    # Present here on slide 7, one click later: the 1x GIF has started and
+    # plays, the wide GIF waits on its first frame for the next click, and
+    # the pointer shows where the mouse moved.
+    d = click_gifs(Driver().open_sample(6, modified=True))
+    d.key("Shift+F5").at(1000).click(160, 40)
+    return d.at(1000 + GIF_TIME).move(200, 60)
+
+
+@golden("present_pointer")
+def _():
+    # Present mode with the mouse just moved: the ordinary arrow, over the
+    # slide, whatever tool is active (the Pencil here).
+    return Driver().open_sample(0).key("p", "F5").move(250, 120)
+
+
 @golden("bitmap_animate")
 def _():
     # Slide 5's pencil sketch, opened by Edit frames from its right-click

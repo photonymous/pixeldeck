@@ -14,6 +14,7 @@ from ..doc.objects.base import (ARROWS, BLENDED, DASHES, FILL, INK, FRAMES, GIF,
                                 TEXT_INK, WIDTH)
 from ..doc.objects.gif import MAX_SPEED, MIN_SPEED
 from ..doc.objects.text import next_step
+from ..doc.starts import set_start, tidied
 from ..pixels.geom import clamp, limited, pulled_in, union
 from ..pixels.resample import LINEAR
 from ..pixels.surface import AROUND
@@ -264,10 +265,14 @@ def untransform(slide: Slide, selection: Iterable[int]) -> Slide:
 
 
 def set_gif(slide: Slide, selection: Iterable[int], mode: Optional[str] = None,
-            speed: Optional[int] = None, hold: Optional[int] = None, step: int = 0) -> Slide:
+            speed: Optional[int] = None, hold: Optional[int] = None, step: int = 0,
+            start: Optional[int] = None) -> Slide:
     """How the selected GIFs play: what is given of their mode, their speed
-    (steps faster or slower than as made) and the frame they hold (from 1;
-    0: none); or `step`: each a step faster (+1) or slower (-1) than it is."""
+    (steps faster or slower than as made), the frame they hold (from 1;
+    0: none) and the click that starts them in present mode (0:
+    immediately; doc/starts.py, `set_start`); or `step`: each a step faster
+    (+1) or slower (-1) than it is. A GIF whose Hold is on has no click
+    number, and the other GIFs' numbers close the gap."""
     def changed(o):
         if mode is not None:
             o = replace(o, mode=mode)
@@ -276,7 +281,11 @@ def set_gif(slide: Slide, selection: Iterable[int], mode: Optional[str] = None,
         if hold is not None:
             o = o.with_hold(hold)
         return o
-    return map_selected(slide, selection, changed, needs=GIF)[0]
+    before = slide
+    slide = map_selected(slide, selection, changed, needs=GIF)[0]
+    if start is not None:
+        slide = set_start(slide, [o.id for o in selected(slide, selection) if GIF in o.props()], start)
+    return tidied(slide, before)
 
 
 def set_interp(slide: Slide, selection: Iterable[int], interp: str) -> Slide:

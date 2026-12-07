@@ -1,9 +1,18 @@
-"""Present mode: the slide and nothing else, no interface, no pointer.
+"""Present mode: the slide and nothing else, no interface. The mouse
+pointer shows while the mouse moves (app/app.py).
 
 A slide's transition plays when the deck moves on from that slide to the
 next one (and, going back, the transition between the two plays again).
 Jumps to the first or last slide cut. Going forward from the last slide
 does nothing.
+
+A GIF that starts on a click (doc/starts.py) waits on its first frame. On
+a slide with a waiting GIF, an advance starts the GIF with the lowest
+number and stays on the slide; once every such GIF has started, the next
+advance goes to the next slide. A started GIF plays from its first frame,
+timed from the moment it started. Whenever a slide appears, from either
+direction, its GIFs are all waiting again. Going back always goes to the
+previous slide.
 
 `?` shows a card of the keys over the slide, and `?` takes it away. While it
 shows, the keys and buttons that move between slides do nothing, so that
@@ -17,6 +26,7 @@ from typing import Optional
 
 from ..doc.deck import Deck
 from ..doc.render import render_slide
+from ..doc.starts import animates, highest
 from ..pixels.events import LEFT, RIGHT, Key, MouseDown
 from ..pixels.geom import clamp
 from ..pixels.surface import Surface
@@ -44,6 +54,7 @@ class Player:
         self.transition: Optional[tuple] = None    # (name, from slide, from frame, started)
         self.finished = False
         self.card = False                          # the keys' card (`?`) is showing
+        self.started = {}                          # click number -> the slide's time when that GIF started
 
     def go(self, n: int, now: int, transition: str) -> None:
         if n == self.n or not 0 <= n < len(self.deck.slides):
@@ -51,6 +62,7 @@ class Player:
         before = self.frame_of(self.n, now)
         self.n = n
         self.shown_at = now
+        self.started = {}                          # its GIFs that start on a click wait again
         self.transition = (transition, before, now) if transition != "cut" else None
 
     def handle(self, ev, now: int) -> bool:
@@ -79,7 +91,11 @@ class Player:
         return True
 
     def next(self, now: int) -> None:
-        if self.n + 1 < len(self.deck.slides):
+        """Start the slide's next waiting GIF, or else go to the next slide."""
+        step = len(self.started) + 1
+        if step <= highest(self.deck.slides[self.n]):
+            self.started[step] = now - self.shown_at
+        elif self.n + 1 < len(self.deck.slides):
             self.go(self.n + 1, now, self.deck.slides[self.n].transition)
 
     def previous(self, now: int) -> None:
@@ -87,7 +103,7 @@ class Player:
             self.go(self.n - 1, now, self.deck.slides[self.n - 1].transition)
 
     def frame_of(self, n: int, now: int) -> Surface:
-        return render_slide(self.deck.slides[n], now - self.shown_at)
+        return render_slide(self.deck.slides[n], now - self.shown_at, starts=self.started)
 
     def frame(self, now: int) -> Surface:
         """The slide as it is now, mid-transition if one is playing."""
@@ -103,3 +119,9 @@ class Player:
 
     def animating(self) -> bool:
         return self.transition is not None
+
+    def playing(self) -> bool:
+        """Does a GIF on the current slide play: one that starts at once, or
+        one that has started on a click? A slide whose GIFs are all waiting
+        stays as it is until the next key or click."""
+        return animates(self.deck.slides[self.n], self.started)

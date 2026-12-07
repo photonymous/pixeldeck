@@ -94,14 +94,15 @@ def every_option(asset, nid: int):
         Bitmap(40, 10, 9, 6, 3, 2, cel(3, 2, 1), ids(), 33, True, "linear", "white",
                mirror=Mirroring(True, True, -3, 40)),                           # stretched 3x, mirrored and rotated
         Bitmap(60, 10, 7, 2, 3, 2, cel(3, 2, 2), ids(), 90, False, backdrop="black"),  # stretched 7/3 and rotated
-        Gif(80, 20, 32, 8, asset, "pingpong", -2, 3, ids(), 270, True, interp="linear", backdrop="white",
+        Gif(80, 20, 32, 8, asset, "pingpong", -2, 3, id=ids(), angle=270, flip=True, interp="linear", backdrop="white",
             mirror=Mirroring(False, True, None, 7)),
-        Gif(80, 40, 16, 16, asset, "once", 3, 0, ids(), 33, False).with_frames(
+        Gif(80, 40, 16, 16, asset, "once", 3, 0, 1, id=ids(), angle=33, flip=False).with_frames(
             [cel(16, 16, n) for n in range(3)], [100, 0, 1230]),
     ]
     pinned = [replace(grown(pic, cels), id=ids()) for pic, cels in (
         (pictures[0], [cel(4, 3, 3)]), (pictures[1], [cel(4, 3, 4)]),
         (pictures[3], [cel(17, 17, n) for n in range(3)]))]
+    pinned[2] = replace(pinned[2], start=2)          # the GIF above starts on the first click, this one on the second
     photos = [
         Photo.from_image(own, 100, 10, ids(), "own.png", bits=3, gray=True, dither=False).rotated(33, 106, 14, True),
         replace(Photo.from_image(own, 120, 10, ids(), "own.png", bits=FULL), w=36, h=24, interp="linear"),
@@ -150,7 +151,7 @@ def generated(seed: int) -> Deck:
                  Bitmap(1, 1, 6, 4, 3, 2, bytes(col()) * 3 + bytes(4) * 3, nid,
                          rng.choice([0, 90, 33]), rng.random() < .5, mirror=mirror(rng)),
                  Gif(9, 9, 32, 8, asset, rng.choice(["loop", "once", "pingpong"]), rng.randint(-4, 4),
-                     rng.random() < .5, nid, mirror=mirror(rng)),
+                     rng.random() < .5, id=nid, mirror=mirror(rng)),
                  edited_gif(rng, nid)][kind]
             objs.append(o)
             nid += 1
@@ -187,6 +188,22 @@ def at_format(fmt: int) -> bytes:
     with zipfile.ZipFile(buf, "w") as w:
         w.writestr("deck.json", json.dumps(raw))
     return buf.getvalue()
+
+
+@pytest.mark.commit
+def test_a_gifs_start_is_written_only_when_it_is_set_and_reads_back():
+    """Format 5 added a GIF's `start`. A GIF that plays at once writes no
+    `start`, so its deck.json is what format 4 wrote."""
+    import json
+    deck = generated(0)
+    raw = json.loads(zipfile.ZipFile(io.BytesIO(pdeck.dumps(deck, FOLDER))).read("deck.json"))
+    assert raw["format"] == pdeck.FORMAT == 5
+    gifs = [o for s in raw["slides"] for o in s["objects"] if o["type"] == "gif"]
+    assert sorted(o["start"] for o in gifs if "start" in o) == [1, 2]
+    assert all(o.get("start", 0) != 0 for o in gifs if "start" in o)
+    back = pdeck.loads(pdeck.dumps(deck, FOLDER), FOLDER)
+    assert [o.start for s in back.slides for o in s.objects if o.TYPE == "gif"] == \
+        [o.start for s in deck.slides for o in s.objects if o.TYPE == "gif"]
 
 
 def test_a_newer_format_is_refused_and_one_below_the_first_is_damage():

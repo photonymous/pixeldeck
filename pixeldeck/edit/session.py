@@ -34,6 +34,7 @@ from typing import Callable, Iterable, List, NamedTuple, Optional, Tuple
 
 from ..doc.deck import PALETTE_ROW, Deck, Slide, new_deck
 from ..doc.objects import Obj
+from ..doc.starts import tidied_deck
 from ..doc.stats import colors_put
 from ..doc.style import NO_COLOR, Style, rgba
 from ..pixels.events import LEFT
@@ -130,6 +131,7 @@ class Session:
 
     def load(self, deck: Deck, path: Optional[str]) -> None:
         deck = within_reach(deck)            # nothing is further off its slide than can be reached
+        deck = tidied_deck(deck)             # click numbers 1, 2, 3 on each slide (doc/starts.py)
         self.deck = deck
         self.preview: Optional[Deck] = None
         self._working: Optional[_Working] = None
@@ -298,14 +300,23 @@ class Session:
         (`commit_nudge`): undo goes back to where that one started."""
         self.preview = None
         w = self._working
+        obj = None
         if w is not None:
             obj = deck.slides[w.slide_no].find(w.id) if w.slide_no < len(deck.slides) else None
             deck = self._as_kept(deck)
+        # Each slide's GIFs that start on a click are numbered 1, 2, 3 again,
+        # in the same step (doc/starts.py): a deleted GIF's gap closes, and a
+        # pasted one goes to the end of the order.
+        untidy = deck
+        deck = tidied_deck(deck, self.deck)
+        if w is not None:
             if obj is None:
                 self._working = None         # the change removed it: nothing is edited in place now
             else:
                 w.obj = w.clean = obj
                 w.kept = deck.slides[w.slide_no].find(w.id)
+                if deck is not untidy and w.kept is not untidy.slides[w.slide_no].find(w.id):
+                    w.take(w.kept)           # its number changed: the working object shows it too
         deck = deck.with_custom(self.deck)       # the custom colors are not undone
         if deck == self.deck:
             if selection is not None:

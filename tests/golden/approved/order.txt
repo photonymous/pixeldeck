@@ -154,3 +154,6 @@ colors_kept_shape
 pick_text_color
 pick_gradient_interior
 qr_box
+pick_playback_start
+present_gif_waiting
+present_pointer

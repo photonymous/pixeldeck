@@ -292,3 +292,19 @@ def test_s2_a_gif_taller_than_a_browser_takes_is_split_into_pictures_of_whole_fr
     assert [s.h for s in strips] == [per * h, (n - per) * h]
     whole = web.slide_layers(Slide((g,)))[1]["image"]
     assert b"".join(s.data for s in strips) == whole.data
+
+
+# -- GIFs that start on a click -------------------------------------------------------------
+def test_a_gif_that_starts_on_a_click_has_its_number_and_waits_as_in_present_mode():
+    a = gif_of(8, 8, [(255, 0, 0, 255), (0, 255, 0, 255)], (100, 50), start=2, id=1)
+    b = gif_of(8, 8, [(0, 0, 255, 255), (255, 255, 0, 255)], (60, 90), x=12, start=1, id=2)
+    c = gif_of(8, 8, [(9, 9, 9, 255), (200, 200, 200, 255)], (80, 80), x=30, id=3)
+    slide = Slide((Group((a, Rect(0, 0, 4, 4, Style(fill=(0, 0, 255)), id=5)), id=4), b, c))
+    got = web.slide_layers(slide)
+    assert [layer.get("start") for layer in got if "times" in layer] == [2, 1, None]
+    for starts in ({}, {1: 130}, {1: 130, 2: 410}):
+        for t in range(0, 900, 37):
+            assert web.compose(got, t, starts).buf == render_slide(slide, t, starts=starts).buf, (starts, t)
+    data = web.deck_data(Deck((slide, Slide(()))))
+    assert data["slides"][0]["clicks"] == 2 and "clicks" not in data["slides"][1]
+    assert [layer.get("start") for layer in data["slides"][0]["layers"]] == [None, 2, None, 1, None]

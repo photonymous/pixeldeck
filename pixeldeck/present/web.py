@@ -13,7 +13,13 @@ Each slide is a stack of layers, bottom to top:
   see-through where nothing is drawn and cover only the box they draw in.
 * a **GIF layer**: an animated GIF's frames, each drawn as the slide places
   it (stretched, rotated, mirrored, Linear), one under another in one
-  picture, with its frame times, speed and way of playing.
+  picture, with its frame times, speed and way of playing, and its click
+  number (`start`) if it starts on a click. Each GIF is a layer of its own,
+  so each keeps its own clock.
+
+As in present mode, a GIF that starts on a click waits on its first frame
+until an advance starts it (present/player.py), and plays from its first
+frame from then on.
 
 A slide with no animated GIF is one picture. The page lays the layers over
 each other with the program's own rule (`Surface.put`), each GIF on the
@@ -42,6 +48,7 @@ from ..doc.objects import raster_of
 from ..doc.objects.base import TEXT
 from ..doc.objects.gif import frame_playing
 from ..doc.render import background_raster
+from ..doc.starts import highest, is_click
 from ..pixels import png
 from ..pixels.surface import H, W, Image, Raster, Surface
 from . import player
@@ -149,21 +156,31 @@ def _add_gif(layers: List[dict], gif) -> None:
     if box is None:
         return
     frames = b"".join(r.to_image(box).data for r in rasters)
-    layers.append({"image": Image(box[2], box[3] * n, frames), "x": box[0], "y": box[1],
-                   "h": box[3], "times": gif.times(), "mode": gif.mode, "speed": gif.speed})
+    layer = {"image": Image(box[2], box[3] * n, frames), "x": box[0], "y": box[1],
+             "h": box[3], "times": gif.times(), "mode": gif.mode, "speed": gif.speed}
+    if is_click(gif):
+        layer["start"] = gif.start
+    layers.append(layer)
 
 
 # ---------------------------------------------------------------------------
 # Playing them: the page's rule, in Python
 # ---------------------------------------------------------------------------
-def compose(layers: Sequence[dict], elapsed_ms: int) -> Surface:
-    """The slide at this time, from its layers, laid as the page lays them."""
+def compose(layers: Sequence[dict], elapsed_ms: int, starts: Optional[dict] = None) -> Surface:
+    """The slide at this time, from its layers, laid as the page lays them.
+    `starts`, as for `render_slide`: the slide's time at which each click
+    number started. A layer that starts on a click and has not started
+    shows its first frame. Without `starts`, every GIF plays at once."""
     s = Surface()
     for layer in layers:
         img = layer["image"]
         if "times" in layer:
             h = layer["h"]
-            k = frame_playing(layer["times"], layer["mode"], layer["speed"], elapsed_ms)
+            elapsed, k = elapsed_ms, 0
+            if starts is not None and "start" in layer:
+                elapsed = elapsed_ms - starts[layer["start"]] if layer["start"] in starts else None
+            if elapsed is not None:
+                k = frame_playing(layer["times"], layer["mode"], layer["speed"], elapsed)
             size = 4 * img.w * h
             img = Image(img.w, h, img.data[k * size:(k + 1) * size])
         s.blit(img, layer["x"], layer["y"])
@@ -217,13 +234,18 @@ def deck_data(deck: Deck, extras: Optional[Dict[str, Image]] = None) -> dict:
                 size = 4 * img.w * h * per
                 strips = [Image(img.w, len(img.data[o:o + size]) // (4 * img.w), img.data[o:o + size])
                           for o in range(0, len(img.data), size)]
-                layers.append({"pics": [picture(p) for p in strips], "per": per, "x": layer["x"],
-                               "y": layer["y"], "h": h, "times": list(layer["times"]),
-                               "mode": layer["mode"], "speed": layer["speed"]})
+                gif = {"pics": [picture(p) for p in strips], "per": per, "x": layer["x"],
+                       "y": layer["y"], "h": h, "times": list(layer["times"]),
+                       "mode": layer["mode"], "speed": layer["speed"]}
+                if "start" in layer:
+                    gif["start"] = layer["start"]          # written only when it is set
+                layers.append(gif)
             else:
                 layers.append({"pic": picture(img), "x": layer["x"], "y": layer["y"]})
-        slides.append({"layers": layers, "transition": slide.transition,
-                       "title": slide.title, "texts": texts_of(slide)})
+        one = {"layers": layers, "transition": slide.transition, "title": slide.title, "texts": texts_of(slide)}
+        if highest(slide):
+            one["clicks"] = highest(slide)       # how many advances start a GIF before the next slide
+        slides.append(one)
     data = {"slides": slides, "pics": pics}
     if extras:
         data["extras"] = {}

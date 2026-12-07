@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from ..doc import pdeck
+from ..doc import pdeck, starts
 from ..doc.objects import Bitmap
 from ..doc.objects.base import ARROWS, DASHES, DITHER, FILL, GIF, INK, TEXT, TEXT_INK, WIDTH
 from ..doc.style import NO_COLOR, visible
@@ -650,12 +650,18 @@ class ObjectOps:
 
     def pick_playback(self) -> None:
         """Object > Image > GIF playback...: how the selected GIFs play, their
-        way of playing, speed and the frame they hold, in one box, starting
-        from the first of them. Hold offers the frames every one of them has."""
+        way of playing, speed, the frame they hold and the click that starts
+        them, in one box, starting from the first of them. Hold offers the
+        frames every one of them has. Start offers Click 1 through one past
+        the slide's highest number (as far as the highest for a GIF that has
+        a number already), and only Immediately for several GIFs."""
         s = self.session
         gifs = [o for o in s.selected() if GIF in o.props()]
         first = gifs[0]
-        start = dict(mode=first.mode, speed=first.speed, hold=first.hold)
+        start = dict(mode=first.mode, speed=first.speed, hold=first.hold,
+                     start=first.start if first.start > 0 and first.hold <= 0 else 0)
+        top = starts.highest(s.current)
         self.app.stack.push(PlaybackBox(self.ed, start, self.app.picker_at(), *previewing(
             s, lambda values: s.base.with_slide(s.slide_no, ops.set_gif(s.current, s.selection, **values))),
-            frames=min(o.frame_count() for o in gifs)))
+            frames=min(o.frame_count() for o in gifs),
+            clicks=top if start["start"] else top + 1, several=len(gifs) > 1))

@@ -46,11 +46,14 @@ def background_raster(bg: Background) -> Raster:
 
 
 def render_slide(slide: Slide, elapsed_ms: int = 0, into: Optional[Surface] = None,
-                 under: Optional[Tuple[int, Raster]] = None) -> Surface:
+                 under: Optional[Tuple[int, Raster]] = None, starts: Optional[dict] = None) -> Surface:
     """Rasterize the slide, bottom object first. `elapsed_ms` is the time the
     slide has been showing, which decides each GIF's frame. `under`, (an
     object's id, a drawing), puts that drawing just beneath that object:
-    the editor's onion skin, which is never part of the slide."""
+    the editor's onion skin, which is never part of the slide. `starts`,
+    given by present mode, holds the slide's time at which each click
+    number started; a GIF that starts on a click and has not started shows
+    its first frame (`Gif.frame_at`)."""
     s = into if into is not None else Surface()
     background_raster(slide.background).apply(s)
     for obj in slide.objects:
@@ -58,7 +61,7 @@ def render_slide(slide: Slide, elapsed_ms: int = 0, into: Optional[Surface] = No
             under[1].apply(s)
         if slide.is_hidden(obj):
             continue
-        raster_of(obj, obj.frame_at(elapsed_ms)).apply(s)
+        raster_of(obj, obj.frame_at(elapsed_ms, starts)).apply(s)
     return s
 
 

@@ -108,6 +108,8 @@ class Gif(PlacedImage, Obj):
     speed: int = 0                # steps faster (+) or slower (-)
     hold: int = 0                 # 0: it plays; n: it holds frame n (from 1), still. In the file
                                   # an older deck's true is 1 and false 0 (doc/pdeck.py)
+    start: int = 0                # 0: it plays as soon as its slide appears; n: in present mode, it
+                                  # waits on its first frame until the slide's nth click (doc/starts.py)
     id: int = 0
     angle: int = 0
     flip: bool = False
@@ -200,6 +202,9 @@ class Gif(PlacedImage, Obj):
         n = self.frame_count()
         return min(self.hold, n) - 1 if self.hold > 0 and n > 1 else None
 
+    def with_start(self, start: int) -> "Gif":
+        return self if start == self.start else replace(self, start=start)
+
     def with_hold(self, hold: int) -> "Gif":
         """Holding frame `hold` (from 1; 0: playing), one it has."""
         return replace(self, hold=clamp(hold, 0, self.frame_count()))
@@ -207,11 +212,23 @@ class Gif(PlacedImage, Obj):
     def animates(self) -> bool:
         return self.frame_count() > 1 and self.held() is None
 
-    def frame_at(self, elapsed_ms: int) -> int:
+    def frame_at(self, elapsed_ms: int, starts=None) -> int:
+        """The frame it shows `elapsed_ms` after its slide appeared. `starts`
+        is given by present mode and the web page: for each click number
+        that has started, the slide's time when it started. A GIF that starts
+        on a click shows its first frame until its number is in `starts`, then
+        plays from its first frame. Without `starts` (the editor, the exports)
+        every GIF plays from the moment its slide appears."""
         if self.frame_count() == 1:
             return 0
         held = self.held()
-        return held if held is not None else self.frame_playing(elapsed_ms)
+        if held is not None:
+            return held
+        if starts is not None and self.start > 0:
+            if self.start not in starts:
+                return 0
+            elapsed_ms -= starts[self.start]
+        return self.frame_playing(elapsed_ms)
 
     def frame_playing(self, elapsed_ms: int) -> int:
         """The frame showing this long after it started to play, held or not."""

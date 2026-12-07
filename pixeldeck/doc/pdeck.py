@@ -34,6 +34,7 @@ from .objects.gif import Frames
 from .objects.mirroring import Mirroring, kept as kept_mirror
 from .objects.polygon import Pivot
 from .objects.rotatable import BACKDROPS, CHECKER, Pin
+from .starts import tidied_deck
 from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 
 # The format this program writes. Format 1 is the first public one. The
@@ -41,7 +42,7 @@ from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 # While the version starts with 0 nothing older is promised: an older format
 # is brought up to date by a step in UPGRADES where one is cheap, and
 # refused otherwise (SPECIFICATION.md, section 5).
-FORMAT = 4
+FORMAT = 5
 OLDEST = 1                             # the oldest format read: always 1, so every deck saved opens (SPECIFICATION.md, 5)
 EXTENSION = ".pdeck"
 
@@ -99,8 +100,16 @@ def _format_3(raw: dict) -> dict:
     return raw
 
 
+def _format_4(raw: dict) -> dict:
+    """The `deck.json` of format 4 as format 5 writes it: unchanged. Format
+    5 added a GIF's `start`, the click that starts it in present mode. A
+    deck of format 4 has none, so every GIF plays as soon as its slide
+    appears, as it did."""
+    return raw
+
+
 # Format n: a function from its deck.json to format n + 1's.
-UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2, 3: _format_3}
+UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2, 3: _format_3, 4: _format_4}
 
 
 class DeckError(Exception):
@@ -179,9 +188,10 @@ PALETTES = {FULL: "full", AUTO: "auto"}
 BITS_OF = {name: bits for bits, name in PALETTES.items()}
 # Written only when they are not what an object starts with, to keep the
 # file short: how it is rotated, a text's alignment, whether it is Soft
-# and the space between its lines, a GIF's edited frames, its backdrop.
-# A field that is None (an edited GIF's file) is not written either.
-WHEN_SET = ("angle", "flip", "align", "edited", "interp", "smooth", "line_gap", "backdrop")
+# and the space between its lines, a GIF's edited frames, its backdrop,
+# the click that starts it. A field that is None (an edited GIF's file) is
+# not written either.
+WHEN_SET = ("angle", "flip", "align", "edited", "interp", "smooth", "line_gap", "backdrop", "start")
 
 
 @lru_cache(maxsize=None)
@@ -514,7 +524,7 @@ def _loads(data: bytes, folder: Optional[str]) -> Deck:
     ids = [o.id for s in deck.slides for o in s.objects]
     if len(ids) != len(set(ids)):
         raise DeckError("not a Pixel Deck file, or it is damaged")
-    return deck
+    return tidied_deck(deck)         # the GIFs that start on a click numbered 1, 2, 3 on each slide
 
 
 def _palette(v) -> Tuple[Tuple[int, int, int], ...]:

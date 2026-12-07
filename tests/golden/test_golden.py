@@ -51,4 +51,4 @@ def test_every_scenario_draws_in_light_mode():
 
 
 def test_there_are_screens_of_presenting():
-    assert len(PRESENTING) == 5, PRESENTING
+    assert len(PRESENTING) == 7, PRESENTING

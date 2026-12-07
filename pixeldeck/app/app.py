@@ -298,6 +298,8 @@ class App:
             self.pointer_visible = False
 
     def pointer_may_hide(self) -> bool:
+        if self.mode == "present":                 # nothing there is worked by pointing
+            return not self.buttons
         return not self.buttons and not any(layer.needs_pointer for layer in self.stack)
 
     def hide_pointer(self) -> None:
@@ -312,6 +314,8 @@ class App:
             out = self.player.frame(self.now)
             if self.player.card:
                 present_card(out)
+            if self.pointer_shows():               # the arrow alone: nothing else is aimed at there
+                pointers.draw(out, *self.pointer_pos, "arrow")
             return out
         if self.previewing:
             return self.editor.preview_frame()
@@ -452,8 +456,8 @@ class App:
                 layer.close()
         self.mode = "present"
         self.player = Player(self.session.deck, n, self.now)
+        self.pointer_visible = False                # hidden until the mouse moves
         self.platform.set_backdrop(T.BLACK)         # presenting is the same in every mode
-
 
     def stop_present(self) -> None:
         n = self.player.n
@@ -541,9 +545,11 @@ class App:
         nothing is animating (an idle program uses no processor time)."""
         if self.mode == "present":
             if self.player.animating():
-                return TRANSITION_FRAME_MS
-            return LOOK_MS if self.player.deck.slides[self.player.n].animates() else None
-        waits = [w for w in (layer.next_wake(self.now) for layer in self.stack) if w is not None]
+                waits = [TRANSITION_FRAME_MS]
+            else:
+                waits = [LOOK_MS] if self.player.playing() else []
+        else:
+            waits = [w for w in (layer.next_wake(self.now) for layer in self.stack) if w is not None]
         if self.pointer_visible and self.pointer_may_hide():   # the pointer goes, having been still
             waits.append(max(1, self.pointer_moved_at + POINTER_IDLE_MS - self.now))
         return min(waits) if waits else None

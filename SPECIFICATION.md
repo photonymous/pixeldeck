@@ -335,8 +335,15 @@ bottom.
   pointer after `?`. This way you can flip through slides in the editor
   without things lighting up. The 5 seconds are measured on the program's
   clock: the program wakes up once to hide the pointer
-  (`App.idle_pointer`, `POINTER_IDLE_MS`). There is no pointer in present
-  mode.
+  (`App.idle_pointer`, `POINTER_IDLE_MS`).
+- **The pointer in present mode** is the ordinary arrow, in the same
+  contrasting colors as the Select tool's pointer, whatever tool is
+  active. It shows when the mouse moves and is hidden again after the
+  same 5 seconds without movement. It is hidden on entering present mode
+  until the mouse moves, and changing slides does not hide it. Present
+  mode has no hover strobe, no other pointer and no crosshairs, because a
+  click in present mode only advances or goes back. The pointer is drawn
+  over the key card (`?`) too. Screen: `present_pointer`.
 
 ## 5. Deck, slides and objects
 
@@ -400,7 +407,7 @@ the new form, in the style's `gradient` key with the same `colors`,
 `bands`, `angle`, `smooth` and `dither`. The key is written only when the interior
 has a gradient. The style's `fill` then holds the gradient's first color.
 
-The format version is 4. Format 1 is the first public format, which
+The format version is 5. Format 1 is the first public format, which
 version 0.1.0 writes. Format 2 renamed three keys: a photo's `bits` of 17
 (every color) and 18 (the palette that the picture was drawn in) became
 `palette`, a group's `children` became `members`, and a background
@@ -408,11 +415,14 @@ image's `source` became `file`. Format 2 also stopped writing a bitmap's
 `src_w` and `src_h`, which no version reads. Format 3 added the new form
 of gradient: a gradient background's `colors`, `angle`, `smooth` and
 `dither`, and a style's `gradient`. Format 4 added the QR code, an
-object of the kind `qr`. A deck of format 1, 2 or 3 is upgraded as it is
-read (`pdeck.UPGRADES`); a deck of format 2 or 3 needs no change. A deck
-saved in format 2 does not open in version 0.1.0, a deck saved in format
-3 does not open in versions 0.1.0 and 0.2.0, and a deck saved in format 4
-does not open in versions 0.3.0 and earlier.
+object of the kind `qr`. Format 5 added a GIF's `start`, the click that
+starts the GIF in present mode (section 9): a whole number, written only
+when it is not 0. A deck of format 1, 2, 3 or 4 is upgraded as it is
+read (`pdeck.UPGRADES`); a deck of format 2, 3 or 4 needs no change. A
+deck saved in format 2 does not open in version 0.1.0, a deck saved in
+format 3 does not open in versions 0.1.0 and 0.2.0, a deck saved in
+format 4 does not open in versions 0.3.0 and earlier, and a deck saved
+in format 5 does not open in versions 0.4.0 and earlier.
 
 The number increases whenever the file format changes, so that no
 version of the program misreads a deck. Every deck that any version
@@ -3066,12 +3076,41 @@ dashes and arrow ends. Each change is shown on the slide immediately.
 - Animated GIFs stay GIFs. They play in the editor exactly as in present
   mode, so the editor shows what the audience will see; each GIF's clock
   starts when its slide appears. Hold stops a GIF on one of its frames.
-- GIF playback has three settings: Loop, Play once or Ping-pong; a speed,
+- GIF playback has four settings: Loop, Play once or Ping-pong; a speed,
   where each step faster or slower doubles or halves it, up to four steps
-  each way (`+` and `-` on a selected GIF); and Hold, which is Off or one
-  of the GIF's frames. All three are set in the GIF playback box (section
+  each way (`+` and `-` on a selected GIF); Hold, which is Off or one of
+  the GIF's frames; and Start, which is Immediately or a click: Click 1,
+  Click 2 and so on. All four are set in the GIF playback box (section
   9.2); Hold can also be set from the frames (section 9.1, Hold on this
   frame).
+- **A GIF that starts on a click** waits on its first frame in present
+  mode until an advance starts it: the first advance on the slide starts
+  Click 1, the second starts Click 2, and so on (section 10).
+  In the editor, in the preview (`Space` held) and in every export but
+  Export HTML, it plays as soon as its slide appears, as any GIF does.
+  Present here (`Shift+F5`) shows it waiting.
+- **Each slide numbers its click GIFs 1, 2, 3** and so on, with no
+  repeats and no gaps. The count covers every GIF on the slide, including
+  the GIFs inside groups. A GIF whose Hold is on never plays, so it has
+  no number: turning Hold on sets its Start to Immediately.
+  - Changing a GIF's number moves the other GIFs along, as when an item
+    is moved in a list. When Click 3 is changed to Click 1, the GIF that
+    was Click 1 becomes Click 2, and the GIF that was Click 2 becomes
+    Click 3. When a GIF is set to Immediately, each higher number moves
+    down by one to close the gap.
+  - After any other change to the deck, each slide's numbers are put back
+    in order, as part of the same undo step (`starts.tidied`, called by
+    `Session.commit`). When a GIF is removed, each higher number moves
+    down by one to close the gap. A GIF that is new on
+    the slide (pasted, duplicated or moved there from another slide) goes
+    to the end of the order, and several new GIFs keep their own order
+    among themselves. Grouping and ungrouping keep the numbers.
+  - A deck read from a file with repeated numbers or gaps is put in order
+    by number; GIFs with the same number go in stacking order, bottom
+    first. In the deck file, Start is the GIF's `start`: 0 for
+    Immediately, and n for Click n. As with `hold`, a value with a
+    fraction is truncated to a whole number, and a value below 1 means
+    Immediately.
 - **A held GIF shows its held frame everywhere it appears:** in the
   editor, in present mode, on the web page (Export HTML, where it is a
   still picture) and in the slides exported as pictures (Export PNGs and
@@ -3089,8 +3128,9 @@ dashes and arrow ends. Each change is shown on the slide immediately.
 - **Export GIF** (in the File menu, the Object menu and the GIF's
   right-click menu) writes the selected GIF to a separate file (section
   11.5). A deck's GIFs play in a deck exported as a web page (Export
-  HTML, section 11.5) just as they play on the slide: each from when its
-  slide appears, with its playback mode, its speed and its held frame.
+  HTML, section 11.5) just as they play in present mode: each from when
+  its slide appears or from its click, with its playback mode, its speed
+  and its held frame.
 - Resizing a bitmap never blurs it, unless its Interpolation is Linear.
   Screen: `resize_gif`.
 - **A bitmap or GIF is resized by whole numbers**, as a text object is
@@ -3394,8 +3434,9 @@ Screens: `gif_editing`, `gif_onion_skin`, `gif_frames_menu`, `frame_list`, `bitm
 
 Object > Image > GIF **p**layback... opens a single box, headed `GIF
 PLAYBACK`, that sets how a GIF plays on the slide (unlike Play, which
-previews it during frame editing): its playback mode, its speed and the
-frame it holds. Each change shows on the slide immediately, with the GIF
+previews it during frame editing): its playback mode, its speed, the
+frame it holds and when it starts in present mode. Each change shows on
+the slide immediately, with the GIF
 playing on under the box (or stopped on the held frame). It is a box
 rather than a submenu because each submenu entry closes the menu, so
 trying speeds would mean reopening the menu for every step (section
@@ -3409,21 +3450,39 @@ trying speeds would mean reopening the menu for every step (section
   step through Off, 1, 2 ... up to the last frame, wrapping around; a
   click on an arrow steps the same way, a click on `Off` sets Hold to Off,
   and a click on the frame holds that frame. With several GIFs selected,
-  the row offers only the frames that every one of them has.
+  the row offers only the frames that every one of them has. Start:
+  `Immediately`, then `Click 2` between two arrows. The Click choice
+  shows the GIF's click number. While the GIF starts immediately, the
+  Click choice is dimmed and shows the number that a click on it sets,
+  which puts the GIF at the end of the order. `←→` on the Start row step
+  through Immediately, Click 1, Click 2 ... and wrap around. The row
+  offers Click 1 through one past the slide's highest click number, so
+  that a GIF can join the end of the order but cannot leave a gap. For a
+  GIF that already has a number, the highest choice is the slide's
+  highest click number. The Start row is gray while Hold is on, because
+  a held GIF never plays. With several GIFs selected, its Click choice
+  and arrows are gray, and only Immediately can be chosen.
   The current choice in each row is framed, in yellow in the row that has
   the keys and in white in the others. The box starts from the first
   selected GIF's settings, with the keys on the Speed row.
 - **Keys:** `↑↓` (or `Tab`) choose a row, whose name is then shown in
   blue; `←→` choose within it (Speed stops at its ends; the other rows
-  wrap around). A row's hot letter (`P`, `S`, `H`) jumps to it, and `+`
+  wrap around). A row's hot letter (`P`, `S`, `H`, `T`) jumps to it, and `+`
   and `-` change the speed from any row. A click on a choice selects it.
 - **Only what was changed is set:** with several GIFs selected, a new
   speed leaves each GIF's playback mode and hold unchanged. `Enter` keeps
   everything as one undo step; `Esc` restores everything.
+- **The click numbers on the slide:** while the box is open, every GIF on
+  the slide that starts on a click shows its number in a small tag at the
+  top-left corner of its bounding box. The tag has Nano digits on the
+  panel color, with an outline that is black in Dark mode and white in
+  Light mode. The tag of each GIF that the box changes is in
+  the selection color. The numbers follow each change in the box, and
+  they disappear when the box closes.
 - `+` and `-` on a selected GIF still change its speed by one step,
   without the box.
 - Hint lines: `↑↓:row ←→:choose`, `+ -:speed Enter:ok`, `Esc:cancel ?:help`.
-- Screens: `pick_playback`, `pick_playback_held`.
+- Screens: `pick_playback`, `pick_playback_held`, `pick_playback_start`.
 
 ### 9.3 QR codes
 
@@ -3570,8 +3629,9 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   seconds. A slide's transition plays when the deck advances from that
   slide to the next one; going back plays the same transition again;
   `Home` and `End` cut without a transition.
-- **Present mode** is a separate mode with no interface at all and no
-  mouse pointer, except for the key card. `Esc` returns to the editor.
+- **Present mode** is a separate mode with no interface at all, except
+  for the key card. The mouse pointer is the ordinary arrow, which shows
+  only while the mouse moves (section 4). `Esc` returns to the editor.
 
   | In present mode | Keys and buttons |
   |---|---|
@@ -3581,6 +3641,20 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
 
   Advancing from the last slide does nothing; the deck stays on its last
   slide until `Esc` is pressed.
+- **GIFs that start on a click** (section 9) wait on their first frame.
+  On a slide with a waiting GIF, an advance (any of the Next slide keys,
+  or a left click) starts the waiting GIF with the lowest number and does
+  not change slides. Once all of the slide's click GIFs have started, the
+  next advance goes to the next slide; on the last slide, an advance
+  still starts its waiting GIFs first. A started GIF plays from its first
+  frame, timed from the moment it started, in its own playback mode and
+  speed. Whenever a slide appears, from either direction or by `Home` or
+  `End`, its click GIFs are all waiting again. Going back always goes to
+  the previous slide and never undoes a start. While the key card is
+  showing, advances do nothing: they neither start a GIF nor change
+  slides. A slide whose only GIFs
+  are waiting does not change, so the program stays idle until the next
+  key or click. Screen: `present_gif_waiting`.
 - **The key card.** Pressing `?` while presenting shows a help box in the
   middle of the screen, over the running slide: `PRESENTING`, `?:close`,
   "The keys and mouse buttons:", then every key and button in the table
@@ -3601,7 +3675,9 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   real pixels, not the browser's units). The slide is centered, and the
   rest of the screen is black. The factor is never below 1x; a window
   that is too small cuts off part of the slide. The page has present
-  mode's keys and buttons, plus a few more that a browser needs:
+  mode's keys and buttons, plus a few more that a browser needs. As in
+  present mode, an advance (including a tap) first starts the slide's
+  next waiting GIF:
 
   | On the page | Keys, buttons and touch |
   |---|---|

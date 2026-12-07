@@ -123,6 +123,7 @@ class Obj:
     angle = 0                # how far it is rotated, in degrees clockwise
     interp = None            # how its pixels are resized ("nearest" or "linear"), if it has pixels
     mirror = None            # Tools > Mirror, for a bitmap or GIF that has it (objects/mirroring.py)
+    start = 0                # a GIF's click number in present mode, 0 if none (doc/starts.py)
 
     id: int
 
@@ -133,9 +134,10 @@ class Obj:
     def box(self) -> Box:
         raise NotImplementedError
 
-    def frame_at(self, elapsed_ms: int):
+    def frame_at(self, elapsed_ms: int, starts=None):
         """The frame it shows at this moment of the slide: 0 for a still
-        kind (a group answers for each member, as a tuple)."""
+        kind (a group answers for each member, as a tuple). `starts`: the
+        click numbers that have started in present mode (`Gif.frame_at`)."""
         return 0
 
     def animates(self) -> bool:
@@ -215,6 +217,10 @@ class Obj:
     def walk(self):
         """This object and, for a group, everything inside it."""
         yield self
+
+    def with_start(self, start: int) -> "Obj":
+        """A GIF with this click number (doc/starts.py); any other kind is itself."""
+        return self
 
     # The objects that this object holds if it is a container (a group),
     # and None otherwise.
