@@ -38,6 +38,7 @@ from ..ui.layers import Stack
 from ..ui.menu import Item
 from ..ui.boxtext import help_box, help_box_size
 from ..ui.widgets import hint_line
+from ..editor.keypointer import NUDGE_KEYS
 from .menubar import MenuBarState
 
 
@@ -107,6 +108,8 @@ class App:
     def dispatch(self, ev) -> None:
         if isinstance(ev, (MouseMove, MouseDown, MouseUp, Wheel)):
             self.editor.dropper.mouse(ev, self.pointer_pos)   # whether held Ctrl has switched the pointer
+            if isinstance(ev, MouseMove) and (ev.x, ev.y) != self.pointer_pos:
+                self.editor.mouse_aimed = True     # not the system pointer following an arrow key
             self.pointer_pos = (ev.x, ev.y)
             self.pointer_visible = True
         elif isinstance(ev, Leave):
@@ -124,6 +127,8 @@ class App:
             return
         if isinstance(ev, Key):
             self.editor.dropper.key(ev)              # a key with Ctrl held keeps the eyedropper away
+            if ev.key in NUDGE_KEYS:
+                self.editor.mouse_aimed = False      # Shift+arrows pans: no Pencil line is shown
             if ev.key == "Alt":
                 if not self.drag_held():           # Alt does not show the menu bar during a drag (`Editor.drag_key`)
                     bar.alt_down()
@@ -369,6 +374,33 @@ class App:
     def draw_pointer(self, c: Surface, aim: Optional[Aim]) -> None:
         if aim is None:
             return
+        if self.session.crosshairs and self.mode == "editor" and self.editor_pointer() is not None:
+            self.draw_crosshairs(c, aim)
+        self.draw_pointer_only(c, aim)
+
+    def draw_crosshairs(self, c: Surface, aim: Optional[Aim]) -> None:
+        """Tools > Crosshairs: a horizontal line and a vertical line across
+        the screen through the pointer's hot spot, each pixel in a color that
+        contrasts with the pixel under it. Each of the four arms starts one pixel
+        beyond the pointer's own pixels, so the pointer is drawn unchanged."""
+        x, y = self.pointer_pos
+        mark = (1, 2, 3)                  # the pointer is drawn on a blank screen, to find its pixels
+        scratch = Surface(color=mark)
+        if aim.grabber is None:
+            self.draw_pointer_only(scratch, aim)
+        scratch.put(x, y, (0, 0, 0))      # the hot spot always counts as the pointer's
+
+        def near(px: int, py: int) -> bool:
+            return any(0 <= px + i < W and 0 <= py + j < H and scratch.get(px + i, py + j)[:3] != mark
+                       for i in (-1, 0, 1) for j in (-1, 0, 1))
+
+        for dx, dy, n in ((1, 0, W - 1 - x), (-1, 0, x), (0, 1, H - 1 - y), (0, -1, y)):
+            start = 1 + max((d for d in range(n + 1) if near(x + dx * d, y + dy * d)), default=-1)
+            for d in range(start, n + 1):
+                px, py = x + dx * d, y + dy * d
+                c.put(px, py, pointers.contrasting(c.get(px, py)))
+
+    def draw_pointer_only(self, c: Surface, aim: Aim) -> None:
         x, y = self.pointer_pos
         if aim.pointer in ("tip", "brush"):
             view = self.editor.view          # the tip's real size at the current zoom; Select pixels'

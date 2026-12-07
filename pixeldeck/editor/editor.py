@@ -93,9 +93,16 @@ class Editor(Layer):
         self.keypointer = KeyPointer(self)   # the arrow keys and `;` `'` as the mouse (editor/keypointer.py)
         self.context_at = (0, 0)         # where the last right-click menu was opened, in slide pixels
         self.move_mods = frozenset()     # modifiers held at the last mouse press or move
+        self.mouse_aimed = True          # the mouse moved the pointer last, not an arrow key
         self.dropper = DropperSwitch(self)   # when holding Ctrl switches the pointer (editor/dropper.py)
 
     # -- shorthands ---------------------------------------------------------------------
+    @property
+    def needs_pointer(self) -> bool:
+        """While Shift is held for a Pencil line, the pointer and the line
+        stay shown, however long the mouse is still (`App.pointer_may_hide`)."""
+        return self.tool.line_start(self) is not None
+
     @property
     def session(self):
         return self.app.session
@@ -489,6 +496,8 @@ class Editor(Layer):
         name = key.lower()
         if name in ("shift", "ctrl"):
             self.move_mods = self.move_mods | {name} if held else self.move_mods - {name}
+        if self.tool.line_start(self) is not None:
+            self.app.pointer_visible = True      # the line a Shift+click would draw shows with the pointer
         if name == "ctrl" and not held:
             self.dropper.reset()
 
@@ -737,7 +746,9 @@ class Editor(Layer):
         s = self.session
         e = self.editing
         onion = e.onion() if e is not None else None
-        slide = render_slide(s.slide, self.elapsed(), into=c, under=(e.id, onion) if onion else None)
+        line = self.tool.line_preview(self)  # Shift held with the Pencil: the line a click would draw
+        shown = s.slide if line is None else s.slide.replace_obj(line)
+        slide = render_slide(shown, self.elapsed(), into=c, under=(e.id, onion) if onion else None)
         aided = self.aids_shown()
         if aided is not None and s.tiled:
             marks.tiles_around(slide, aided)

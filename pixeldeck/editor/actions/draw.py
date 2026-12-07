@@ -81,6 +81,8 @@ def _center_folds(ed) -> None:
 action("mirror.center", "&Center", "M+C", applies=_folds_moved, run=_center_folds, while_sketching=True, half_view=False)
 action("draw.tiled", "Til&ed", checked=lambda ed: ed.session.tiled, toggle=True,
        run=lambda ed: ed.toggle_aid("tiled"), while_sketching=True, half_view=False)
+action("draw.crosshairs", "Cross&hairs", "F6", checked=lambda ed: ed.session.crosshairs, toggle=True,
+       run=lambda ed: ed.toggle_aid("crosshairs"), while_sketching=True)
 
 
 def _dot_sample(d):

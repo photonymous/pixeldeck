@@ -20,7 +20,9 @@ Ctrl+click takes the color under the pointer for that button
 
 Shift+click draws a straight line from where the last stroke in this sketch
 ended to the click, with the same tip and that button's color; with no
-stroke before it, a dot.
+stroke before it, a dot. While Shift is held with the mouse, before the
+click, the line is shown in the left button's color as the click would draw
+it (`PencilTool.line_preview`), but it is not drawn.
 
 The bitmap being drawn in shows its marching ants but no handles (those
 belong to the Select tool). Its walls, where the ants run, can be dragged
@@ -93,6 +95,26 @@ class Sketching(PictureEditing):
         self.ed.session.end_working()
 
 
+def stroke_mask(ed, points) -> set:
+    """The slide pixels of a stroke through `points`, with the current tip."""
+    path = shapes.polyline_points(points) if len(points) > 1 else [points[0]]
+    d = tip_size(ed.session.tip)
+    if d == 1:
+        path = shapes.pixel_perfect(path)      # 1 pixel wide: no doubled corners
+    return shapes.stroke_mask(path, d, square=True)
+
+
+def stroked_into(ed, base, points, color):
+    """The bitmap `base` with a stroke through `points` painted in `color`,
+    mirrored or wrapped as Mirror and Tiled say, and only in the pixels
+    chosen with Select pixels, if any."""
+    pts = ed.aided(stroke_mask(ed, points), base)
+    clip = ed.drawing_clip()
+    if clip is not None:                       # pixels chosen: only they are drawn in
+        pts = {p for p in pts if clip.has(*p)}
+    return base.painted(pts, color)
+
+
 class Stroke(Drag):
     """A stroke of the Pencil, previewed as it goes: into the selected
     bitmap (`base`), or a new sketch. With `straight` it starts where the
@@ -120,17 +142,9 @@ class Stroke(Drag):
 
     def stroked(self, ed):
         s = ed.session
-        path = shapes.polyline_points(self.points) if len(self.points) > 1 else [self.points[0]]
-        d = tip_size(s.tip)
-        if d == 1:
-            path = shapes.pixel_perfect(path)  # 1 pixel wide: no doubled corners
-        mask = shapes.stroke_mask(path, d, square=True)
         if self.base is not None:
-            pts = ed.aided(mask, self.base)
-            clip = ed.drawing_clip()
-            if clip is not None:                   # pixels chosen: only they are drawn in
-                pts = {p for p in pts if clip.has(*p)}
-            return self.base.painted(pts, self.color(ed))
+            return stroked_into(ed, self.base, self.points, self.color(ed))
+        mask = stroke_mask(ed, self.points)
         # A new sketch takes its id each time it is previewed, and again
         # when the stroke is kept. It never takes its id when the button is
         # pressed: another object could take the same id before the button
@@ -225,9 +239,42 @@ class PencilTool(DragsFold, DragsWalls, Tool):
         d = tip_size(ed.session.tip)
         return f"PENCIL {d}x{d}"
 
+    def line_start(self, ed):
+        """Where the straight line that a Shift+click would draw starts (the
+        end of the last stroke in the bitmap being drawn in), while Shift
+        alone is held and the mouse placed the pointer last; else None. Not
+        while a button is held, nor once an arrow key has moved the pointer
+        (Shift+arrows pans, and lines drawn from the keyboard are not shown
+        first), nor while a menu or a box is open or the help pointer is out."""
+        app = ed.app
+        if self.busy or app.buttons or ed.move_mods != {"shift"} or not ed.mouse_aimed:
+            return None
+        if ed.typing is not None or ed.view.half or app.stack.front is not ed or app.pointer_pos is None \
+                or app.over_beside() is not None or ed.help.active_pointer() is not None:
+            return None
+        sk, ended, pic = ed.sketching, self.ended, ed.session.selected_one(PIXELS)
+        if sk is None or ended is None or pic is None or not ended[0] == sk.id == pic.id:
+            return None
+        return ended[1]
+
+    def line_preview(self, ed):
+        """The bitmap being drawn in with the line that a Shift+click would
+        draw, in the left button's color, for the slide to show in place of
+        the bitmap; None if a click would not draw a line. Nothing is drawn
+        or kept until the click."""
+        start = self.line_start(ed)
+        if start is None:
+            return None
+        end = ed.view.to_slide(*ed.app.pointer_pos)
+        ink = ed.session.drawing_color(LEFT)
+        return stroked_into(ed, ed.session.selected()[0], [start, end], tuple(ink) if ink is not None else T.INK)
+
     def gesture_hints(self, ed):
-        """For a moment after the Pencil is chosen or its background color
-        changes (`Editor.pencil_hint_until`): what the right button draws."""
+        """While Shift is held for a straight line (`line_start`): what the
+        click does. For a moment after the Pencil is chosen or its background
+        color changes (`Editor.pencil_hint_until`): what the right button draws."""
+        if self.line_start(ed) is not None:
+            return [[("Click", "draw line"), HELP]]
         if not self.busy and ed.drawing_clip() is not None:
             return [[("Esc", "deselect"), HELP]]   # why a stroke may not land everywhere
         if self.busy or ed.app.now >= ed.status.pencil_hint_until:
@@ -268,6 +315,8 @@ class PencilTool(DragsFold, DragsWalls, Tool):
         self.drag = Stroke(self, ed, x, y, ev.button, straight)
 
     def hover(self, ed, x, y):
+        if self.line_start(ed) is not None:
+            return Aim(self.pointer_kind)          # Shift+click draws a line, even on a wall or a mirror line
         fold = self.fold_hover(ed, x, y)
         if fold is not None:
             return fold

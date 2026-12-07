@@ -164,7 +164,7 @@ ACTION_SECTIONS = {
     "edit.char_map": (TYPING,), "obj.group": (EDIT, OBJECTS),
     "draw.colors": (DRAWING,), "draw.swap": (DRAWING,), "draw.tip": (DRAWING, PIXELS),
     "mirror.across": (TOOLS,), "mirror.down": (TOOLS,),
-    "mirror.center": (TOOLS,),
+    "mirror.center": (TOOLS,), "draw.crosshairs": (TOOLS,),
 }
 PREFIX_SECTIONS = {
     "view": (VIEW,),

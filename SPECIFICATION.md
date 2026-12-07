@@ -269,7 +269,7 @@ bottom.
   pixels shapes `Q O B U A` (section 6), `C` for the
   color chooser (section 8.1), `[ ] { }` for object order, `,` `.` for a GIF's previous
   and next frame (section 9.1), and holding `Space` for the preview
-  (above). Holding `M` and pressing `H` or `V` switches Mirror's Horizontal or Vertical setting, and `M+C` returns the folds to the middle (section 6). Fullscreen is `F11`, the usual key; a bare `F` does not toggle
+  (above). Holding `M` and pressing `H` or `V` switches Mirror's Horizontal or Vertical setting, and `M+C` returns the folds to the middle (section 6). `F6` switches Crosshairs on and off (section 6). Fullscreen is `F11`, the usual key; a bare `F` does not toggle
   fullscreen. While `Alt` is held, or while a tap of `Alt` keeps the menu
   bar visible, the menus' letters go to the menu bar instead (section 3).
 - **Inside an open menu**, every entry has its own unique letter. Arrow
@@ -1545,7 +1545,19 @@ straight line (below) has no elbows to leave out.
 straight line from where the last stroke in this sketch ended to the
 clicked point, with the same tip and in that button's color (so the right
 button erases along a straight line). If there is no earlier stroke in
-this sketch, it draws a dot. Lines and shapes drawn with the other tools
+this sketch, it draws a dot. While `Shift` alone is held, with no mouse
+button down, the bitmap shows the line that a click would draw, from the
+end of the last stroke to the pointer, in the left button's color, with
+the same tip, mirroring, wrapping and Select pixels limits as the drawn
+line. The preview follows the mouse, and nothing is drawn or added to the
+undo history until the click. It is not shown when a click would draw a
+dot, while a menu or a box is open, or once an arrow key has moved the
+pointer or panned the view (`Shift`+arrows), until the mouse moves again.
+While it shows, the pointer stays visible however long the mouse is
+still, and the pointer is the Pencil's tip even over a wall or a mirror
+line, because a `Shift`+click there draws the line. When the window loses
+keyboard focus, the preview is cleared; the next mouse movement shows it
+again if `Shift` is still held. Lines and shapes drawn with the other tools
 remain separate objects; Object > **F**use into bitmap (section 11.2)
 converts any of them into pixels.
 
@@ -1668,6 +1680,22 @@ for the Pencil and the Floodfill tool:
   one edge continues on the opposite edge; a stroke never grows the bitmap
   while Tiled is on. The setting is kept until the program is quit.
   A tile can then serve as a slide's background image (section 10).
+
+**Crosshairs.** Tools > Cross**h**airs (`F6`), checked while it is on,
+draws a horizontal line and a vertical line through the pointer's hot
+spot, across the entire screen, to help line up pixels and objects. It
+works with every tool, at every zoom and in the 50% view. Each line is
+one screen pixel wide, and each of its pixels is colored like the
+crosshair pointer's lines (section 15), so the lines show on any color.
+Each of the four arms starts one screen pixel beyond the pointer's own
+pixels, so the pointer is drawn as usual. The crosshairs are drawn only
+when the editor is in front: they are hidden while a menu or a box is
+open, while the pointer is over a color chooser kept open beside the
+editor, while the help pointer is active, in Preview and Present, and
+while the pointer is hidden. They are never part of the slide or of an
+export, but a screenshot (`F12`) includes them, as it includes the
+pointer. The setting is kept until the program is quit
+(`App.draw_crosshairs` in `app/app.py`).
 
 **The Floodfill tool.** (Floodfill, Object > Interior and Select
 pixels > Fill with color... each have a distinct name, so that `F` is
@@ -3699,7 +3727,7 @@ the Outline box; no command leaves the menu bar to make room.
 
   | | `Space` | A click on the row | Its letter | `Enter` |
   |---|---|---|---|---|
-  | On or off (`✓`): Tools > Mirror > Horizontal and Vertical, Tools > Tiled, File > Fullscreen, a GIF's Play and Onion skin | Switches it; the menu stays open | Same as `Space` | Switches it and highlights it; the menu stays open | Same as `Space` |
+  | On or off (`✓`): Tools > Mirror > Horizontal and Vertical, Tools > Tiled, Tools > Crosshairs, File > Fullscreen, a GIF's Play and Onion skin | Switches it; the menu stays open | Same as `Space` | Switches it and highlights it; the menu stays open | Same as `Space` |
   | One of several (ring): a tool, a shape of Select pixels, a tip size, a transition, Interpolation's Nearest and Linear | Selects it: the ring fills, and the menu stays open | Same as `Space` | Selects it and closes the menus | Selects it and closes the menus |
 
   This way, several on/off entries can be set in one visit (Mirror's
@@ -3876,17 +3904,18 @@ enabled (section 6).
 | Tip si**z**e ▸ (`+ -`) | **1** px, **2** px, **3** px, **5** px, **7** px, **9** px, each with a drawn sample |
 | **M**irror ▸ | **H**orizontal `M+H`, **V**ertical `M+V`, **C**enter `M+C` (section 6) |
 | Til**e**d | |
+| Cross**h**airs | `F6` |
 | **C**olors... | `C` |
 | S**w**ap colors (gray except with the Pencil and Floodfill tools) | `X` |
 
 The current tool and tip size are checked (Select pixels while it is the
 active tool, and, in its submenu, the shape it selects with), and so are
-Mirror's directions and Tiled while they are on. Swap colors exchanges
-the two drawing colors, the left button's and the right button's; the
-pencil's tip patch (section 15) updates immediately. Tip size is the
-Pencil's, but while Select pixels' Brush is active it is the Brush's,
-which is separate; `+` and `-` step through the sizes without opening the
-menu.
+Mirror's directions, Tiled and Crosshairs while they are on. Swap colors
+exchanges the two drawing colors, the left button's and the right
+button's; the pencil's tip patch (section 15) updates immediately. Tip
+size is the Pencil's, but while Select pixels' Brush is active it is the
+Brush's, which is separate; `+` and `-` step through the sizes without
+opening the menu.
 
 **Object** (`menu_object_text`, `menu_object_gif`, `menu_object_next`,
 `gif_frames_menu`)
@@ -4515,6 +4544,7 @@ simulated home folder, with a stand-in registry for Windows
   | Dragging a rectangle | `Shift:square  ?:help` |
   | Resizing a bitmap or GIF that keeps to whole multiples of its size (Nearest) | `Ctrl:free resize  ?:help` |
   | Resizing a photo by a corner, which preserves its aspect ratio | `Ctrl:stretch  ?:help` |
+  | `Shift` held with the Pencil, while the line a click would draw is shown (section 6) | `Click:draw line  ?:help` |
   | For 2 seconds after the Pencil is selected or its background color changes | `Rt.clk.:erase  ?:help` while that color is fully transparent; otherwise `Rt.clk.:background  ?:help` |
   | Pixels selected with Select pixels, until the selection is cleared | `Ctrl+Shift+drag:move outline  C:color  ?:help`, or a shorter version where that does not fit (section 6), in a bitmap and in a GIF's frame alike |
   | Select pixels active, with no pixels selected yet | `Shift:add  Ctrl/Rt.clk.:remove  ?:help`. This tells the user what the two keys and the right mouse button do with every shape before the user needs them; nothing else on the screen says so. The Brush adds pixels without any key, so with the Brush the line is `Ctrl/Rt.clk.:remove  +-:size  ?:help`, or `Ctrl/Rt.clk.:remove  ?:help` where that does not fit. The line is too long to share the bottom row with the readout, so the readout moves to the top-right corner. (`Rt.clk.` keeps the line short; everywhere else the right mouse button is spelled out.) Screen: `pixels_in_hand` |
@@ -4832,6 +4862,13 @@ pointer pixel follows the pixel under it (`pixeldeck/ui/pointers.py`).
 | Rotating: over the rotation handle, and while rotating | A curved line with an arrowhead at each end, 11x6: a half circle arched over the hot spot, so that it arches around the handle, whose clear middle shows through. Each end is a 3-pixel arrowhead pointing down. Drawn like the crosshair. |
 | Pencil | The tip itself, a square of its actual size and in its actual place (the 2x2 tip extends above and to the left of the pixel under the pointer), in the left button's color (always that color, whichever button was used last), inside a one-pixel ring that leaves out the corners, colored like the crosshair's lines. When zoomed, the ring stays one screen pixel thin. A fully transparent color (the eraser) is shown as a small light and dark gray checkerboard in the tip, so the tip never disappears. `X` (Tools > Swap colors) updates it immediately. |
 | Select pixels' Brush | The same ring around the Brush's own tip, with nothing inside it, because the Brush does not paint a color. |
+
+Tools > Crosshairs (`F6`, section 6) adds a horizontal line and a
+vertical line across the screen through the hot spot of any pointer,
+colored like the crosshair's lines. The lines stop one screen pixel
+short of the pointer's own pixels and leave the pointer unchanged. For
+a grabber, which is drawn on the twinkling outline, they stop one pixel
+short of the hot spot.
 
 Brightness is 0.299 R + 0.587 G + 0.114 B.
 

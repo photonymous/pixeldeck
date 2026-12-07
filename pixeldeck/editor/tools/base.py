@@ -67,6 +67,14 @@ class Tool:
         """Is the mouse in the middle of something (a drag)?"""
         return self.drag is not None
 
+    def line_start(self, ed):
+        """Where a Shift+click's straight line would start (the Pencil's)."""
+        return None
+
+    def line_preview(self, ed):
+        """The bitmap with that line shown, before the click (the Pencil's)."""
+        return None
+
     @property
     def walls(self) -> str:
         """The walls being dragged, if any (tools/walls.py)."""

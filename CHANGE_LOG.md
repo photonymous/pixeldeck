@@ -6,6 +6,10 @@ messages have the details.
 ## Unreleased
 
 - Color chooser UI tweaks.
+- Tools > Crosshairs (F6) shows lines across the screen through the pointer, 
+  to help line up pixels and objects.
+- Holding shift between clicks in pencil mode previews the line that
+  is about to be drawn.
 
 ## 0.4.0 (December 7, 2026)
 

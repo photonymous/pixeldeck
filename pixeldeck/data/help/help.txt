@@ -321,7 +321,7 @@ Draws freehand with the foreground color using the left mouse button and the bac
 Drag any edge or corner of the bitmap's dashed border to resize its canvas without stretching existing pixels. At 1x zoom, the border overlaps the bitmap's outermost pixels; zoom in if you need to start a stroke on those edge pixels (when zoomed in, the border sits only on the outer edge).
 A fully transparent color erases pixels. The background color starts transparent, so right-click erases until you choose a different background color or interior color. Press X to swap the two colors; the cursor tip always previews the foreground color.
 Ctrl+click samples the color under the pointer as the foreground color, and Ctrl+right-click samples it as the background color. This samples the visible color rendered on the slide, including any overlapping objects or background. Holding Ctrl switches the pointer to an eyedropper when the mouse moves or after half a second. If you press another key with Ctrl, such as Z for undo, the pointer stays the same until you release Ctrl.
-Shift+click draws a straight line from the end of the last stroke. With the 1-pixel tip, pixel-perfect drawing omits doubled corner pixels along curves. Press + and - to change tip size, and C to open the color chooser.
+Shift+click draws a straight line from the end of the last stroke. While you hold Shift, the line appears in the foreground color as a preview, so you can see where it will go before you click. Nothing is drawn until you click. With the 1-pixel tip, pixel-perfect drawing omits doubled corner pixels along curves. Press + and - to change tip size, and C to open the color chooser.
 You can also draw with the keyboard: the arrow keys move the pointer one pixel at a time (when zoomed in, the view follows it), while ; and ' act as the left and right mouse buttons. Hold ; while pressing the arrow keys to draw a stroke, or tap it for a single dot. Shift and Ctrl work with these keys just as they do with mouse clicks. Shift+arrow keys still pan a zoomed-in view.
 When pixels are selected with Select pixels, the Pencil draws only inside that selection and the twinkling outline remains visible (for example, select an area with the Brush, then switch to the Pencil to shade inside it). Press Esc to clear the selection and draw anywhere again (Ctrl+Z restores the selection).
 
@@ -345,6 +345,12 @@ Recenters the mirror axes of the bitmap you are drawing in after you have moved 
 also: tile, seamless, wrap, pattern, repeat
 Treats the active bitmap as a seamless tile: faint copies repeat around its edges, and Pencil strokes or Fills that cross one edge wrap to the opposite edge. Strokes do not expand the bitmap canvas while Tiled mode is enabled.
 You can use the finished bitmap as a slide background (Slide > Background > Image) to tile it across the slide. This setting remains active until you quit.
+
+== draw.crosshairs
+also: crosshair, guide lines, guides, alignment, align, line up, cursor lines
+Shows a horizontal line and a vertical line that cross at the pointer and span the entire screen, to help you align pixels and objects. Press F6 to turn the crosshairs on or off.
+Each pixel of the lines is a lighter or darker shade of the pixel underneath, so the lines show on any color. The lines stop one pixel short of the pointer, so the pointer itself is unchanged.
+The crosshairs are hidden while a menu or dialog is open, in Preview and Present, and while the pointer is hidden, for example while you type text. They are never part of the slide, but a screenshot (F12) includes them, just as it includes the pointer. This setting remains active until you quit.
 
 == tool.fill
 also: fill, paint bucket, bucket, flood
@@ -966,6 +972,7 @@ TOOLS
 - M+H: mirror horizontally, on or off (hold M, then press H)
 - M+V: mirror vertically, on or off (hold M, then press V)
 - M+C: return the mirror axes to the center (hold M, then press C)
+- F6: crosshairs, on or off
 SELECTED OBJECTS
 - Arrows: move 1 pixel
 - ] [: raise, lower one layer
