@@ -20,7 +20,7 @@ from . import widgets as W
 from ..pixels.events import DOUBLE_MS, Clicks  # noqa: F401 (the boxes and the tests take them from here)
 from ..pixels.events import LEFT, MouseDown, MouseMove, MouseUp, Wheel
 from ..pixels.geom import clamp, inside
-from .widgets import HELP, Box, Hint, checker, fit, panel, parse_hot, scrollbar, scrolled_to, swatch, wrap  # noqa: F401 (boxes import these from here)
+from .widgets import HELP, Box, Grayed, Hint, checker, fit, panel, parse_hot, scrollbar, scrolled_to, swatch, wrap  # noqa: F401 (boxes import these from here)
 
 CHAR_W = 4               # one character to the next
 ROW_H = 7                # one line of text to the next

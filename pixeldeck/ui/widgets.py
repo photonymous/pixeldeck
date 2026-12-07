@@ -19,6 +19,12 @@ Hint = Tuple[str, str]        # (key, what it does)
 HELP: Hint = ("?", "help")
 
 
+class Grayed(tuple):
+    """A hint for a key that does this only elsewhere in the box, drawn
+    grayed out, as a menu draws a command that cannot be used. It is still a
+    (key, what it does) pair, so it is measured like any other hint."""
+
+
 def parse_hot(label: str) -> Tuple[str, int]:
     """'Save &as...' -> ('Save as...', 5). Index is -1 when there is no '&'."""
     i = label.find("&")
@@ -165,10 +171,12 @@ def hints(c: Surface, x: int, y: int, pairs: Sequence[Hint], gap: int = 8, color
     font = font or T.uifont()
     color = T.DIM if color is None else color
     x0 = x
-    for key, action in pairs:
-        x += draw_key(c, x, y, key, font, T.HOT)
+    for pair in pairs:
+        key, action = pair
+        grayed = isinstance(pair, Grayed)
+        x += draw_key(c, x, y, key, font, T.GRAYED if grayed else T.HOT)
         said = ":" + shown_action(action)
-        c.text(x, y, said, font, color)
+        c.text(x, y, said, font, T.GRAYED if grayed else color)
         x += text_w(said, font) + gap
     return x - gap - x0
 

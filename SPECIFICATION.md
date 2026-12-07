@@ -3431,11 +3431,16 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   that cannot hold the text cannot be chosen. A typed character that
   does not fit is refused. A paste that does not fit is refused, and a
   `CANNOT PASTE` message says why.
-- **Live:** the QR code on the slide follows each change. `Ctrl+Enter`,
-  or a click outside the box, keeps the change as one undo step. `Esc`
-  returns the QR code to what it was. Deleting all of the text deletes
+- **Live:** the QR code on the slide follows each change. `Enter` on
+  Error correction, `Ctrl+Enter` anywhere in the box, or a click outside
+  the box keeps the change as one undo step. In the text, `Enter` starts
+  a new line instead. `Esc` returns the QR code to what it was. Deleting all of the text deletes
   the QR code, and a new QR code is created only when it has text.
-- Hint line: `Ctrl+Enter:ok Tab:next Esc:cancel`.
+- Hint line: in the text, `Enter:ok Tab:next Esc:cancel`, with `Enter:ok`
+  grayed out because `Enter` starts a new line there. On Error
+  correction, `Enter:ok ←→:level Tab:next Esc:cancel`. A grayed hint is
+  drawn in the color of a menu's grayed entries (`Grayed`,
+  ui/widgets.py).
 
 ## 10. Slides and presenting
 

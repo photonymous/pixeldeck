@@ -27,8 +27,8 @@ def test_the_box_makes_a_qr_code_that_is_edited_undone_and_saved():
     (q,) = qr_codes(d)
     assert q.text == URL + "\nSpring " and q.level == "M" and d.session.selection == {q.id}
     assert q.w % q.source_size()[0] == 0              # whole slide pixels per module
-    d.key("Enter", "Tab", "Right", "Right", "Ctrl+Enter")
-    assert qr_codes(d)[0].level == "H"
+    d.key("Enter", "Tab", "Right", "Right", "Enter")             # Enter on the level: OK
+    assert qr_codes(d)[0].level == "H" and d.app.stack.top is d.app.editor
     d.key("Enter", "Ctrl+a").type("changed").key("Esc")
     assert qr_codes(d)[0].text == URL + "\nSpring "    # Esc returns it to what it was
     assert pdeck.loads(pdeck.dumps(d.session.deck)) == d.session.deck

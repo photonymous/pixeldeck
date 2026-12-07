@@ -5,9 +5,9 @@ The text is edited in the same way as a text object (editor/textedit.py),
 and a long line wraps at a space near the edge of the box. Enter starts a
 new line, Ctrl+Z and Ctrl+Y undo and redo one word at a time, and Ctrl+A,
 Ctrl+X, Ctrl+C and Ctrl+V work on the selected characters. Tab moves the
-keys to the level and back to the text. Ctrl+Enter, or a click outside the
-box, keeps the change as one undo step, and Esc returns the QR code to what
-it was. Deleting all of the text deletes the QR code, and a new QR code is
+keys to the level and back to the text. Enter on the level, Ctrl+Enter
+anywhere, or a click outside the box keeps the change as one undo step, and
+Esc returns the QR code to what it was. Deleting all of the text deletes the QR code, and a new QR code is
 created only when it has text.
 """
 
@@ -20,8 +20,8 @@ from ..pixels.events import LEFT, Key, MouseDown, MouseMove, MouseUp, Wheel
 from ..pixels.geom import clamp, inside
 from ..pixels.surface import H, W
 from ..ui import theme as T
-from ..ui.boxtext import (BODY, CHAR_W, FIELD_H, PAD, ROW_H, ScrollBar, box_foot, box_panel, fit_hints,
-                          fit_moved, font, foot_h, label)
+from ..ui.boxtext import (BODY, CHAR_W, FIELD_H, PAD, ROW_H, Grayed, ScrollBar, box_foot, box_panel,
+                          fit_hints, fit_moved, font, foot_h, label)
 from ..ui.layers import caret_on
 from ..ui.parts import Radios
 from .dialogs.message import note
@@ -130,11 +130,12 @@ class QrBox(TextEdit, Picker):
 
     # -- keys and the mouse ---------------------------------------------------------------------
     def handle(self, ev) -> bool:
-        """Enter, `?` and the other characters are typed. Ctrl+Enter keeps
-        the change, and Esc cancels the change."""
+        """In the text, Enter, `?` and the other characters are typed. Enter
+        on the level and Ctrl+Enter anywhere keep the change, and Esc
+        cancels the change."""
         if isinstance(ev, Key) and ev.key == "Esc":
             self.cancel()
-        elif isinstance(ev, Key) and ev.key == "Enter" and ev.ctrl:
+        elif isinstance(ev, Key) and ev.key == "Enter" and (ev.ctrl or self.on_levels):
             self.ok()
         elif isinstance(ev, Key):
             self.key(ev)
@@ -211,7 +212,9 @@ class QrBox(TextEdit, Picker):
         ly = y + BODY + AREA_H + FIELD_H + 2
         label(c, x + PAD, ly + 1, "Error correction", T.TEXT)
         self.levels.draw(c, x + PAD + 72, ly, 0, self.on_levels)
-        keys = [("←→", "level") if self.on_levels else ("Ctrl+Enter", "ok"), ("Tab", "next"), ("Esc", "cancel")]
+        ok = ("Enter", "ok")
+        keys = [ok, ("←→", "level")] if self.on_levels else [Grayed(ok)]       # Enter types a new line here
+        keys += [("Tab", "next"), ("Esc", "cancel")]
         box_foot(c, x, y, w, h, [fit_hints(keys, [], w - 2 * PAD)])
         return (x, y, w, h)
 

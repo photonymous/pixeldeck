@@ -383,7 +383,7 @@ When using the Pencil or Floodfill tool, press X to swap the foreground (left bu
 
 == draw.new_qr
 also: barcode, link, url
-Opens the QR CODE box for a new QR code. Type or paste the text for the QR code, such as a URL or a short message. The QR code appears at the right of the current slide as soon as it has text, and the box opens beside it. A new QR code has one slide pixel per module; drag a corner handle to enlarge the QR code in whole-number multiples. Press Ctrl+Enter or click outside the box to keep the new QR code, or press Esc to cancel.
+Opens the QR CODE box for a new QR code. Type or paste the text for the QR code, such as a URL or a short message. The QR code appears at the right of the current slide as soon as it has text, and the box opens beside it. A new QR code has one slide pixel per module; drag a corner handle to enlarge the QR code in whole-number multiples. To keep the new QR code, press Tab to move to Error correction and then press Enter, or press Ctrl+Enter, or click outside the box. Press Esc to cancel.
 
 == draw.tip
 also: brush size, pen size, pencil size
@@ -534,11 +534,11 @@ keys: Esc:cancel
 
 == box.qr
 title: QR CODE
-Edits the text of a QR code, and the QR code on the slide changes as you type. Enter starts a new line, and a long line wraps at a space near the edge of the box.
+Edits the text of a QR code, and the QR code on the slide changes as you type. In the text, Enter starts a new line, and a long line wraps at a space near the edge of the box.
 Click to position the cursor, Shift+click or drag to select characters, double-click to select a word, and triple-click to select the entire text. Ctrl+A selects the entire text. Ctrl+X, Ctrl+C and Ctrl+V cut, copy and paste the selected characters. Ctrl+Z and Ctrl+Y undo and redo your changes one word at a time. If pasted text does not fit, nothing is pasted and a message says so.
 The line under the text shows how many bytes the text uses, how many bytes fit at the current level, and the QR code version. Press Tab to move to Error correction, and press Left or Right to choose a level. The level sets how much of the QR code can be damaged or covered while a scanner can still read it: about 7% for L, 15% for M, 25% for Q and 30% for H. A higher level makes a larger QR code that holds less text. You cannot choose a level that is too small for the text. Press Tab again to return to the text.
-Press Ctrl+Enter or click outside the box to keep the change as one undo step, or press Esc to cancel the change. Deleting all of the text deletes the QR code.
-keys: Ctrl+Enter:ok | Tab:next | Esc:cancel
+To keep the change as one undo step, press Tab to move to Error correction and then press Enter. You can also press Ctrl+Enter from anywhere in the box, or click outside the box. The hint line shows Enter:ok grayed out while you edit the text, because Enter starts a new line there. Press Esc to cancel the change. Deleting all of the text deletes the QR code.
+keys: Tab:next | Enter:ok, on Error correction | Ctrl+Enter:ok | Esc:cancel
 
 == obj.edit_frames
 also: make a gif, animate, animation, frames
