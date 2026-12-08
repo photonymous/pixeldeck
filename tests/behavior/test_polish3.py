@@ -95,8 +95,7 @@ def the_end(d):
 
 def shadow_pixel_below(d, top_box, shadow):
     """A pixel of the shadow text that sticks out below the box of the text
-    over it, past the row just outside that box (which grabs its bottom
-    wall, to resize it)."""
+    over it, past the row just outside that box."""
     bottom = top_box[1] + top_box[3]
     sx, sy, sw, sh = shadow.box()
     for y in range(bottom + 1, sy + sh):
@@ -134,9 +133,7 @@ def test_9_inside_its_box_the_selected_object_keeps_every_click_and_outside_it_n
     panel = d.session.slide.objects[0]                   # the filled rectangle behind both
     for x, y in ((ux - 1, uy), (ux, uy - 1), (ux + uw - 1, uy - 1)):
         assert ed.hit(x, y).id == panel.id               # one pixel outside: whoever has pixels there
-    d.click(ux + 20, uy - 1)                             # the pixel just outside still grabs its wall, to resize
-    assert d.session.selection == {upper.id}
-    d.click(ux + 20, uy - 2)                             # and one further is the panel's
+    d.click(ux + 20, uy - 1)                             # the pixel just outside grabs no wall: it is the panel's
     assert d.session.selection == {panel.id}
 
 

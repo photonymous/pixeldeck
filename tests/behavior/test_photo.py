@@ -294,9 +294,9 @@ def big_photo():
 
 def drag_corner(d, pic, dx, dy, ctrl=False):
     x, y, w, h = pic.box()
-    d.down(x + w, y + h).move(x + w + dx, y + h + dy, ctrl=ctrl)
+    d.down(x + w - 1, y + h - 1).move(x + w - 1 + dx, y + h - 1 + dy, ctrl=ctrl)    # the corner ant
     hint = d.app.editor.status.hint()
-    d.up(x + w + dx, y + h + dy)
+    d.up(x + w - 1 + dx, y + h - 1 + dy)
     return d.session.selected()[0], hint
 
 
@@ -314,7 +314,7 @@ def test_ctrl_stretches_a_photo_and_a_side_moves_alone():
     assert (got.w, got.h) == (160, 108)
     d2, pic2 = big_photo()
     x, y, w, h = pic2.box()
-    d2.drag((x + w, y + h // 2), (x + w - 30, y + h // 2))
+    d2.drag((x + w - 1, y + h // 2), (x + w - 31, y + h // 2))
     assert (d2.session.selected()[0].w, d2.session.selected()[0].h) == (170, 120)
 
 

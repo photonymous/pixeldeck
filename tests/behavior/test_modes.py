@@ -353,7 +353,7 @@ def test_dragging_a_wall_with_the_pencil_grows_or_crops_the_sketch_and_never_str
     row = lambda p, j: p.rgba[4 * j * p.src_w:4 * (j * p.src_w + 41)]
     assert all(row(wider, j) == row(pic, j) for j in range(31))   # every pixel where it was
     assert wider.rgba[4 * 41:4 * 61] == bytes(80)                 # and clear where it grew
-    d.drag((99, 75), (110, 75))                                  # the west wall, from just outside it, 11 px in
+    d.drag((100, 75), (111, 75))                                 # the west wall, by its ants, 11 px in
     cropped = d.session.selected()[0]
     assert cropped.box() == (111, 60, 50, 31) and cropped.as_drawn
     assert cropped.rgba[:4 * 30] == pic.rgba[4 * 11:4 * 41]       # the same pixels, 11 columns cut off
@@ -381,10 +381,10 @@ def test_everything_but_the_very_edge_of_a_sketch_is_free_to_draw_on():
     d, pic = sketch()
     ed = d.app.editor
     assert ed.pointer(120, 75) == "tip" and ed.pointer(101, 61) == "tip"       # one pixel in from the corner
-    assert [ed.pointer(*p) for p in ((100, 75), (99, 75), (140, 75), (141, 75), (120, 60), (120, 91))] == \
-        ["wall_w"] * 2 + ["wall_e"] * 2 + ["wall_n", "wall_s"]
-    assert ed.pointer(101, 60) == "corner_nw" and ed.pointer(141, 59) == "corner_ne"   # by a corner
-    assert ed.pointer(98, 75) == "tip" and ed.pointer(120, 93) == "tip"         # two pixels out: drawing again
+    assert [ed.pointer(*p) for p in ((100, 75), (140, 75), (120, 60), (120, 90))] == \
+        ["wall_w", "wall_e", "wall_n", "wall_s"]
+    assert ed.pointer(101, 60) == "corner_nw" and ed.pointer(139, 60) == "corner_ne"   # by a corner
+    assert [ed.pointer(*p) for p in ((99, 75), (141, 75), (120, 59), (120, 91))] == ["tip"] * 4   # just outside: drawing
     d.session.style = Style(ink=(255, 0, 0))
     d.click(100, 75)                                             # a click on the wall is still a dot
     assert d.session.selected()[0].box() == pic.box()

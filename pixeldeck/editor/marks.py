@@ -269,7 +269,8 @@ def handle(c: Surface, x: int, y: int) -> None:
 def on_handle(px: int, py: int, x: int, y: int) -> bool:
     """Is canvas pixel (px, py) on the handle centered on canvas pixel
     (x, y)? A press on the 3x3 white ring or its open center grabs the
-    handle, at every zoom. The black keyline never grabs."""
+    handle, at every zoom. A press on the black keyline never grabs the
+    handle."""
     return abs(px - x) <= 1 and abs(py - y) <= 1
 
 
@@ -280,8 +281,8 @@ GRAB_CORNER = 2          # the ants this far along from a corner grab the corner
 def grab_at(box: Box, px: int, py: int) -> str:
     """Which walls of `box` (canvas pixels, the ants on its outermost
     pixels) canvas pixel (px, py) grabs: "n", "s", "w", "e", two of them
-    ("nw", "se", ...) at a corner, or "". The ants grab, and so does the
-    pixel just outside them; the corner ant and the GRAB_CORNER ants next
+    ("nw", "se", ...) at a corner, or "". Only the ants grab; the corner
+    ant and the GRAB_CORNER ants next
     to it along each side grab the corner, fewer on a short side, so that
     the middle of every wall still grabs that wall alone. Nothing further
     in grabs, so
@@ -291,7 +292,7 @@ def grab_at(box: Box, px: int, py: int) -> str:
     if w < 3 or h < 3:
         return ""
     x1, y1 = x + w - 1, y + h - 1
-    if not (x - 1 <= px <= x1 + 1 and y - 1 <= py <= y1 + 1) or (x < px < x1 and y < py < y1):
+    if not (x <= px <= x1 and y <= py <= y1) or (x < px < x1 and y < py < y1):
         return ""
     v = "n" if py <= y else "s" if py >= y1 else ""
     hz = "w" if px <= x else "e" if px >= x1 else ""
@@ -614,8 +615,7 @@ def enter_mark_box(sel: Box, screen: Box, handle: Optional[Tuple[int, int]] = No
     has it. Of the places on `screen` round the selection's
     lower-right corner, it takes the one that best keeps, in this order:
     clear of the rotation handle (its nearest pixel at least ENTER_GAP from
-    it) and its box clear of the ants and the pixel outside them, which
-    grab the walls; its nearest pixel exactly ENTER_GAP from the selection
+    it) and its box clear of the ants and the pixel outside them; its nearest pixel exactly ENTER_GAP from the selection
     box; its middle
     as near that corner as can be. The glyph's own shape counts, not its
     box. Where the corner is off the screen (the selection near or past an
@@ -728,16 +728,15 @@ def mirror_folds(c: Surface, view, box: Box, folds: Tuple[int, int], across: boo
 def fold_grab_at(view, box: Box, folds: Tuple[int, int], across: bool, down: bool,
                  px: int, py: int) -> str:
     """Which of Mirror's lines canvas pixel (px, py) grabs: "x" (the vertical
-    one), "y" (the horizontal one) or "". A line is grabbed where it
-    crosses the bitmap's walls (its ants and the pixel outside them), at
-    either end: its own pixels, and one more each side of a dotted line."""
+    one), "y" (the horizontal one) or "". A line is grabbed on its own
+    pixels where it crosses the bitmap's ants, at either end."""
     x, y, w, h = view.box(box)
-    if across and py in (y - 1, y, y + h - 1, y + h):
+    if across and py in (y, y + h - 1):
         a, b = fold_lines(folds[0], view.ox, view.k)
-        if (a - (a == b)) <= px <= (b + (a == b)):
+        if a <= px <= b:
             return "x"
-    if down and px in (x - 1, x, x + w - 1, x + w):
+    if down and px in (x, x + w - 1):
         a, b = fold_lines(folds[1], view.oy, view.k)
-        if (a - (a == b)) <= py <= (b + (a == b)):
+        if a <= py <= b:
             return "y"
     return ""

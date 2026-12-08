@@ -563,9 +563,9 @@ def test_esc_in_the_middle_of_a_drag_with_select_pixels_stops_only_the_drag():
     assert region(d).box == (41, 41, 3, 3)
     d.key("Esc")                                                  # and Esc again goes one level out
     assert region(d) is None and ed.sketching is not None
-    d.drag((41, 41), (43, 43)).drag((44, 44), (40, 47), release=False)      # a wall dragged
+    d.drag((41, 41), (43, 43)).drag((43, 43), (39, 46), release=False)      # a corner dragged, by its ants
     assert region(d).box != (41, 41, 3, 3)
-    d.key("Esc").up(40, 47)
+    d.key("Esc").up(39, 46)
     assert region(d).box == (41, 41, 3, 3)                        # back where it was
     d.drag((46, 46), (47, 47), release=False).key("Esc").up(47, 47)         # a new marquee
     assert region(d).box == (41, 41, 3, 3)
@@ -593,7 +593,7 @@ def test_esc_in_the_middle_of_a_stroke_takes_the_stroke_back_and_the_bitmap_stay
 def test_esc_while_the_mirror_line_is_dragged_puts_it_back_and_only_that(key):
     d = mirror_on(with_picture()).key(key)
     ed = d.app.editor
-    d.down(43, 39).move(45, 39).key("Esc")
+    d.down(43, 40).move(45, 40).key("Esc")
     assert folds.at(picture(d))[0] == 88 and d.session.tool == {"p": "pencil", "f": "fill"}[key]
     assert ed.sketching is not None and not ed.tool.busy
 
@@ -1052,10 +1052,10 @@ def test_mirror_lines_show_and_are_dragged_with_select_pixels_too():
     d = mirror_on(with_picture().key("q"))
     ed = d.app.editor
     assert d.session.tool == "marquee" and ed.mirror_shown() is not None
-    assert ed.pointer(43, 39) == "fold_v"
-    d.drag((43, 39), (44, 39))                                         # half a pixel on, as with the Pencil
+    assert ed.pointer(43, 40) == "fold_v"
+    d.drag((43, 40), (44, 40))                                         # half a pixel on, as with the Pencil
     assert folds.at(picture(d))[0] == 89 and region(d) is None
-    d.down(43, 39).move(45, 39).key("Esc")                             # Esc puts the line back, and only that
+    d.down(43, 40).move(45, 40).key("Esc")                             # Esc puts the line back, and only that
     assert folds.at(picture(d))[0] == 89 and d.session.tool == "marquee"
 
 

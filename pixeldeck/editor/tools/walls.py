@@ -1,7 +1,7 @@
 """Grabbing a box by its walls, for the tools whose box resizes that way:
 the Select tool (a selected object), the Pencil (the bitmap drawn in) and
-the Marquee (its rectangle). A wall is grabbed by its marching ants and the
-pixel just outside them, a corner by the ants nearest it (`marks.grab_at`).
+the Marquee (its rectangle). A wall is grabbed by its marching ants alone,
+a corner by the ants nearest it (`marks.grab_at`).
 Over them, and while they are dragged, the pointer is a grabber lying on
 the ants (`marks.grabber`), and a tag by the pointer gives the box's size.
 

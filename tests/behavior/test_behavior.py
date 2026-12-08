@@ -993,13 +993,13 @@ def test_every_kind_is_grabbed_by_the_same_corners_on_its_outermost_pixels():
             == ["nw", "ne", "sw", "se"], tag
 
 
-def test_the_ants_and_the_pixel_outside_them_grab_the_walls_and_the_three_ants_by_a_corner_grab_it():
+def test_only_the_ants_grab_the_walls_and_the_three_ants_by_a_corner_grab_it():
     box = (10, 20, 30, 15)                      # x 10..39, y 20..34
     g = lambda x, y: marks.grab_at(box, x, y)
     assert [g(x, 20) for x in (10, 11, 12, 13, 25, 36, 37, 38, 39)] == \
         ["nw", "nw", "nw", "n", "n", "n", "ne", "ne", "ne"]                 # along the top ants
-    assert [g(25, y) for y in (18, 19, 20, 21, 33, 34, 35, 36)] == ["", "n", "n", "", "", "s", "s", ""]
-    assert g(9, 19) == "nw" and g(40, 35) == "se" and g(9, 23) == "w"     # just outside
+    assert [g(25, y) for y in (18, 19, 20, 21, 33, 34, 35, 36)] == ["", "", "n", "", "", "s", "", ""]
+    assert g(9, 19) == "" and g(40, 35) == "" and g(9, 23) == ""          # just outside: nothing grabs
     assert g(11, 21) == "" and g(25, 27) == ""                            # inside: free
     assert marks.grab_at((10, 20, 2, 15), 10, 25) == ""                   # no inside: grabbed whole
 

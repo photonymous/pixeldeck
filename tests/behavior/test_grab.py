@@ -36,9 +36,10 @@ def test_the_pointer_says_which_way_the_ants_under_it_resize():
     x, y, w, h = ed.view.box(d.obj("rect").box())
     x1, y1 = x + w - 1, y + h - 1
     cy = y + h // 2
-    assert [ed.pointer(*p) for p in ((x, y), (x1 + 1, y1), (x1, y - 1), (x - 1, y1 + 1))] == \
+    assert [ed.pointer(*p) for p in ((x, y), (x1, y1), (x1, y), (x, y1))] == \
         ["corner_nw", "corner_se", "corner_ne", "corner_sw"]
-    assert ed.pointer(x, cy) == ed.pointer(x - 1, cy) == "wall_w" and ed.pointer(x1 + 1, cy) == "wall_e"
+    assert ed.pointer(x, cy) == "wall_w" and ed.pointer(x1, cy) == "wall_e"
+    assert [ed.pointer(*p) for p in ((x - 1, cy), (x1 + 1, cy), (x - 1, y - 1))] == ["arrow"] * 3   # just outside: nothing grabs
     assert ed.pointer(x + w // 2, y) == "wall_n" and ed.pointer(x + w // 2, y1) == "wall_s"
     assert ed.pointer(x + 3, y + 3) == "move"                      # inside: a drag moves it
     tx, ty = __import__("pixeldeck.editor.marks", fromlist=["x"]).rotation_handle_at((x, y, w, h))
@@ -49,7 +50,7 @@ def test_the_pointer_says_which_way_the_ants_under_it_resize():
 def test_a_wall_dragged_by_its_ants_moves_that_side_only():
     d = Driver().open_sample(4).click_on("rect")
     x, y, w, h = d.obj("rect").box()
-    d.drag((x + w, y + h // 2), (x + w + 6, y + h // 2 + 4))      # the pixel just outside the right ants
+    d.drag((x + w - 1, y + h // 2), (x + w + 5, y + h // 2 + 4))  # the right side, by its ants
     assert d.obj("rect").box() == (x, y, w + 6, h)
     d.drag((x + w // 2, y), (x + w // 2, y - 5))                  # the top side, by its ants
     assert d.obj("rect").box() == (x, y - 5, w + 6, h + 5)
@@ -64,7 +65,7 @@ def test_zoomed_in_the_edge_pixels_of_a_sketch_are_drawn_on_and_only_the_ants_gr
     assert ed.view.k == 4
     x, y, w, h = ed.view.box(d.session.selected()[0].box())
     mid = y + h // 2
-    assert ed.pointer(x, mid) == ed.pointer(x - 1, mid) == "wall_w"
+    assert ed.pointer(x, mid) == "wall_w" and ed.pointer(x - 1, mid) != "wall_w"    # only the ants grab
     assert ed.pointer(x + 1, mid) == "tip"                         # still the outermost pixel, inside the ants
 
 
@@ -124,10 +125,10 @@ def test_a_fold_between_two_pixels_is_a_zipper_and_one_through_a_pixel_a_dotted_
     f = d.app.frame()                                              # inside the ants, on dark pixels
     assert [f.get(104, row) == HALF_WHITE for row in ROWS] == [False, True, False, True]
     assert [f.get(105, row) == HALF_WHITE for row in ROWS] == [True, False, True, False]
-    d.move(104, 49)                                                # on its grabber, where it crosses the top wall
+    d.move(104, 50)                                                # on its grabber, where it crosses the top wall
     f = d.app.frame()
     assert [f.get(104, row) == T.WHITE for row in ROWS] == [False, True, False, True]    # solid now
-    d.drag((104, 49), (105, 49))                                   # grabbed where it crosses the top wall
+    d.drag((104, 50), (105, 50))                                   # grabbed where it crosses the top wall
     assert folds.at(d.session.selected()[0])[0] == 211      # through the middle of 105
     d.move(200, 150)                                               # the pointer off the line
     f = d.app.frame()
@@ -140,11 +141,11 @@ def test_a_line_is_solid_only_while_it_can_be_grabbed_or_is_dragged_never_for_th
     d = Driver()
     square(d)
     ed = d.app.editor
-    for spot in ((100, 55), (101, 49)):                            # the west wall's grabber, a corner's
+    for spot in ((100, 55), (101, 50)):                            # the west wall's grabber, a corner's (on the top ants)
         d.move(*spot)
         assert ed.pointer(*spot) != "fold_v"
         assert d.app.frame().get(104, 52) == HALF_WHITE            # the line stays half see-through
-    d.down(104, 49).move(104, 120)                                 # dragging it, the pointer off its end
+    d.down(104, 50).move(104, 120)                                 # dragging it, the pointer off its end
     assert d.app.frame().get(104, 52) == T.WHITE
     d.up(104, 120).move(200, 150)
     assert d.app.frame().get(104, 52) == HALF_WHITE
@@ -176,7 +177,7 @@ def test_a_moved_fold_mirrors_about_where_it_is_and_the_pointer_shows_it():
     square(d)
     ed = d.app.editor
     assert ed.pointer(104, 59) == "fold_v" and ed.pointer(104, 55) == "tip"
-    d.drag((104, 49), (105, 49))                                   # through the middle of 105
+    d.drag((104, 50), (105, 50))                                   # through the middle of 105
     d.session.style = Style(ink=BLUE)
     d.click(101, 52)
     assert px(d, 101, 52) == BLUE + (255,) and px(d, 109, 52) == BLUE + (255,)
@@ -187,12 +188,12 @@ def test_a_moved_fold_mirrors_about_where_it_is_and_the_pointer_shows_it():
 def test_a_double_click_on_a_line_or_center_puts_it_back_in_the_middle():
     d = Driver()
     square(d)
-    d.drag((104, 49), (107, 49))
+    d.drag((104, 50), (107, 50))
     assert folds.moved(d.session.selected()[0])
-    d.at(1000).click(107, 49).at(1100).click(107, 49)
+    d.at(1000).click(106, 50).at(1100).click(106, 50)                # 213: a dotted line through the middle of 106
     assert not folds.moved(d.session.selected()[0])
     assert folds.at(d.session.selected()[0])[0] == 210
-    d.at(3000).drag((104, 49), (107, 49))
+    d.at(3000).drag((104, 50), (107, 50))
     d.key("Alt+t", "m", "c")
     assert not folds.moved(d.session.selected()[0])
 
@@ -200,7 +201,7 @@ def test_a_double_click_on_a_line_or_center_puts_it_back_in_the_middle():
 def test_a_moved_fold_stays_put_while_a_wall_moves_and_goes_with_the_bitmap():
     d = Driver()
     square(d)
-    d.drag((104, 49), (106, 49))                                   # 212: between 105 and 106
+    d.drag((104, 50), (106, 50))                                   # 212: between 105 and 106
     d.drag((100, 55), (95, 55))                                    # the left wall, 5 further out
     pic = d.session.selected()[0]
     assert pic.box()[0] == 95 and folds.at(now(d, pic))[0] == 212
@@ -226,7 +227,7 @@ def test_a_moved_line_stays_put_while_a_wall_is_dragged():
     d = Driver()
     square(d)
     ed = d.app.editor
-    d.drag((104, 49), (106, 49))                                   # 212: between 105 and 106
+    d.drag((104, 50), (106, 50))                                   # 212: between 105 and 106
     d.down(109, 55).move(119, 55)
     assert ed.mirror_lines()[:2] == ((100, 50, 20, 10), (212, 110))
     d.up(119, 55)
@@ -244,7 +245,7 @@ def test_over_a_wall_a_bar_lies_on_the_ants_in_the_ink_that_shows_on_them():
     d = Driver().open_sample(4).click_on("rect")
     x, y, w, h = d.app.editor.view.box(d.obj("rect").box())
     mx = x + w // 2
-    d.move(mx, y - 1)                                              # the pixel just outside: snapped onto the ants
+    d.move(mx, y)                                                  # on the top ants
     f = d.app.frame()
     ink, edge = inks_on(d.obj("rect").style.ink)                  # the top wall lies on its outline
     assert all(f.get(mx + i, y) == ink for i in range(-7, 8))
@@ -290,7 +291,7 @@ def test_against_the_corner_of_the_screen_the_grabber_is_still_there():
 def test_over_a_mirror_line_a_short_bar_lies_across_it_on_the_ants():
     d = Driver()
     square(d)                                                      # fold between 104 and 105
-    d.move(104, 49)
+    d.move(104, 50)
     assert d.app.pointer_kind() == "fold_v"
     f = d.app.frame()
     assert [f.get(i, 50) == T.WHITE for i in range(100, 110)] == [False] + [True] * 8 + [False]

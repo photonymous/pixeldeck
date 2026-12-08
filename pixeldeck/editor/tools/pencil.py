@@ -280,8 +280,8 @@ class PencilTool(DragsFold, DragsWalls, Tool):
 
     def walls_box(self, ed):
         """The bitmap being drawn in, whose walls drag its canvas bigger or
-        smaller. They are grabbed by its ants and the pixel just outside them
-        (tools/walls.py), never further in, so everything but its very edge
+        smaller. They are grabbed by its ants alone (tools/walls.py), never
+        further in, so everything but its very edge
         is always free to draw on, and zoomed in, where the ants are thinner
         than a pixel, the edge pixels too. It is the bitmap as shown, a wall
         being dragged included, so the grabber moves with the wall."""

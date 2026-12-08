@@ -3,6 +3,10 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- Subtle UI tweaks.
+
 ## 0.5.0 (December 8, 2026)
 
 - Color chooser UI tweaks.

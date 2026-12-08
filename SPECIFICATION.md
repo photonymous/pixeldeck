@@ -646,43 +646,45 @@ keys, in Object > Order, and in every object's right-click menu.
 | Selected object | Shown as | Screens |
 |---|---|---|
 | Any one object, of any kind, with the Select tool | A twinkling outline on its outermost pixels (its box), which can be dragged to resize it (below), and a round rotation handle above the middle of the top side (below the bottom side when there is no room above). A rotated object's box rotates with it (below). A line has no box: its outline runs along the line, and its ends can be dragged. There are no corner handles. | `resize_circle`, `resize_gif`, `pick_outline_line`, `drag_text` |
-| A polygon in point editing (`Enter`, a double-click, the `↵` mark, Edit **p**oints) | A ring on each of its points, as while it is being drawn, and no box: its points and sides can be dragged (below) with the Polygon tool. | |
+| A polygon in point editing (`Enter`, a double-click, the `↵` mark, Edit **p**oints) | A handle on each of its points, as while it is being drawn, and no box: its points and sides can be dragged (below) with the Polygon tool. | |
 | A bitmap, GIF or photo with Distort on (Object > Transform > **D**istort, section 5.5) | A corner handle on each of its four corners, drawn as a ring. A twinkling outline along the sides of the 4-sided polygon defined by the corner handles. Its rotation handle. The picture has no walls: its corner handles and sides can be dragged with the Select tool. | `distort` |
 | Any one object, with any other tool active | Only its twinkling outline, which cannot be dragged. With Line, Rectangle, Circle or Polygon active, a press always starts a new shape, even on the selected object. The Pencil's walls and the Select pixels rectangle are separate (sections 6, 6.2). | |
 | Several objects | Each object has its own twinkling outline. There is no rotation handle, and the outlines do not resize. | `select_several`, `context_several` |
 
+- **What can be clicked is exactly what is drawn.** A handle, an outline,
+  a line or any other mark is grabbed on its own drawn pixels and nowhere
+  else, at every zoom. A handle is grabbed on its 3x3 white ring and its
+  open center, and never on its black keyline.
 - **The twinkling outline is dragged to resize**, without handles, by one
   rule for every box: a selected object's box with the Select tool, a
   sketch's walls under the Pencil (section 6), and the Select pixels
-  rectangle (section 6). The twinkling outline, together with the canvas
-  pixel just outside it, grabs the wall it lies on: dragging it moves that
-  side while the opposite side stays in place. The corner pixel of the
-  outline and the 2 pixels next to it along each side grab the corner,
-  which moves both of its sides; on a side shorter than 7 pixels the
-  corners take fewer pixels, so the middle pixel of every side still grabs
-  that side alone. Nothing inside the twinkling outline grabs a wall, so a
-  drag inside always moves the object (or, under the Pencil, draws).
-  These zones are measured in canvas pixels, the same units the twinkling
-  outline is drawn in: zoomed in, the outline runs just inside the outer
-  edge of the outermost pixels, and the rest of those pixels counts as
-  inside. At the edge of the screen, the twinkling outline can still be
-  grabbed. Over it, the pointer becomes a *grabber*, shaped like what a
-  drag will grab and lying on the twinkling outline itself, both before
-  and during the drag: over a wall, a solid bar 15 pixels long along the
-  wall, centered on the pointer's position along it and kept on the wall;
-  over a corner, the corner itself, with solid arms 9 pixels long along
-  both of its walls. A wall or corner grabber is plain white with a black
-  border, or plain black with a white border where most of what it lies
-  on is light (a white outline, a pale picture), so that it always shows.
-  The lightness underneath is read from the screen before any marks are
-  drawn, so the grabber does not change as the outline twinkles. (A
-  mirror line's grabber is white with a black border, like the rotation
-  handle.) The grabber lies where the outline is, even while the pointer
-  is on the pixel just outside it, so it stays on the screen wherever the
-  box is, including at the screen's edge or in its corner. A box smaller
-  than 3 pixels in either direction has no inside: its twinkling outline
-  does not grab, and dragging it moves the object. Zoomed in, the box has
-  an inside and can be resized.
+  rectangle (section 6). The twinkling outline grabs the wall it lies on:
+  dragging it moves that side while the opposite side stays in place. The
+  corner pixel of the outline and the 2 pixels next to it along each side
+  grab the corner, which moves both of its sides; on a side shorter than 7
+  pixels the corners take fewer pixels, so the middle pixel of every side
+  still grabs that side alone. Nothing inside the twinkling outline grabs
+  a wall, so a drag inside always moves the object (or, under the Pencil,
+  draws). These zones are measured in canvas pixels, the same units the
+  twinkling outline is drawn in: zoomed in, the outline runs just inside
+  the outer edge of the outermost pixels, and the rest of those pixels
+  counts as inside. At the edge of the screen, the twinkling outline can
+  still be grabbed. Over it, the pointer becomes a *grabber*, shaped like
+  what a drag will grab and lying on the twinkling outline itself, both
+  before and during the drag: over a wall, a solid bar 15 pixels long
+  along the wall, centered on the pointer's position along it and kept on
+  the wall; over a corner, the corner itself, with solid arms 9 pixels
+  long along both of its walls. A wall or corner grabber is plain white
+  with a black border, or plain black with a white border where most of
+  what it lies on is light (a white outline, a pale picture), so that it
+  always shows. The lightness underneath is read from the screen before
+  any marks are drawn, so the grabber does not change as the outline
+  twinkles. (A mirror line's grabber is white with a black border, like
+  the rotation handle.) The grabber lies where the outline is, so it stays
+  on the screen wherever the box is, including at the screen's edge or in
+  its corner. A box smaller than 3 pixels in either direction has no
+  inside: its twinkling outline does not grab, and dragging it moves the
+  object. Zoomed in, the box has an inside and can be resized.
 - **A wall dragged past the opposite wall keeps going.** The box then
   extends from the line of the opposite wall to the pixel the dragged wall
   has reached, and the object is mirrored, as if reflected in that line:
@@ -708,19 +710,18 @@ keys, in Object > Order, and in every object's right-click menu.
   with one canvas pixel filling each step's inward corner so that the
   outline never breaks there. No pixel of the object is ever outside the
   box. Each pixel of the outline belongs to the nearest of the box's walls
-  and grabs that wall, together with the canvas pixel just outside it; the
-  corner pixel and the 2 pixels next to it along each wall grab the
-  corner. The grabber lies on the outline, on the pixels of the wall being
-  grabbed. Dragging a wall resizes the object along its own sides, by as
-  far as the pointer moves along them, and the opposite wall stays where
-  it is (to within half a pixel; exactly, for a polygon). Once the object
-  is selected, it can be grabbed anywhere inside its rotated walls, and
-  a click in a corner of the screen-aligned box around it goes to
-  whatever lies there. The rotation handle stands off the middle of the box's own top
-  wall (off its bottom wall when there is no room on the screen), and the
-  hover strobe runs along the box's own walls. When several objects are
-  selected, each is outlined this way. No group rotates its box: a group's
-  box stays upright around its members.
+  and grabs that wall; the corner pixel and the 2 pixels next to it along
+  each wall grab the corner. The grabber lies on the outline, on the
+  pixels of the wall being grabbed. Dragging a wall resizes the object
+  along its own sides, by as far as the pointer moves along them, and the
+  opposite wall stays where it is (to within half a pixel; exactly, for a
+  polygon). Once the object is selected, it can be grabbed anywhere inside
+  its rotated walls, and a click in a corner of the screen-aligned box
+  around it goes to whatever lies there. The rotation handle stands off
+  the middle of the box's own top wall (off its bottom wall when there is
+  no room on the screen), and the hover strobe runs along the box's own
+  walls. When several objects are selected, each is outlined this way. No
+  group rotates its box: a group's box stays upright around its members.
 - **What a click would grab is shown before the click.** With the Select
   tool, while the pointer hovers over a pixel that would grab an object
   that is not yet selected (by the rule below: a shape or line by its own
@@ -829,16 +830,14 @@ keys, in Object > Order, and in every object's right-click menu.
   is selected, it can be grabbed anywhere inside its box, so it stays easy
   to move, but no farther out: outside the box, a click goes to whichever
   object has pixels there, even one pixel away (a selected line has no
-  box: only its own pixels count). The only exception is the canvas pixel
-  just outside the twinkling outline, which still belongs to the selected
-  object because it grabs a wall or a corner for resizing (above). Inside
-  its box, the selected object receives every click and drag, even on a
-  pixel where an object beneath it shows. (If the object could also be
-  grabbed around its box, it would intercept clicks meant for objects
-  beside or beneath it: with a text object selected, a copy of it a few
-  pixels away, such as its drop shadow, could not be reached without
-  deselecting first. The parts of the shadow that extend beyond the box
-  can be clicked, and zooming in makes them easy to hit.)
+  box: only its own pixels count). Inside its box, the selected object
+  receives every click and drag, even on a pixel where an object beneath
+  it shows. (If the object could also be grabbed around its box, it would
+  intercept clicks meant for objects beside or beneath it: with a text
+  object selected, a copy of it a few pixels away, such as its drop
+  shadow, could not be reached without deselecting first. The parts of the
+  shadow that extend beyond the box can be clicked, and zooming in makes
+  them easy to hit.)
 
 A twinkling outline is noise: each of its pixels is white (25% of the
 time), black (25%) or unchanged, showing what is beneath it (50%), chosen
@@ -1039,7 +1038,8 @@ because `Shift` at the click adds to the selection.
       pointer shows the corner's position (`176,90`).
     - Dragging a side moves both of its corners together. The tag shows
       the distance moved (`+4,-2`). `Shift` constrains the drag to one
-      axis. The grab area of a side is the rest of the twinkling outline.
+      axis. A side is grabbed on the twinkling outline outside the corner
+      handles.
     - Over a side, the pointer is a grabber, as on a polygon's
       sides. The grabbed pixels are white with a
       black border.
@@ -1271,7 +1271,7 @@ all would reach it.
 | Line | `L` | Drag from one end to the other. | |
 | Rectangle | `R` | Drag from one corner to the opposite corner. | `drag_rectangle` |
 | Circle | `I` | Drag from one corner of its bounding box to the opposite corner. | |
-| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
+| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point's handle, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
 | Pencil | `P` | Draws freehand into a bitmap (below), and can also drag that bitmap's walls. While Select pixels has pixels selected, the Pencil draws only in those pixels (section 6, Drawing only in the selected pixels). It has a square tip of 1x1, 2x2, 3x3, 5x5, 7x7 or 9x9 px; `+` and `-` change the tip size, and the readout shows it, for example `PENCIL 5x5`. With the 1x1 tip, a stroke has no doubled corners (below). The 2x2 tip has no center pixel, so it covers the pixel under the pointer and the pixels above and to the left of it. `Ctrl`+click picks up a color (below). The pointer shows the tip itself, in the left button's color, inside a ring (section 15). | `pencil_stroke`, `menu_draw_pencil_tip`, `drawing_aids` |
 | Floodfill | `F` | Click in a bitmap to flood it with the drawing color (below); if Select pixels has pixels selected, the flood stays within them (section 6). It works only in bitmaps, and it is gray unless a bitmap or GIF is selected. The pointer shows four pixels around the pixel a click would fill (section 15). | `fill_flooded` |
 | Text | `T` | Click, and a block cursor blinks; then type. Click an existing text object to type in it, with the cursor placed on the character clicked. | `typing_text` |
@@ -1422,23 +1422,22 @@ random again every 100 ms; when the program is started with
 twinkling outline can be grabbed to resize the selection.
 
 **Changing the marquee's rectangle.** Once drawn, the rectangle is changed
-the same way as every box (section 5.4): drag its twinkling outline, or the
-pixel just outside it, to move a side, or drag the outline nearest a
-corner to move that corner. Over these spots the pointer is a grabber
-(section 5.4), and the tag shows the size; a side or corner dragged past
-the picture stops at its edge. A drag that starts outside the rectangle
-draws a new rectangle. `Ctrl+Shift`+drag inside it moves the rectangle alone and
-leaves the pixels where they are, just as it moves a selection of any
-shape; the pointer is the move pointer (four arrows, section 15), and the
-tag shows the rectangle's position. When the mouse button is released,
-the rectangle is clipped to the picture. `Ctrl+Shift` with an arrow key
-moves the selection alone in the same way, one pixel at a time and one
-undo step per press, and stops at the picture's edge: a step that would
-clip part of the selection is not taken, since pressing the key
-repeatedly would otherwise shave it away. (The keys do what the drag does.
-The plain arrow keys move the pixels; see below.)
-While pixels are lifted, the twinkling outline cannot be grabbed: the
-rectangle belongs to the lifted pixels.
+the same way as every box (section 5.4): drag its twinkling outline to
+move a side, or drag the outline nearest a corner to move that corner.
+Over these spots the pointer is a grabber (section 5.4), and the tag shows
+the size; a side or corner dragged past the picture stops at its edge. A
+drag that starts outside the rectangle draws a new rectangle.
+`Ctrl+Shift`+drag inside it moves the rectangle alone and leaves the
+pixels where they are, just as it moves a selection of any shape; the
+pointer is the move pointer (four arrows, section 15), and the tag shows
+the rectangle's position. When the mouse button is released, the rectangle
+is clipped to the picture. `Ctrl+Shift` with an arrow key moves the
+selection alone in the same way, one pixel at a time and one undo step per
+press, and stops at the picture's edge: a step that would clip part of the
+selection is not taken, since pressing the key repeatedly would otherwise
+shave it away. (The keys do what the drag does. The plain arrow keys move
+the pixels; see below.) While pixels are lifted, the twinkling outline
+cannot be grabbed: the rectangle belongs to the lifted pixels.
 
 **`Del` and `Ctrl+X` with Select pixels.** While Select pixels has pixels
 selected, `Del` and `Ctrl+X` act on those pixels and never delete an
@@ -1775,10 +1774,9 @@ for the Pencil and the Floodfill tool:
   canvas pixels at any zoom, so at an even zoom a fold through a slide
   pixel's middle is also a zipper.
   - **Moving a fold:** with the Pencil, the Floodfill tool or Select
-    pixels, the line is grabbed where it crosses the bitmap's walls, at
-    either end: the zipper's two pixels, or the dotted line's pixel and
-    one pixel on each side of it, on the twinkling outline and the pixel
-    just outside it. Inside the bitmap, a press always draws or selects.
+    pixels, the line is grabbed on its own pixels where it crosses the
+    bitmap's twinkling outline, at either end. Inside the bitmap, a press
+    always draws or selects.
     Over the grab spot the pointer becomes a grabber (section 5.4): a
     short bar on the twinkling outline across the line, 8 pixels wide
     across a zipper and 9 across a dotted line, at the end nearer the
@@ -4870,8 +4868,8 @@ the Pencil), and a small mark on the screen indicates this.
   1. It stays clear of the rotation handle, with its nearest pixel at
      least 2 px from the handle so that one slide pixel shows between
      them. Its own box also stays clear of the twinkling outline and of
-     the pixel just outside the outline, which grab the walls (section
-     5.4), so a click on the mark is never mistaken for a resize.
+     the pixel just outside it, so a click on the mark is never mistaken
+     for a resize.
   2. Its nearest pixel is exactly 2 px from the selection box.
   3. Its middle is as close to that corner as possible.
 

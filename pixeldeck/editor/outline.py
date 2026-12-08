@@ -8,7 +8,7 @@ to any other angle, its own box rotates with it: its pixels are those whose
 middles are inside it (pixels/rotated_shape.py), the outline runs on their
 outermost pixels as an upright box's does (zoomed in, on the outer canvas
 pixels of each), so nothing of the object is ever outside it; a wall is
-grabbed by its outline and the pixel just outside it; a dragged wall
+grabbed by its outline alone; a dragged wall
 resizes it along its own sides (tools/grab.py); and the rotation handle
 stands off the middle of its own top wall. A line has no walls: its
 outline runs along it, from end to end, and its ends are what is grabbed.
@@ -104,7 +104,7 @@ class RotatedOutline:
     where the next is not in it, and at each step's inward corner (as a
     region's ants, pixels/region.py `edge`). So nothing of the object is ever outside
     its outline. Each of those pixels belongs to the nearest of its own
-    walls, which it grabs (with the pixel just outside it), the corner
+    walls, which it grabs, the corner
     pixel and the 2 next to it along each wall grabbing the corner."""
 
     def __init__(self, view, walls: Walls):
@@ -222,22 +222,14 @@ class RotatedOutline:
         return rotated_shape.has(self.rows, *self.view.to_slide(px, py))
 
     def grab_at(self, px: int, py: int) -> str:
-        """The walls canvas pixel (px, py) grabs: an outline pixel, or the
-        pixel just outside one, grabs the wall that pixel is on (or its
-        corner); nothing inside grabs. A box under 3 canvas pixels either
+        """The walls canvas pixel (px, py) grabs: an outline pixel grabs
+        the wall that pixel is on (or its corner); nothing else grabs. A box under 3 canvas pixels either
         way has no inside, and nothing grabs."""
         _ox, _oy, w, h = self.own
         if w * self.k < 3 or h * self.k < 3:
             return ""
         p = self.slide_of.get((px, py))
-        if p is None:
-            if self.inside(px, py):
-                return ""
-            p = next((self.slide_of[(px + i, py + j)] for j in (-1, 0, 1) for i in (-1, 0, 1)
-                      if (px + i, py + j) in self.slide_of), None)
-            if p is None:
-                return ""
-        return self.walls_of(p)
+        return self.walls_of(p) if p is not None else ""
 
     def grabber(self, c, kind: str, at: Pixel, under=None) -> None:
         """What the pointer is over a wall or a corner (`marks.grabber`),

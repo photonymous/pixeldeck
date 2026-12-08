@@ -62,7 +62,8 @@ def test_a_rotated_objects_outline_and_walls_rotate_with_it_and_resize_it_along_
     assert o.angle == 30 and o.corners["nw"] == (74, 35)          # its own corner, rotated
     e = wall_middle(o, "ne", "se")
     assert ed.pointer(*e) == "wall_e" and ed.pointer(*wall_middle(o, "nw", "ne")) == "wall_n"
-    assert ed.pointer(*o.corners["se"]) == "corner_se"
+    se = min(o.slide_of, key=lambda q: (q[0] - o.corners["se"][0]) ** 2 + (q[1] - o.corners["se"][1]) ** 2)
+    assert ed.pointer(*se) == "corner_se"                          # the outline pixel nearest its corner
     hx, hy = o.handle_at()
     assert ed.pointer(hx, hy) == "rotate" and hy < o.corners["nw"][1] + 12      # off its own top wall
     west = o.corners["nw"], o.corners["sw"]
@@ -86,11 +87,11 @@ def test_a_rotated_object_is_grabbed_inside_its_own_walls_and_not_in_the_corners
 def test_a_wall_dragged_past_the_opposite_one_carries_on_and_mirrors_the_object():
     d = opened(replace(picture(), w=48, h=32))
     d.click(220, 60)
-    d.drag((248, 66), (180, 66))                                   # the right wall, past the left one at 200
+    d.drag((247, 66), (179, 66))                                   # the right wall, past the left one at 200
     pic = d.session.selected()[0]
     assert pic.flip and pic.angle == 0 and pic.box() == (176, 50, 24, 32)   # 1x, against the line it was on
     x, y, w, h = pic.box()
-    d.drag((x + 10, y + h), (x + 10, 20))                          # the bottom wall, past the top one
+    d.drag((x + 10, y + h - 1), (x + 10, 19))                      # the bottom wall, past the top one
     pic = d.session.selected()[0]
     assert (pic.flip, pic.angle) == (False, 180) and pic.box() == (176, 18, 24, 32)
 

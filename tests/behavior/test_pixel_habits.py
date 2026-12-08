@@ -813,7 +813,7 @@ def test_2_7_mirror_is_a_change_to_the_picture_undone_and_redone_like_any_other(
     d.session.saved = saved                                      # as if just saved
     d.press("m").key("h").let_go("m")
     assert folds.mirrors(now(d, pic)) == (True, False) and d.session.modified
-    d.drag((104, 49), (107, 49))                                 # the line dragged: one step too
+    d.drag((104, 50), (107, 50))                                 # the line dragged: one step too
     assert folds.moved(now(d, pic))
     d.key("Ctrl+z")
     assert folds.mirrors(now(d, pic)) == (True, False) and not folds.moved(now(d, pic))
@@ -827,7 +827,7 @@ def test_2_7_a_copy_keeps_mirror_and_its_lines():
     d = Driver()
     pic = square_sketch(d)
     d.press("m").key("v").let_go("m")
-    d.drag((99, 54), (99, 56))                                   # the horizontal line, a pixel lower
+    d.drag((100, 54), (100, 56))                                 # the horizontal line, a pixel lower
     kept = now(d, pic).mirror
     assert kept.down and kept.fy is not None
     d.key("Esc", "Esc").key("s").click(105, 55).key("Ctrl+d")
@@ -840,7 +840,7 @@ def test_2_7_mirror_is_saved_with_the_deck():
     d = Driver()
     pic = square_sketch(d)
     d.press("m").key("h").let_go("m")
-    d.drag((104, 49), (106, 49))
+    d.drag((104, 50), (106, 50))
     d.key("Esc")
     back = pdeck.loads(pdeck.dumps(d.session.deck)).slides[0].find(pic.id)
     assert back.mirror == now(d, pic).mirror and back.mirror.across and back.mirror.fx is not None
