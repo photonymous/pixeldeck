@@ -13,10 +13,11 @@ from pixeldeck.doc.objects.frame import as_gif
 from pixeldeck.doc.render import render_slide
 from pixeldeck.editor.pickers.color import (CUSTOM, PAIR_STEP, PAIR_X, PAIR_Y, SWATCHES, row_name, strip_box,
                                             swatch_spot, value_field)
-from pixeldeck.editor.pickers.screen import PickFromScreen
+from pixeldeck.editor.pickers.screen import HINTS, HINT_GAP, PickFromScreen
 from pixeldeck.pixels.surface import Image
 from pixeldeck.ui import theme as T
 from pixeldeck.ui.boxtext import GRAB_KEPT, HEAD_H
+from pixeldeck.ui.widgets import hint_line_box
 
 from devtools.driver import Driver
 
@@ -32,9 +33,16 @@ def plain(d, slide=4):
 def fill_chooser(d, slide=4):
     """The fill color chooser of slide 5's rectangle, drawn once so that it has its place."""
     plain(d, slide)
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
+    d.click_on("rect").key("Alt+o", "n", "c")
+    return d.opened()
+
+
+def hex_chosen(d, keys, code: str, last: str = "Enter"):
+    """Opens a color chooser with `keys`, types the hex code `code`, and
+    presses Enter and then `last`."""
+    d.key(*keys)
     d.app.frame()
-    return d.app.stack.top
+    d.key("#").type(code).key("Enter", last)
 
 
 def rect_fill(d, deck=None):
@@ -61,7 +69,6 @@ def test_a_drag_on_the_rectangle_reaches_both_ends_of_hue_and_saturation_however
 
 
 def test_the_strips_reach_0_and_255_and_the_arrows_step_between():
-    from pixeldeck.editor.pickers.color import strip_box
     d = Driver()
     p = fill_chooser(d)
     sx, sy, sw, sh = strip_box(*p.box[:2], 0)
@@ -218,8 +225,6 @@ def test_the_eyedropper_tag_is_below_and_right_of_the_tip_where_there_is_room():
 
 
 def test_the_eyedropper_hint_line_moves_to_the_top_when_the_pointer_comes_near():
-    from pixeldeck.ui.widgets import hint_line_box
-    from pixeldeck.editor.pickers.screen import HINTS, HINT_GAP
     d = Driver().open_sample(0)
     fill_chooser(d)
     d.key("e").move(160, 60)
@@ -240,8 +245,6 @@ def test_the_eyedropper_hint_line_moves_to_the_top_when_the_pointer_comes_near()
 
 
 def test_the_eyedropper_hint_line_keeps_clear_of_the_tag():
-    from pixeldeck.ui.widgets import hint_line_box
-    from pixeldeck.editor.pickers.screen import HINTS, HINT_GAP
     d = Driver().open_sample(0)
     fill_chooser(d)
     bx, by, bw, bh = hint_line_box(HINTS, HINT_GAP)
@@ -257,16 +260,10 @@ def test_a_color_chosen_with_enter_goes_first_in_most_recent_kept_with_the_deck_
     assert p.colors()[0] == ()
     d.key("#").type("123456").key("Enter", "Enter")
     assert d.session.deck.recent == ((0x12, 0x34, 0x56),)
-    d.key("Alt+o", "n", "c")
-    d.app.frame()
-    d.key("#").type("ABCDEF").key("Enter", "Esc")             # canceled: not remembered
+    hex_chosen(d, ("Alt+o", "n", "c"), "ABCDEF", "Esc")       # canceled: not remembered
     assert d.session.deck.recent == ((0x12, 0x34, 0x56),)
-    d.key("Alt+o", "n", "c")
-    d.app.frame()
-    d.key("#").type("ABCDEF").key("Enter", "Enter")
-    d.key("Alt+o", "n", "c")
-    d.app.frame()
-    d.key("#").type("123456").key("Enter", "Enter")           # chosen again: first again, once
+    hex_chosen(d, ("Alt+o", "n", "c"), "ABCDEF")
+    hex_chosen(d, ("Alt+o", "n", "c"), "123456")              # chosen again: first again, once
     assert d.session.deck.recent == ((0x12, 0x34, 0x56), (0xAB, 0xCD, 0xEF))
     again = pdeck.loads(pdeck.dumps(d.session.deck))
     assert again.recent == d.session.deck.recent
@@ -281,18 +278,14 @@ def test_most_recent_holds_a_row():
     fill_chooser(d)
     d.key("Esc")
     for n in range(SWATCHES + 3):
-        d.key("Alt+o", "n", "c")
-        d.app.frame()
-        d.key("#").type("0000%02X" % (n + 1)).key("Enter", "Enter")
+        hex_chosen(d, ("Alt+o", "n", "c"), "0000%02X" % (n + 1))
     recent = d.session.deck.recent
     assert len(recent) == SWATCHES and recent[0] == (0, 0, SWATCHES + 3)
 
 
 def test_a_drawing_color_joins_most_recent_once_something_drawn_in_it_is_kept():
     d = plain(Driver(), 0)
-    d.key("l", "c")                                     # the Line tool, then the drawing colors
-    d.app.frame()
-    d.key("#").type("12AB34").key("Enter", "Enter")
+    hex_chosen(d, ("l", "c"), "12AB34")                       # the Line tool, then the drawing colors
     assert d.session.deck.recent == () and not d.session.modified    # chosen, not used yet
     d.drag((40, 40), (90, 60))                           # a line in it
     assert d.session.deck.recent == ((0x12, 0xAB, 0x34),)
@@ -312,9 +305,7 @@ def test_a_color_drawn_with_the_pencil_joins_most_recent_in_a_bitmap_and_in_a_gi
     if how == "frame":
         d.key("Alt+o", "i", "e", "m")                    # Edit frames
         assert d.app.editor.gif_editing is not None
-    d.key("p", "c")
-    d.app.frame()
-    d.key("#").type("12AB34").key("Enter", "Enter")
+    hex_chosen(d, ("p", "c"), "12AB34")
     recent = d.session.deck.recent
     d.drag((42, 42), (45, 42))                           # a stroke in it
     assert d.session.deck.recent == ((0x12, 0xAB, 0x34),) + recent
@@ -352,8 +343,7 @@ def test_a_click_on_an_empty_custom_slot_puts_the_color_there_and_edits_it():
 def test_a_palette_is_built_slot_first_or_color_first():
     d = Driver()
     d.key("c")
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     for n, code in enumerate(("FF0000", "00FF00")):                  # choose the slot, then mix
         click_slot(d, p, CUSTOM, n)
         d.key("#").type(code).key("Enter")
@@ -365,9 +355,8 @@ def test_a_palette_is_built_slot_first_or_color_first():
 def test_a_click_on_a_filled_slot_takes_its_color_and_the_sliders_edit_it():
     d = Driver()
     plain(d).session.set_custom([(10, 20, 30), None, (200, 100, 50)])
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
-    d.app.frame()
-    p = d.app.stack.top
+    d.click_on("rect").key("Alt+o", "n", "c")
+    p = d.opened()
     assert row_name(CUSTOM, p.editing) == "CUSTOM"
     click_slot(d, p, CUSTOM, 2)
     assert p.color[:3] == (200, 100, 50) and p.editing == 2
@@ -454,8 +443,7 @@ def test_switching_outline_and_fill_ends_editing_a_slot():
 def test_a_value_typed_after_the_back_square_is_chosen_changes_the_background():
     d = plain(Driver())
     d.key("Alt+t", "c")
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     bx, by = p.box[:2]
     d.click(bx + PAIR_X + PAIR_STEP + 12, by + PAIR_Y + PAIR_STEP + 12)      # the square behind
     assert p.which == 1
@@ -486,9 +474,8 @@ def test_a_drawing_color_undone_with_its_first_stroke_joins_most_recent_with_the
 def test_esc_from_a_typed_value_leaves_a_hollow_fill_as_it_was():
     d = Driver()
     d.open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
-    d.app.frame()
-    p = d.app.stack.top
+    d.click_on("rect").key("Alt+o", "n", "c")
+    p = d.opened()
     p.held[p.which] = p.starts[p.which] = None                       # as for a fill that is not there
     d.key("5", "Esc")
     assert p.unset

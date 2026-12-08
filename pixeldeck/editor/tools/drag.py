@@ -29,6 +29,7 @@ class Drag:
 
     def cancel(self, ed) -> None:
         """Given up (Esc, another tool, a menu): what it changed goes back."""
+        ed.session.cancel_preview()
 
     def marks(self, ed, c):
         """Drawn on the canvas while it lasts, the tag last; returns the

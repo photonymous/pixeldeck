@@ -79,8 +79,7 @@ def reduced(img: Image, n: int) -> Image:
     (w, x0, bw), (h, y0, bh) = whole_blocks(img.w, n), whole_blocks(img.h, n)
     cw, ch = w * bw, h * bh
     if (cw, ch) != img.size:
-        rows = [img.data[4 * ((y0 + j) * img.w + x0):4 * ((y0 + j) * img.w + x0 + cw)] for j in range(ch)]
-        img = Image(cw, ch, b"".join(rows))
+        img = img.cut(x0, y0, cw, ch)
     return resample(img, w, h, LINEAR)
 
 

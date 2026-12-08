@@ -106,10 +106,6 @@ class PartDrag(Drag):
         else:
             s.cancel_preview()
 
-    def cancel(self, ed):
-        """Esc while a part is dragged: the object goes back as it was."""
-        ed.session.cancel_preview()
-
     def tag(self, ed, c):
         """The tag by the pointer: the size, the point, how far the side
         has moved."""
@@ -151,11 +147,6 @@ class GrabsSelected(DragsWalls):
     def grabbing(self) -> Optional[PartDrag]:
         """The part of the selected object being dragged, if one is."""
         return self.drag if isinstance(self.drag, PartDrag) else None
-
-    @property
-    def side_moved(self):
-        """How far the side being dragged has moved."""
-        return self.grabbing.side_moved if self.grabbing else (0, 0)
 
     def editing_points(self, ed):
         """The polygon whose points are grabbed, gone into (tools/polygon.py);

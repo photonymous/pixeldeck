@@ -2,9 +2,7 @@
 the preference kept for the next start, a new deck's paper and ink, the
 decks that never change with the mode, and the bars beside the picture."""
 
-import io
 import json
-import zipfile
 
 import pytest
 
@@ -16,6 +14,7 @@ from pixeldeck.platform.base import DiskFiles
 from pixeldeck.ui import theme as T
 
 from devtools.driver import DECKS, Driver
+from tests.decks import with_deck_json
 
 pytestmark = pytest.mark.commit
 
@@ -79,8 +78,7 @@ def test_a_click_on_a_choice_chooses_it():
 def test_question_mark_explains_the_box_and_the_help_pointer_finds_it():
     from pixeldeck.editor.help import topic
     d = preferences(Driver())
-    d.app.frame()
-    box = d.app.stack.top.box
+    box = d.box()
     assert d.app.thing_at(box[0] + 2, box[1] + 2)[0] == "box.heading"          # it moves by its heading
     assert d.app.thing_at(box[0] + 2, box[1] + 14)[0] == "dialog.preferences"
     d.key("?")
@@ -207,13 +205,10 @@ def test_the_bare_slide_hint_shows_on_either_mode_s_paper():
 
 def deck_without_backgrounds() -> bytes:
     """A deck file whose slide says nothing about its background."""
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(pdeck.dumps(Deck((Slide(),))))).read("deck.json"))
-    for s in raw["slides"]:
-        s.pop("background", None)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("deck.json", json.dumps(raw))
-    return buf.getvalue()
+    def bare(raw):
+        for s in raw["slides"]:
+            s.pop("background", None)
+    return with_deck_json(pdeck.dumps(Deck((Slide(),))), bare)
 
 
 def test_a_file_with_no_background_reads_as_black_in_light_mode():
@@ -246,7 +241,7 @@ def bars_row(d):
 def custom(d, hexcode="008080") -> Driver:
     """In the Preferences box: Custom..., and this color typed in its chooser and kept."""
     d.key("c")
-    assert type(d.app.stack.top).__name__ == "BarsColorPicker"
+    assert d.top_name == "BarsColorPicker"
     return d.key("#").type(hexcode).key("Enter", "Enter")
 
 
@@ -303,7 +298,7 @@ def test_the_bars_row_by_tab_the_arrows_and_a_click_and_custom_again_changes_the
     d.key("Tab")
     assert box.parts.focus is box.bars and T.mode == "dark"
     d.key("Right")                                         # onto Custom...: its chooser
-    assert type(d.app.stack.top).__name__ == "BarsColorPicker"
+    assert d.top_name == "BarsColorPicker"
     d.key("#").type("008080").key("Enter", "Enter")
     assert d.app.stack.top is box and d.platform.backdrop == TEAL
     d.key("Left")
@@ -322,7 +317,7 @@ def test_the_bars_row_by_tab_the_arrows_and_a_click_and_custom_again_changes_the
     d.key("d")
     assert T.mode == "dark" and d.platform.backdrop == LIGHT_BARS
     d.key("c")                                             # Custom... again: to change it
-    assert type(d.app.stack.top).__name__ == "BarsColorPicker"
+    assert d.top_name == "BarsColorPicker"
     d.key("#").type("008080").key("Enter", "Enter", "Enter")
     assert d.platform.prefs() == {"mode": "dark", "bars": list(TEAL)}
 

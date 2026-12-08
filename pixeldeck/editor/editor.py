@@ -50,7 +50,7 @@ from .objects import ObjectOps
 from .outline import outline_of
 from .pixelsel import PixelSelection
 from .qrbox import open_box
-from .readout import EMPTY_HINT, PENCIL_HINT_MS, Readout  # noqa: F401  (the tests read the two here)
+from .readout import Readout
 from .pickers.charmap import CharMap
 from .slides import SlideOps
 from .tools import TOOLS
@@ -71,7 +71,6 @@ class Editor(Layer):
         self.app = app
         self.pixels = PixelSelection(self)  # what Select pixels has chosen and lifted (editor/pixelsel.py)
         self.tools = {cls.name: cls() for cls in TOOLS}
-        self.tools["marquee"].pixels = self.pixels
         self.editing: Optional[Editing] = None   # what is edited in place, if anything (editor/editing.py)
         self.under = None                # the screen before the marks were drawn on it (`draw_slide`)
         self.asking_to_convert = False   # a photo is to be drawn in: asked whether to make it a bitmap
@@ -137,11 +136,6 @@ class Editor(Layer):
     def elapsed(self) -> int:
         """How long the current slide has been showing: each GIF's clock."""
         return max(0, self.app.now - self.app.slide_shown_at)
-
-    @property
-    def resume(self):
-        """What comes back at 1x, once something is done in the 50% view."""
-        return self.halfview.resume
 
     def engage(self) -> None:
         self.halfview.engage()
@@ -653,7 +647,7 @@ class Editor(Layer):
             self.engage()                          # in the 50% view, a press is something done there
         mark = self.enter_mark()
         if ev.button == LEFT and not on_bar and mark is not None and inside(mark, ev.x, ev.y):
-            self.enter_clicked()
+            self.step_in()                         # a click on the Enter mark does what Enter does
             return
         if self.editing is not None and self.editing.mouse_down(ev, sx, sy, on_bar):
             return                                 # the text typed in, the frame bar
@@ -666,7 +660,7 @@ class Editor(Layer):
         if ev.button != LEFT:
             return
         if self.on_bar_row(ev.y):
-            for name, (x, w) in self.bar_places().items():
+            for name, (x, w) in self.barkeys.places().items():
                 if x <= ev.x < x + w:
                     self.barkeys.open(name)
                     return
@@ -674,9 +668,6 @@ class Editor(Layer):
         self.tool.press(self, sx, sy, ev)
 
     # -- menus ---------------------------------------------------------------------------
-    def bar_places(self) -> dict:
-        return self.barkeys.places()
-
     def open_context_menu(self, x: int, y: int) -> None:
         """A right-click that opens the right-click menu: what the tool is
         doing is canceled, and lifted pixels are placed, first."""
@@ -841,11 +832,6 @@ class Editor(Layer):
         outline = outline_of(obj, self.view)
         return marks.enter_mark_box(outline.bounds(), (0, top, W, H - top), outline.handle_at())
 
-    def enter_clicked(self) -> None:
-        """A click on the Enter mark does what Enter does: types in the text,
-        the cursor at the end, edits the GIF's frames, or draws in the bitmap."""
-        self.step_in()
-
     def enter_draws(self, ev: Key) -> bool:
         """Enter on one selected bitmap does what a double-click on it does:
         it is drawn in, with the tool that last drew (`step_in`; shown 1:1
@@ -875,44 +861,6 @@ class Editor(Layer):
         return (not slide.objects and slide.background in BARE
                 and self.app.stack.front is self and not self.app.overlay
                 and not self.tool.busy and self.editing is None)
-
-    # -- the hint line and the readout (editor/readout.py), by the names the tests read ----------
-    def hint(self):
-        return self.status.hint()
-
-    def hint_fits(self, hint, edited: bool = True) -> bool:
-        return self.status.hint_fits(hint, edited)
-
-    def readout(self) -> str:
-        return self.status.text()
-
-    def note(self) -> Optional[str]:
-        return self.status.note()
-
-    def note_keys(self):
-        return self.status.note_keys()
-
-    def status_shown(self) -> bool:
-        return self.status.shown()
-
-    def status_parts(self) -> tuple:
-        return self.status.parts()
-
-    def status_corner(self):
-        return self.status.corner()
-
-    def status_boxes(self, *args, **kw) -> list:
-        return self.status.boxes(*args, **kw)
-
-    def hint_corner(self):
-        return self.status.hint_corner()
-
-    def place_status(self) -> None:
-        self.status.place()
-
-    hint_at = property(lambda self: self.status.hint_at)
-    status_at = property(lambda self: self.status.status_at)
-    pencil_hint_until = property(lambda self: self.status.pencil_hint_until)
 
     # -- where they go (placing.py): never over what is edited, each other or the pointer -------
     def editing_boxes(self) -> list:

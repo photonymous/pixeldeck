@@ -174,12 +174,6 @@ def test_the_close_button_asks_about_unsaved_changes_while_pixels_are_lifted_as_
         assert d.app.editor.lifted() is None and d.session.modified      # the pixels were placed first
 
 
-def test_the_close_button_quits_at_once_when_nothing_is_changed():
-    d = saved_sample()
-    d.app.handle(CloseRequested())
-    assert d.platform.quit_requested
-
-
 def test_the_close_button_during_a_drag_cancels_the_drag_and_then_asks_or_quits():
     d = saved_sample()
     d.key("p").down(100, 100).move(120, 110)

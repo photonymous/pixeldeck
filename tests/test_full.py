@@ -1,19 +1,39 @@
 """The Full tier (./check full): large generated corpora, long undo sequences,
 very large pictures and decks."""
 
+import os
 import random
 
 import pytest
 
+from pixeldeck.app.app import deck_page
 from pixeldeck.doc import pdeck
 from pixeldeck.doc.assets import Asset
 from pixeldeck.doc.deck import Deck, Slide
 from pixeldeck.doc.objects import Rect, Text
+from pixeldeck.doc.render import render_slide
 from pixeldeck.pixels import png
+from pixeldeck.present import web
 
 from devtools.driver import Driver
 
 pytestmark = pytest.mark.full
+
+DOCS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs").replace("\\", "/")
+
+
+def doc_deck(name: str) -> Deck:
+    """A deck file in docs/, opened as the program opens it."""
+    return pdeck.loads(open(os.path.join(DOCS, name), "rb").read(), DOCS)
+
+
+def check_layers_are_slides(deck: Deck, times) -> None:
+    """Every slide, laid together from the web page's layers by the page's
+    rule, is the slide at each of these times."""
+    for n, slide in enumerate(deck.slides):
+        layers = web.slide_layers(slide)
+        for t in times:
+            assert web.compose(layers, t).buf == render_slide(slide, t).buf, (n + 1, t)
 
 
 def test_a_long_undo_sequence():
@@ -27,8 +47,7 @@ def test_a_long_undo_sequence():
         before = d.session.deck
         d.key(rng.choice(["Right", "Down", "]", "{", "Ctrl+d"]))
         steps += d.session.deck != before
-    for _ in range(steps):
-        d.key("Ctrl+z")
+    d.key("Ctrl+z", times=steps)
     assert d.session.deck == original
 
 
@@ -38,7 +57,6 @@ def test_a_very_large_picture_imports_and_draws():
     a = Asset(data, "big.png")
     assert a.frames[0].size == (w, h)
     from pixeldeck.doc.objects import Gif
-    from pixeldeck.doc.render import render_slide
     s = Slide((Gif(-100, -100, w, h, a, id=1),))
     assert render_slide(s).get(5, 5) == (10, 200, 30)
 
@@ -54,10 +72,8 @@ def test_the_readme_deck_opens():
     """docs/readme.pdeck is edited in the program, and docs/readme.png is its
     first slide, exported by hand. The deck must open, so a file format
     change means converting it."""
-    import os
-    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs").replace("\\", "/")
-    deck = pdeck.loads(open(os.path.join(docs, "readme.pdeck"), "rb").read(), docs)
-    assert pdeck.loads(pdeck.dumps(deck, docs), docs) == deck
+    deck = doc_deck("readme.pdeck")
+    assert pdeck.loads(pdeck.dumps(deck, DOCS), DOCS) == deck
 
 
 def test_the_readme_pictures_and_slides_can_be_made():
@@ -82,16 +98,13 @@ def test_the_showcase_deck_opens_and_shows_every_kind():
     background, and GIFs of every sort. It must also open (a file format
     change means converting it), and its tiled background is the picture
     file beside it."""
-    import os
     from pixeldeck.doc.background import BACKGROUNDS, ImageBg
     from pixeldeck.doc.deck import TRANSITION_NAMES
     from pixeldeck.doc.objects import KINDS
-    from pixeldeck.doc.render import render_slide
     from pixeldeck.pixels import font
     from pixeldeck.pixels.patterns import PATTERNS
-    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs").replace("\\", "/")
-    deck = pdeck.loads(open(os.path.join(docs, "showcase.pdeck"), "rb").read(), docs)
-    assert pdeck.loads(pdeck.dumps(deck, docs), docs) == deck
+    deck = doc_deck("showcase.pdeck")
+    assert pdeck.loads(pdeck.dumps(deck, DOCS), DOCS) == deck
     pictures = [s.background for s in deck.slides if isinstance(s.background, ImageBg)]
     assert pictures and all(bg.file and bg.asset.data == open(bg.file, "rb").read() for bg in pictures)
     objs = [o for s in deck.slides for top in s.objects for o in top.walk()]
@@ -116,17 +129,9 @@ def test_the_showcase_deck_exports_as_a_web_page_and_its_layers_are_its_slides()
     across its GIFs' clocks; and the whole deck makes one page."""
     import base64
     import json
-    import os
     import re
-    from pixeldeck.app.app import deck_page
-    from pixeldeck.doc.render import render_slide
-    from pixeldeck.present import web
-    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs").replace("\\", "/")
-    deck = pdeck.loads(open(os.path.join(docs, "showcase.pdeck"), "rb").read(), docs)
-    for n, slide in enumerate(deck.slides):
-        layers = web.slide_layers(slide)
-        for t in (0, 33, 100, 470, 1000, 2345, 7777, 60000):
-            assert web.compose(layers, t).buf == render_slide(slide, t).buf, (n + 1, t)
+    deck = doc_deck("showcase.pdeck")
+    check_layers_are_slides(deck, (0, 33, 100, 470, 1000, 2345, 7777, 60000))
     html = deck_page(deck, "showcase")
     data = json.loads(re.search(r'<script type="application/json" id="deck">(.*?)</script>', html, re.S).group(1))
     assert len(data["slides"]) == len(deck.slides)
@@ -142,19 +147,11 @@ def test_the_tutorial_deck_opens_plays_and_is_laid_out_without_a_fault():
     is meant to be read as, and the tool must still lay every note and line
     out on the slide. (Whether the file is what the tool builds now is the
     tool's own `--check`: an interface change means running it again.)"""
-    import os
     from devtools import tutorial
-    from pixeldeck.app.app import deck_page
-    from pixeldeck.doc.render import render_slide
-    from pixeldeck.present import web
-    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs").replace("\\", "/")
-    deck = pdeck.loads(open(os.path.join(docs, "tutorial.pdeck"), "rb").read(), docs)
+    deck = doc_deck("tutorial.pdeck")
     assert pdeck.loads(pdeck.dumps(deck)) == deck
     assert all(s.title for s in deck.slides)
-    for n, slide in enumerate(deck.slides):
-        layers = web.slide_layers(slide)
-        for t in (0, 100, 470, 1000, 2345, 60000):
-            assert web.compose(layers, t).buf == render_slide(slide, t).buf, (n + 1, t)
+    check_layers_are_slides(deck, (0, 100, 470, 1000, 2345, 60000))
     assert "<title>tutorial</title>" in deck_page(deck, "tutorial")
     built = tutorial.build()
     assert tutorial.FAULTS == []

@@ -16,7 +16,7 @@ from ...pixels.events import Key, MouseDown
 from ...pixels.patterns import PATTERN_KEYS, PATTERNS, Paint
 from ...pixels.geom import inside
 from ...ui import theme as T
-from ...ui.boxtext import (BODY, HEAD_H, OK_LINE, TITLE_Y, box_foot, box_panel, checker, fit_moved, font, foot_h, hints,
+from ...ui.boxtext import (BODY, HEAD_H, OK_LINE, TITLE_Y, box_foot, box_panel, checker, font, foot_h, hints,
                            swatch)
 from .base import Picker
 from .color import sub_color
@@ -129,11 +129,9 @@ class DitherPicker(Picker):
     def size(self):
         return size()
 
-    def paint(self, c, x: int, y: int):
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         f = font()
         a, b, current = self.a, self.b, self.pattern
-        w, h = size()
-        x, y = fit_moved(x, y, w, h)
         box_panel(c, x, y, w, h, "DITHER")
         for n, (key, col) in enumerate((("G", a), ("H", b))):
             kx = key_box(x, y, n)[0]
@@ -159,4 +157,3 @@ class DitherPicker(Picker):
             c.frame(cx - 1, cy - 1, CELL + 2, CELL + 2, ring)
             c.text(cx + (CELL - 3) // 2, cy + CELL + 2, PATTERN_KEYS[n], f, T.HOT)
         box_foot(c, x, y, w, h, [COLOR_HINTS if self.focus else PATTERN_HINTS, OK_LINE])
-        return (x, y, w, h)

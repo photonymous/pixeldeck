@@ -9,7 +9,7 @@ from ...pixels import font as fonts
 from ...pixels.events import Key
 from ...pixels.surface import W as SCREEN_W
 from ...ui import theme as T
-from ...ui.boxtext import BODY, HELP, PAD, box_foot, box_panel, fit_moved, font, foot_h
+from ...ui.boxtext import BODY, HELP, PAD, box_foot, box_panel, font, foot_h
 from ...ui.listview import ListView
 from .base import Picker
 
@@ -98,12 +98,10 @@ class CharMap(Picker):
         bottom = TOP + ROWS * self.ch_h + 2      # the rule above the keys
         return self.cols * self.cw + 13, bottom + foot_h(KEYS)
 
-    def paint(self, c, x: int, y: int):
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         """The rows of characters it is scrolled to, the highlighted one blue."""
         face, chars, cw, ch_h, cols, at = self.face, self.chars, self.cw, self.ch_h, self.cols, self.n
         first = self.bar.fit(ROWS, -(-len(chars) // cols))
-        w, h = self.size()
-        x, y = fit_moved(x, y, w, h)
         box_panel(c, x, y, w, h, "CHARACTERS", right="U+%04X  %d/%d" % (ord(chars[at]), at + 1, len(chars)))
         self.list.rows = {}
         for n in range(first * cols, min(len(chars), (first + ROWS) * cols)):
@@ -117,4 +115,3 @@ class CharMap(Picker):
             self.list.rows[n] = (cx, cy, cw, ch_h)
         self.bar.draw(c, x + w - 5, y + TOP + 1, ROWS * ch_h)
         box_foot(c, x, y, w, h, KEYS)
-        return (x, y, w, h)

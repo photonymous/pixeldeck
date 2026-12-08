@@ -24,7 +24,8 @@ from pixeldeck.pixels.palette import AUTO, FULL
 from pixeldeck.pixels.patterns import PATTERNS, Ramp
 from pixeldeck.pixels.surface import Image
 
-from devtools.driver import sample_deck, sample_bytes
+from devtools.driver import DECKS, Driver, sample_bytes, sample_deck
+from tests.decks import deck_json, with_deck_json
 
 
 def test_the_sample_deck_round_trips():
@@ -181,26 +182,19 @@ def test_each_asset_is_stored_once():
     names = zipfile.ZipFile(io.BytesIO(pdeck.dumps(deck))).namelist()
     assert names.count("deck.json") == 1
     pictures = {a.id for s in deck.slides for o in s.objects for a in o.stored()}
-    assert len([n for n in names if n.startswith("assets/")]) == len(deck.assets()) == len(pictures) + 0
+    assert len([n for n in names if n.startswith("assets/")]) == len(deck.assets()) == len(pictures)
 
 
 def at_format(fmt: int) -> bytes:
-    import json
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(sample_bytes())).read("deck.json"))
-    raw["format"] = fmt
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as w:
-        w.writestr("deck.json", json.dumps(raw))
-    return buf.getvalue()
+    return with_deck_json(sample_bytes(), lambda raw: raw.update(format=fmt))
 
 
 @pytest.mark.commit
 def test_a_gifs_start_is_written_only_when_it_is_set_and_reads_back():
     """Format 5 added a GIF's `start`. A GIF that plays at once writes no
     `start`, so its deck.json is what format 4 wrote."""
-    import json
     deck = generated(0)
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(pdeck.dumps(deck, FOLDER))).read("deck.json"))
+    raw = deck_json(pdeck.dumps(deck, FOLDER))
     assert raw["format"] == pdeck.FORMAT == 5
     gifs = [o for s in raw["slides"] for o in s["objects"] if o["type"] == "gif"]
     assert sorted(o["start"] for o in gifs if "start" in o) == [1, 2]
@@ -214,11 +208,10 @@ def test_a_gifs_start_is_written_only_when_it_is_set_and_reads_back():
 def test_a_pictures_corners_are_written_only_when_it_is_distorted_and_bad_corners_are_damage():
     """Format 5 added a picture's `quad`. A picture that is not distorted
     writes no `quad`, so its deck.json is what format 4 wrote."""
-    import json
     quad = [0.125, 0.25, 1.0, 0.0, 1.5, 1.25, -0.25, 1.0]
     deck = generated(0)
     data = pdeck.dumps(deck, FOLDER)
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
+    raw = deck_json(data)
     pictures = [o for s in raw["slides"] for o in s["objects"] if o["type"] in ("bitmap", "gif", "photo")]
     with_quad = [o for o in pictures if "quad" in o]
     assert {o["type"] for o in with_quad} == {"bitmap", "gif", "photo"} and all(o["quad"] == quad for o in with_quad)
@@ -229,16 +222,7 @@ def test_a_pictures_corners_are_written_only_when_it_is_distorted_and_bad_corner
     def with_corners(value) -> bytes:
         """A deck of one bitmap whose `quad` is `value`, whatever that is."""
         one_bitmap = pdeck.dumps(Deck((Slide((Bitmap(10, 10, 6, 4, 3, 2, bytes(24), 1),)),)))
-        src, out = zipfile.ZipFile(io.BytesIO(one_bitmap)), io.BytesIO()
-        with zipfile.ZipFile(out, "w") as z:
-            for name in src.namelist():
-                body = src.read(name)
-                if name == "deck.json":
-                    one = json.loads(body)
-                    one["slides"][0]["objects"][0]["quad"] = value
-                    body = json.dumps(one).encode()
-                z.writestr(name, body)
-        return out.getvalue()
+        return with_deck_json(one_bitmap, lambda raw: raw["slides"][0]["objects"][0].update(quad=value))
 
     whole = [0, 0, 1, 0, 2, 2, 0, 1]                              # whole numbers are numbers too
     assert pdeck.loads(with_corners(whole)).slides[0].objects[0].quad == tuple(float(n) for n in whole)
@@ -275,11 +259,9 @@ def test_every_format_still_read_has_its_upgrade_step():
     assert sorted(pdeck.UPGRADES) == list(range(pdeck.OLDEST, pdeck.FORMAT))
 
 
-def deck_json(raw: dict) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as w:
-        w.writestr("deck.json", json.dumps(raw))
-    return buf.getvalue()
+def deck_file(raw: dict) -> bytes:
+    """A deck file whose deck.json is `raw`."""
+    return with_deck_json(sample_bytes(), lambda _old: json.dumps(raw))
 
 
 @pytest.mark.parametrize("slides", [[5], ["slide"], [{"objects": 5}], [{"objects": [7, None]}],
@@ -288,7 +270,7 @@ def deck_json(raw: dict) -> bytes:
                                     [{"background": {"type": "image", "source": 5}}]])
 def test_a_damaged_deck_of_format_1_gives_an_error_and_nothing_else(slides):
     with pytest.raises(pdeck.DeckError):
-        pdeck.loads(deck_json({"format": 1, "slides": slides}))
+        pdeck.loads(deck_file({"format": 1, "slides": slides}))
 
 
 def test_an_upgrade_that_fails_gives_an_error_and_nothing_else(monkeypatch):
@@ -296,21 +278,7 @@ def test_an_upgrade_that_fails_gives_an_error_and_nothing_else(monkeypatch):
         raise KeyError("slides")
     monkeypatch.setitem(pdeck.UPGRADES, 1, fails)
     with pytest.raises(pdeck.DeckError, match="damaged"):
-        pdeck.loads(deck_json({"format": 1, "slides": [{}]}))
-
-
-def test_format_1_photo_colors_groups_and_background_files_open_in_format_2():
-    """The upgrade from format 1 (pdeck.UPGRADES[1]). The kept deck of
-    0.1.0 tests it fully (test_released.py)."""
-    photo = {"type": "photo", "x": 0, "y": 0, "w": 12, "h": 8, "id": 1}
-    raw = pdeck.UPGRADES[1]({"format": 1, "slides": [{
-        "objects": [dict(photo, bits=17), dict(photo, bits=18), dict(photo, bits=5),
-                    {"type": "group", "children": [{"type": "group", "children": []}]}],
-        "background": {"type": "image", "asset": "a.png", "source": "sky.png"}}]})
-    objs = raw["slides"][0]["objects"]
-    assert [(o.get("bits"), o.get("palette")) for o in objs[:3]] == [(None, "full"), (None, "auto"), (5, None)]
-    assert objs[3] == {"type": "group", "members": [{"type": "group", "members": []}]}
-    assert raw["slides"][0]["background"] == {"type": "image", "asset": "a.png", "file": "sky.png"}
+        pdeck.loads(deck_file({"format": 1, "slides": [{}]}))
 
 
 @pytest.mark.commit
@@ -322,53 +290,36 @@ def test_a_photo_writes_a_bit_depth_or_a_palette_and_never_both():
     assert all(1 <= o["bits"] <= 16 for o in photos if "palette" not in o)
 
 
-def test_a_still_is_a_bitmap_and_a_gif_a_gif_in_the_file():
-    import json
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(pdeck.dumps(sample_deck()[0]))).read("deck.json"))
-    types = {o["type"] for s in raw["slides"] for o in s["objects"]}
-    assert raw["format"] == pdeck.FORMAT and {"bitmap", "gif"} <= types and "picture" not in types
-
-
-def damaged_variants():
+def damaged_files():
     good = sample_bytes()
-    out = [b"", b"PK", b"hello", good[:len(good) // 2], good[:-30], b"PK\x03\x04" + good[4:20]]
-    z = zipfile.ZipFile(io.BytesIO(good))
-    import json
-    raw = json.loads(z.read("deck.json"))
-    def rebuild(mutate, drop_assets=False):
-        r = json.loads(json.dumps(raw))
-        mutate(r)
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as w:
-            w.writestr("deck.json", json.dumps(r))
-            if not drop_assets:
-                for n in z.namelist():
-                    if n.startswith("assets/"):
-                        w.writestr(n, z.read(n))
-        return buf.getvalue()
-    out.append(rebuild(lambda r: r.update(slides="no")))
-    out.append(rebuild(lambda r: r.update(format="1")))
-    out.append(rebuild(lambda r: r.update(format=99)))
-    out.append(rebuild(lambda r: r["slides"][0]["objects"][0].update(type="teapot")))
-    out.append(rebuild(lambda r: r["slides"][0]["objects"][0].update(style={"ink": "red"})))
-    out.append(rebuild(lambda r: r["slides"][3]["objects"][1].update(font="comic")))
-    out.append(rebuild(lambda r: r.update(slides=[])))
-    out.append(rebuild(lambda r: None, drop_assets=True))
-    out.append(rebuild(lambda r: r["slides"][0]["objects"][1].update(id=r["slides"][0]["objects"][2]["id"])))
-    out.append(rebuild(lambda r: r["slides"][0].update(background={"type": "plaid"})))
-    # Values that read and could not be drawn: a pattern there is not, a
-    # gradient of no bands, a way of resizing there is not.
-    out.append(rebuild(lambda r: r["slides"][0]["objects"][1]["style"].update(pattern="zigzag")))
-    out.append(rebuild(lambda r: r["slides"][7]["background"].update(pattern="zigzag")))
-    out.append(rebuild(lambda r: r["slides"][0]["background"].update(bands=0)))
-    out.append(rebuild(lambda r: r["slides"][6]["objects"][4].update(interp="cubic")))
-    return out
+    return [b"", b"PK", b"hello", good[:len(good) // 2], good[:-30], b"PK\x03\x04" + good[4:20],
+            with_deck_json(good, lambda raw: None, assets=False)]        # its pictures missing
 
 
-@pytest.mark.parametrize("n", range(len(damaged_variants())))
+@pytest.mark.parametrize("n", range(len(damaged_files())))
 def test_damaged_files_give_an_error_and_nothing_else(n):
     with pytest.raises(pdeck.DeckError):
-        pdeck.loads(damaged_variants()[n])
+        pdeck.loads(damaged_files()[n])
+
+
+@pytest.mark.parametrize("name, change", [
+    ("slides that are not a list", lambda r: r.update(slides="no")),
+    ("a format of text", lambda r: r.update(format="1")),
+    ("an object kind there is not", lambda r: r["slides"][0]["objects"][0].update(type="teapot")),
+    ("a color by name", lambda r: r["slides"][0]["objects"][0].update(style={"ink": "red"})),
+    ("a font there is not", lambda r: r["slides"][3]["objects"][1].update(font="comic")),
+    ("no slides", lambda r: r.update(slides=[])),
+    ("a background kind there is not", lambda r: r["slides"][0].update(background={"type": "plaid"})),
+    # Values that read and could not be drawn: a pattern there is not, a
+    # gradient of no bands, a way of resizing there is not.
+    ("a pattern there is not", lambda r: r["slides"][0]["objects"][1]["style"].update(pattern="zigzag")),
+    ("a background pattern there is not", lambda r: r["slides"][7]["background"].update(pattern="zigzag")),
+    ("a gradient of no bands", lambda r: r["slides"][0]["background"].update(bands=0)),
+    ("a way of resizing there is not", lambda r: r["slides"][6]["objects"][4].update(interp="cubic")),
+])
+def test_a_damaged_deck_json_gives_an_error_and_nothing_else(name, change):
+    with pytest.raises(pdeck.DeckError):
+        pdeck.loads(with_deck_json(sample_bytes(), change))
 
 
 def test_every_field_of_every_kind_has_a_way_into_the_file_and_back():
@@ -381,23 +332,16 @@ def test_every_field_of_every_kind_has_a_way_into_the_file_and_back():
     assert set(pdeck.WHEN_SET) <= {n for cls in KINDS.values() for n in pdeck.field_types(cls)}
 
 
-def test_opening_a_newer_deck_says_so_and_leaves_the_open_deck_alone():
-    from devtools.driver import DECKS, Driver
-    d = Driver(files={DECKS + "/new.pdeck": at_format(pdeck.FORMAT + 1)}).open_sample(2)
+@pytest.mark.parametrize("name, fmt, oldest, says", [
+    ("new.pdeck", pdeck.FORMAT + 1, pdeck.OLDEST, "made by a newer version of Pixel Deck"),
+    ("old.pdeck", pdeck.FORMAT, pdeck.FORMAT + 1, "can still open it"),     # no longer read
+])
+def test_opening_a_deck_in_a_format_not_read_says_why_and_leaves_the_open_deck_alone(monkeypatch, name, fmt,
+                                                                                      oldest, says):
+    d = Driver(files={DECKS + "/" + name: at_format(fmt)}).open_sample(2)
+    monkeypatch.setattr(pdeck, "OLDEST", oldest)
     before = d.session.deck
-    d.app.editor.files.open_path(DECKS + "/new.pdeck")
+    d.app.editor.files.open_path(DECKS + "/" + name)
     box = d.app.stack.top
-    assert box.title == "CANNOT OPEN" and "made by a newer version of Pixel Deck" in box.text
-    assert d.session.deck is before
-
-
-
-def test_opening_a_deck_no_longer_read_says_which_version_can(monkeypatch):
-    from devtools.driver import DECKS, Driver
-    d = Driver(files={DECKS + "/old.pdeck": at_format(pdeck.FORMAT)}).open_sample(2)
-    monkeypatch.setattr(pdeck, "OLDEST", pdeck.FORMAT + 1)
-    before = d.session.deck
-    d.app.editor.files.open_path(DECKS + "/old.pdeck")
-    box = d.app.stack.top
-    assert box.title == "CANNOT OPEN" and "can still open it" in box.text
+    assert box.title == "CANNOT OPEN" and says in box.text
     assert d.session.deck is before

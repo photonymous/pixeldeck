@@ -8,7 +8,7 @@ from ....doc.style import NO_COLOR, rgba
 from ....pixels.events import LEFT, RIGHT, Key, MouseDown, MouseMove, MouseUp
 from ....pixels.geom import clamp, inside
 from ....ui import theme as T
-from ....ui.boxtext import (FIELD_H, GAP, OK_LINE, PAD, box_foot, box_panel, checker, cursor, fit_moved, font,
+from ....ui.boxtext import (FIELD_H, GAP, OK_LINE, PAD, box_foot, box_panel, checker, cursor, font,
                             foot_h, hints, hints_w, swatch, text_w)
 from ....ui.parts import Part, Parts
 from ..base import Picker
@@ -606,14 +606,10 @@ class ColorPicker(KeepOpen, Picker):
     def keep_box(self):
         return keep_box(self.box, len(self.foot_lines()))
 
-    def body_h(self) -> int:
-        """Its height down to the rule above its keys."""
-        return BODY_H
-
     def size(self):
-        return W_, self.body_h() + foot_h(self.foot_lines())
+        return W_, BODY_H + foot_h(self.foot_lines())
 
-    def paint(self, c, x: int, y: int):
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         """The hex code in the heading, the rectangle and the strips, the
         row of values, the preview (`paint_sample`), the two rows of
         swatches, its keys, and what a chooser has of its own
@@ -625,8 +621,6 @@ class ColorPicker(KeepOpen, Picker):
         lit = focus.name if self.lit(focus) else None
         ink = T.DIM if self.asleep else T.TEXT
         color = self.color
-        w, h = self.size()
-        x, y = fit_moved(x, y, w, h)
         box_panel(c, x, y, w, h, self.title, asleep=self.asleep)
         fx, fy, fw, fh = hex_field(x, y, w)
         if self.typed is not None:           # a field, blue, with a block cursor after what is typed
@@ -656,10 +650,8 @@ class ColorPicker(KeepOpen, Picker):
         slot_keys = self.slot_keys()
         if slot_keys:                        # a row clear of the blue frame
             hints(c, x + w - 5 - hints_w(slot_keys), sy + CUSTOM * SWATCH_STEP, slot_keys)
-        self.paint_extras(c, x, y, w, h, lit, ink, before_foot=True)
         box_foot(c, x, y, w, h, self.foot_lines())
-        self.paint_extras(c, x, y, w, h, lit, ink, before_foot=False)
-        return (x, y, w, h)
+        self.paint_extras(c, x, y, w, h, ink)
 
     def paint_sample(self, c, x: int, y: int, lit) -> None:
         """The preview: one square of the color; two overlapping squares for
@@ -682,11 +674,11 @@ class ColorPicker(KeepOpen, Picker):
             c.fill_rect(px, py, 25, 25, self.color)
         c.frame(px - 1, py - 1, 27, 27, T.EDGE)
 
-    def paint_extras(self, c, x: int, y: int, w: int, h: int, lit, ink, before_foot: bool) -> None:
+    def paint_extras(self, c, x: int, y: int, w: int, h: int, ink) -> None:
         """Drawn after the keys: the Keep open check box on the first line
         of keys, and after it E and # (not kept open) or `keep_keys` at the
         right (kept open)."""
-        if before_foot or not self.keeps:
+        if not self.keeps:
             return
         spot = keep_box((x, y, w, h), len(self.foot_lines()))
         draw_keep(c, spot, self.kept, ink)

@@ -1,15 +1,12 @@
 """Structure rules (PLAN.md, 3.3 and 4.6), checked by reading the source."""
 
 import ast
-import os
+import functools
 import sys
 
 import pytest
 
-from ..source import nodes, sources
-
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-PKG = os.path.join(ROOT, "pixeldeck")
+from ..source import ROOT, every_node, nodes, sources
 
 # package -> packages it may import (PLAN.md, 3.3). Imports go downward only.
 ALLOWED = {
@@ -27,17 +24,9 @@ ALLOWED = {
 # commit, not after every change.
 pytestmark = pytest.mark.commit
 
-_IMPORTS = {}
-
-
-def imports(rel, tree):
+@functools.cache
+def imports(rel):
     """Module names imported by one file (worked out once per file)."""
-    if rel not in _IMPORTS:
-        _IMPORTS[rel] = _imports(rel, tree)
-    return _IMPORTS[rel]
-
-
-def _imports(rel, tree):
     pkg_parts = ["pixeldeck"] + rel.split("/")[:-1]
     out = []
     for node in nodes(rel):
@@ -58,7 +47,7 @@ def test_imports_go_downward_only():
         layer = rel.split("/")[0] if "/" in rel else None
         if layer not in ALLOWED:
             continue
-        for mod in imports(rel, tree):
+        for mod in imports(rel):
             parts = mod.split(".")
             if parts[0] == "pixeldeck" and len(parts) > 1:
                 other = parts[1]
@@ -69,7 +58,7 @@ def test_imports_go_downward_only():
 
 def test_only_the_tk_backend_imports_tkinter():
     users = [rel for rel, tree in sources()
-             if any(m.split(".")[0] == "tkinter" for m in imports(rel, tree))]
+             if any(m.split(".")[0] == "tkinter" for m in imports(rel))]
     assert users == ["platform/tk_backend.py"] or users == [], users
 
 
@@ -81,12 +70,12 @@ def test_what_differs_between_the_systems_is_in_one_module_each():
     (`installer.py` is apart: it stands alone, imports nothing of the
     program's, and runs before the program is installed.)"""
     uses = {name: sorted(rel for rel, tree in sources()
-                         if rel != "installer.py" and any(m.split(".")[0] == name for m in imports(rel, tree)))
+                         if rel != "installer.py" and any(m.split(".")[0] == name for m in imports(rel)))
             for name in ("ctypes", "subprocess")}
     assert uses == {"ctypes": ["platform/windows.py"], "subprocess": ["platform/linux.py"]}, uses
     for module in ("pixeldeck.platform.windows", "pixeldeck.platform.linux"):
         users = sorted(rel for rel, tree in sources()
-                       if any(m == module or m.startswith(module + ".") for m in imports(rel, tree))
+                       if any(m == module or m.startswith(module + ".") for m in imports(rel))
                        or (rel.startswith("platform/") and module.rsplit(".", 1)[1] in from_names(rel)))
         assert users and all(rel.startswith("platform/") or rel == "__main__.py" for rel in users), (module, users)
 
@@ -100,7 +89,7 @@ def from_names(rel):
 def test_the_installer_imports_nothing_of_the_program():
     """It runs from the unpacked release before anything is installed, and
     an uninstall runs it from a copy outside the folder it removes."""
-    assert not [m for m in imports("installer.py", dict(sources())["installer.py"])
+    assert not [m for m in imports("installer.py")
                 if m.startswith("pixeldeck") or m.startswith(".")]
 
 
@@ -108,7 +97,7 @@ def test_the_program_imports_nothing_outside_the_standard_library():
     stdlib = set(sys.stdlib_module_names)
     bad = []
     for rel, tree in sources():
-        for mod in imports(rel, tree):
+        for mod in imports(rel):
             top = mod.split(".")[0]
             if top and top != "pixeldeck" and top not in stdlib:
                 bad.append(f"{rel}: {mod}")
@@ -121,10 +110,9 @@ def test_only_the_jpeg_reader_asks_for_an_optional_package_and_only_for_pillow()
     (importlib.import_module), which the test above does not see. Nothing
     else may do that."""
     asks = {}
-    for rel, tree in sources():
-        for node in nodes(rel):
-            if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "import_module":
-                asks.setdefault(rel, []).extend(a.value for a in node.args if isinstance(a, ast.Constant))
+    for rel, node in every_node():
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "import_module":
+            asks.setdefault(rel, []).extend(a.value for a in node.args if isinstance(a, ast.Constant))
     assert asks == {"pixels/jpeg.py": ["PIL.Image", "PIL.ImageOps"]}, asks
 
 
@@ -142,14 +130,11 @@ def test_nothing_outside_the_object_kinds_asks_an_object_for_its_kind():
     comparing KIND elsewhere breaks as soon as a kind is added or contains
     another."""
     bad = []
-    for rel, tree in sources():
-        if rel.startswith("doc/objects/"):
-            continue
-        for node in nodes(rel):
-            if isinstance(node, ast.Compare):
-                for side in [node.left] + node.comparators:
-                    if isinstance(side, ast.Attribute) and side.attr == "KIND":
-                        bad.append(f"{rel}:{node.lineno}")
+    for rel, node in every_node(outside=("doc/objects/",)):
+        if isinstance(node, ast.Compare):
+            for side in [node.left] + node.comparators:
+                if isinstance(side, ast.Attribute) and side.attr == "KIND":
+                    bad.append(f"{rel}:{node.lineno}")
     assert not bad, bad
 
 
@@ -168,19 +153,18 @@ def test_nothing_probes_an_object_or_asks_its_class():
     a default on its base class; nothing asks `hasattr` or `getattr` with a
     name, and nothing outside the object kinds asks `isinstance` of one."""
     bad = []
-    for rel, tree in sources():
-        for node in nodes(rel):
-            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
-                continue
-            name, args = node.func.id, node.args
-            if rel not in PROBES_ALLOWED and (
-                    name == "hasattr" or
-                    (name == "getattr" and len(args) >= 2 and isinstance(args[1], ast.Constant))):
-                bad.append(f"{rel}:{node.lineno} {name}")
-            if name == "isinstance" and not rel.startswith("doc/objects/") and len(args) == 2:
-                kinds = args[1].elts if isinstance(args[1], ast.Tuple) else [args[1]]
-                if any(isinstance(k, ast.Name) and k.id in OBJECT_KINDS for k in kinds):
-                    bad.append(f"{rel}:{node.lineno} isinstance")
+    for rel, node in every_node():
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        name, args = node.func.id, node.args
+        if rel not in PROBES_ALLOWED and (
+                name == "hasattr" or
+                (name == "getattr" and len(args) >= 2 and isinstance(args[1], ast.Constant))):
+            bad.append(f"{rel}:{node.lineno} {name}")
+        if name == "isinstance" and not rel.startswith("doc/objects/") and len(args) == 2:
+            kinds = args[1].elts if isinstance(args[1], ast.Tuple) else [args[1]]
+            if any(isinstance(k, ast.Name) and k.id in OBJECT_KINDS for k in kinds):
+                bad.append(f"{rel}:{node.lineno} isinstance")
     assert not bad, bad
 
 
@@ -189,12 +173,9 @@ def test_the_storage_of_surfaces_and_drawings_is_private_to_pixels():
     are read and written in pixels/ only (PLAN.md, 3.6); everyone else asks
     them to copy, read or answer."""
     bad = []
-    for rel, tree in sources():
-        if rel.startswith("pixels/"):
-            continue
-        for node in nodes(rel):
-            if isinstance(node, ast.Attribute) and node.attr in ("buf", "ops"):
-                bad.append(f"{rel}:{node.lineno} .{node.attr}")
+    for rel, node in every_node(outside=("pixels/",)):
+        if isinstance(node, ast.Attribute) and node.attr in ("buf", "ops"):
+            bad.append(f"{rel}:{node.lineno} .{node.attr}")
     assert not bad, bad
 
 
@@ -202,16 +183,13 @@ def test_only_the_session_assigns_its_deck():
     """`session.deck` is the deck as kept; changes reach it through
     `Session.commit` only. (The player holds a deck of its own.)"""
     bad = []
-    for rel, tree in sources():
-        if rel in ("edit/session.py", "present/player.py"):
-            continue
-        for node in nodes(rel):
-            targets = node.targets if isinstance(node, ast.Assign) else \
-                [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
-            for t in targets:
-                for part in ast.walk(t):
-                    if isinstance(part, ast.Attribute) and part.attr == "deck":
-                        bad.append(f"{rel}:{node.lineno}")
+    for rel, node in every_node(outside=("edit/session.py", "present/player.py")):
+        targets = node.targets if isinstance(node, ast.Assign) else \
+            [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else []
+        for t in targets:
+            for part in ast.walk(t):
+                if isinstance(part, ast.Attribute) and part.attr == "deck":
+                    bad.append(f"{rel}:{node.lineno}")
     assert not bad, bad
 
 
@@ -226,13 +204,11 @@ LOCAL_IMPORTS_ALLOWED = {"__main__.py", "installer.py"}
 def test_imports_are_at_the_top_of_the_module():
     """An import tucked inside a function usually hides a cycle, which means
     something is in the wrong module. Fix that; do not add to the list."""
+    top = {id(n) for _rel, tree in sources() for n in tree.body}
     bad = []
-    for rel, tree in sources():
-        if rel in LOCAL_IMPORTS_ALLOWED:
-            continue
-        top = {id(n) for n in tree.body}
-        bad += [f"{rel}:{n.lineno}" for n in nodes(rel)
-                if isinstance(n, (ast.Import, ast.ImportFrom)) and id(n) not in top]
+    for rel, node in every_node(outside=LOCAL_IMPORTS_ALLOWED):
+        if isinstance(node, (ast.Import, ast.ImportFrom)) and id(node) not in top:
+            bad.append(f"{rel}:{node.lineno}")
     assert not bad, bad
 
 

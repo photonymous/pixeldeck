@@ -4,10 +4,12 @@ Tests are named by the stage that built them (s1 to s5) and, where it
 applies, by the way they reach the feature."""
 
 import io
+import os
 from dataclasses import replace
 
 import pytest
 
+from pixeldeck.doc import pdeck
 from pixeldeck.editor import menus
 from pixeldeck.editor.dialogs.files import FileDialog
 from pixeldeck.editor.dialogs.message import MessageBox
@@ -16,14 +18,11 @@ from pixeldeck.pixels.surface import Image
 
 from devtools import files as F
 from devtools.driver import DECKS, Driver, menu_names
+from tests.decks import deck_json, with_deck_json
 
 pytestmark = pytest.mark.commit
 
 EXPORT = DECKS + "/export"
-
-
-def top(d):
-    return type(d.app.stack.top).__name__
 
 
 def labels(items):
@@ -40,13 +39,12 @@ def fixture_gifs():
 
 def slime(d, tag="slime2"):
     """Select one of slide 7's GIFs with a click; the driver must be on slide 7."""
-    d.click(*d.pixel_of(tag))
+    d.click_on(tag)
     return d.session.selected()[0]
 
 
 def with_export_files():
-    files, dirs = F.everything(export=True)
-    return Driver(files=files, dirs=dirs)
+    return F.driver(export=True)
 
 
 # -- Stage 1: the GIF writer -------------------------------------------------------------------------
@@ -140,7 +138,7 @@ def test_s1_save_a_gif_as_a_file_from_the_file_menu():
     assert isinstance(d.app.stack.top, FileDialog) and d.app.stack.top.name == "pitch-gif2"
     d.key("Tab").type("e").key("Enter", "Tab", "Right", "Enter")         # into export/, at 2x
     data = d.platform.files[EXPORT + "/pitch-gif2.gif"]
-    assert gif.read(data)[0][0].size == (32, 32) and top(d) == "Editor"
+    assert gif.read(data)[0][0].size == (32, 32) and d.top_name == "Editor"
     assert gif.read(data)[0][0].data == gif.read(obj.as_file(2))[0][0].data
 
 
@@ -202,23 +200,17 @@ def test_s2_a_change_to_one_frame_shares_every_other_frame_with_the_step_before(
 
 
 def test_s2_a_deck_with_an_edited_gif_saves_and_opens_to_the_same_deck():
-    from pixeldeck.doc import pdeck
     d = Driver().open_sample(6)
     s = d.session
     e = edited(d.obj("slime1"))
     s.commit_slide(s.current.replace_obj(e))
     data = pdeck.dumps(s.deck)
-    import io
-    import json
-    import zipfile
     assert pdeck.loads(data) == s.deck
-    assert json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))["format"] == pdeck.FORMAT
+    assert deck_json(data)["format"] == pdeck.FORMAT
 
 
 def test_s2_the_file_of_an_edited_gif_is_no_longer_kept():
-    import io
     import zipfile
-    from pixeldeck.doc import pdeck
     from pixeldeck.doc.deck import Deck, Slide
     d = Driver().open_sample(6)
     g = d.obj("slime1")
@@ -228,8 +220,6 @@ def test_s2_the_file_of_an_edited_gif_is_no_longer_kept():
 
 
 def test_s2_the_deck_with_an_edited_gif_kept_among_the_tests_opens():
-    import os
-    from pixeldeck.doc import pdeck
     here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "formats")
     deck = pdeck.loads(open(os.path.join(here, "released", "edited_gif.pdeck"), "rb").read())
     g = next(o for o in deck.slides[0].objects if getattr(o, "edited", None) is not None)
@@ -237,27 +227,15 @@ def test_s2_the_deck_with_an_edited_gif_kept_among_the_tests_opens():
 
 
 def test_s2_damaged_edited_frames_give_an_error_and_nothing_else():
-    import io
-    import json
-    import zipfile
-    from pixeldeck.doc import pdeck
-    import os
     here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "formats")
     good = open(os.path.join(here, "released", "edited_gif.pdeck"), "rb").read()
-    z = zipfile.ZipFile(io.BytesIO(good))
     for mutate in (lambda o: o["edited"].update(times=[100, 100, 100]),      # 64 rows do not make 3 frames
                    lambda o: o["edited"].update(times=[]),
                    lambda o: o.pop("edited")):                                # neither file nor frames
-        raw = json.loads(z.read("deck.json"))
-        mutate(next(o for o in raw["slides"][0]["objects"] if "edited" in o))
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as w:
-            w.writestr("deck.json", json.dumps(raw))
-            for n in z.namelist():
-                if n.startswith("assets/"):
-                    w.writestr(n, z.read(n))
+        def change(raw):
+            mutate(next(o for o in raw["slides"][0]["objects"] if "edited" in o))
         with pytest.raises(pdeck.DeckError):
-            pdeck.loads(buf.getvalue())
+            pdeck.loads(with_deck_json(good, change))
 
 
 def test_s2_an_edited_gif_exports_its_own_frames_and_times():
@@ -313,8 +291,7 @@ GIF_TIME = 1200           # slime2 shows its second frame then (scenarios.py)
 
 def editing(tag="slime2", how="Enter"):
     """Slide 7 with one of its GIFs selected at GIF_TIME and its frames edited."""
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of(tag)).at(GIF_TIME)
+    d = Driver().open_sample(6).click_on(tag).at(GIF_TIME)
     if how == "Enter":
         d.key("Enter")
     return d
@@ -358,7 +335,7 @@ def test_s3_change_a_gif_its_right_click_menu_the_object_menu_and_its_help_say_h
     items = {i.plain: i for i in d.app.stack.top.levels[-1].items if i}
     assert items["Edit frames"].key == "Enter" and "Next frame" in items     # the right-click menu has Frames
     d.key("m")
-    assert ge(d) is not None and top(d) == "Editor"
+    assert ge(d) is not None and d.top_name == "Editor"
     d.key("Esc").key("Alt+o", "i", "e")
     menu = {i.plain: i for i in d.app.stack.top.levels[-1].items if i}
     assert menu["Edit frames"].key == "Enter" and not menu["Edit frames"].disabled
@@ -369,12 +346,12 @@ def test_s3_change_a_gif_its_right_click_menu_the_object_menu_and_its_help_say_h
 def test_s3_know_they_are_editing_the_gif_stops_and_the_screen_says_so():
     d = editing()
     ed = d.app.editor
-    assert ed.readout() == "GIF 16x16 FRAME 2/4 100ms"
-    assert ed.note() == "EDITING GIF" and ed.note_keys() == [("Esc", "done")]
+    assert ed.status.text() == "GIF 16x16 FRAME 2/4 100ms"
+    assert ed.status.note() == "EDITING GIF" and ed.status.note_keys() == [("Esc", "done")]
     before = d.frame()
     d.at(GIF_TIME + 5000)
-    assert ed.readout() == "GIF 16x16 FRAME 2/4 100ms"        # stopped
-    assert ("Esc", "done") in ed.hint()
+    assert ed.status.text() == "GIF 16x16 FRAME 2/4 100ms"        # stopped
+    assert ("Esc", "done") in ed.status.hint()
 
 
 def test_s3_it_is_shown_pixel_for_pixel_and_upright_and_goes_back_to_how_it_was_placed():
@@ -412,8 +389,7 @@ def test_s3_see_another_frame_with_the_keys_the_bar_and_the_menu_going_round_at_
 
 
 def test_s3_frame_keys_on_a_gif_that_is_not_edited_start_the_editing_first():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(GIF_TIME)
+    d = Driver().open_sample(6).click_on("slime2").at(GIF_TIME)
     d.key(".")
     assert ge(d) is not None and ge(d).working.frame == 2
 
@@ -425,7 +401,7 @@ def test_s3_see_it_move_the_bar_and_the_menu_play_it_and_stop_it_on_the_frame_sh
     d.at(GIF_TIME + 800 * 2)                                   # slime2 is eight times slower: 800 ms a frame
     shown = ge(d).shown_frame()
     d.move(160, 20)                                            # off the bar, whose buttons have hints of their own
-    assert d.app.editor.hint() == [(",.", "frame"), ("/", "time"), ("Space", "preview"), ("Esc", "done"),
+    assert d.app.editor.status.hint() == [(",.", "frame"), ("/", "time"), ("Space", "preview"), ("Esc", "done"),
                                    ("?", "help")]
     bar_click(d, "play")
     assert not ge(d).playing and ge(d).working.frame == shown
@@ -506,8 +482,7 @@ def test_s3_the_fill_tool_floods_in_the_frame():
 
 
 def test_s3_fill_chosen_with_a_gif_selected_edits_its_frames():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(GIF_TIME).key("f")
+    d = Driver().open_sample(6).click_on("slime2").at(GIF_TIME).key("f")
     assert ge(d) is not None and d.session.tool == "fill"
     d.key("Esc")                                               # the GIF stays selected, but is no bitmap
     assert ge(d) is None and d.session.tool == "select" and d.session.selected()
@@ -537,15 +512,14 @@ def test_s3_change_the_speed_of_one_frame_from_the_menu_and_the_readout_follows(
     d = editing()
     d.key("Alt+o", "i", "e", "t", "Backspace", "Backspace", "Backspace")
     d.type("250x")                                             # only digits are typed
-    assert d.app.editor.readout() == "GIF 16x16 FRAME 2/4 250ms"
+    assert d.app.editor.status.text() == "GIF 16x16 FRAME 2/4 250ms"
     d.key("Enter")
     assert kept(d).times() == [100, 250, 100, 100] and ge(d) is not None
 
 
 def test_s3_a_gif_left_with_one_frame_is_a_bitmap():
     d = editing()
-    for _ in range(3):
-        d.key("Alt+o", "i", "e", "r")
+    d.key("Alt+o", "i", "e", "r", times=3)
     assert kept(d).KIND == "BITMAP" and ge(d) is not None
     d.key("Esc")
     assert d.session.selected()[0].KIND == "BITMAP"
@@ -562,13 +536,13 @@ def test_s3_the_menu_bar_does_not_end_the_editing():
     d = editing()
     d.hold("Alt").release("Alt")
     d.key("Alt+o", "Esc")
-    assert ge(d) is not None and top(d) == "Editor"
+    assert ge(d) is not None and d.top_name == "Editor"
 
 
 def test_s3_learn_what_it_is_the_help_pointer_explains_each_part_of_the_bar_and_the_note():
     d = editing()
     d.key("?")
-    assert top(d) == "HelpPointer" and ge(d) is not None
+    assert d.top_name == "HelpPointer" and ge(d) is not None
     _box, parts = ge(d).bar()
     for part, topic in (("previous", "PREVIOUS FRAME"), ("next", "NEXT FRAME"), ("count", None),
                         ("play", "PLAY"), ("add", "ADD FRAME")):
@@ -582,7 +556,7 @@ def test_s3_learn_what_it_is_the_help_pointer_explains_each_part_of_the_bar_and_
     assert d.app.thing_at(note[0] + 2, note[1] + 2)[0] == "region.gif_note"
     bx, by, bw, bh = parts["add"]
     d.click(bx + 2, by + 2)
-    assert top(d) == "HelpBox" and d.app.stack.top.title == "ADD FRAME"
+    assert d.top_name == "HelpBox" and d.app.stack.top.title == "ADD FRAME"
 
 
 def test_s3_the_hint_line_names_the_key_of_a_part_of_the_bar_and_never_says_click():
@@ -596,7 +570,7 @@ def test_s3_the_hint_line_names_the_key_of_a_part_of_the_bar_and_never_says_clic
                        ("count", KEYS_HINT), ("play", KEYS_HINT), ("add", KEYS_HINT)):   # no key: the keys
         x, y, w, h = parts[part]
         d.move(x + w // 2, y + h // 2)
-        assert d.app.editor.hint() == says, part
+        assert d.app.editor.status.hint() == says, part
         assert d.app.pointer_kind() == "arrow"
 
 
@@ -613,7 +587,7 @@ def test_s3_the_bar_stays_on_the_screen():
 # -- Stage 4: the frame list ------------------------------------------------------------------------
 def frame_list(d):
     bar_click(d, "count")
-    assert top(d) == "FrameList"
+    assert d.top_name == "FrameList"
     return d.app.stack.top
 
 
@@ -622,9 +596,9 @@ def test_s4_see_every_frame_at_once_from_the_bar_and_from_the_menu():
     layer = frame_list(d)
     assert layer.current == 1 and layer.count() == 4
     d.key("Esc")
-    assert top(d) == "Editor" and ge(d) is not None
+    assert d.top_name == "Editor" and ge(d) is not None
     d.key("Alt+o", "i", "e", "i")
-    assert top(d) == "FrameList"
+    assert d.top_name == "FrameList"
 
 
 def test_s4_the_keys_highlight_a_frame_and_enter_goes_to_it():
@@ -635,7 +609,7 @@ def test_s4_the_keys_highlight_a_frame_and_enter_goes_to_it():
     d.key("Home")
     assert layer.current == 0
     d.key("End", "Enter")
-    assert top(d) == "Editor" and ge(d).working.frame == 3
+    assert d.top_name == "Editor" and ge(d).working.frame == 3
 
 
 def test_s4_a_click_highlights_and_a_click_on_the_highlighted_row_goes_to_it():
@@ -644,9 +618,9 @@ def test_s4_a_click_highlights_and_a_click_on_the_highlighted_row_goes_to_it():
     d.app.frame()
     x, y, w, h = layer.rows[0]
     d.click(x + 5, y + 2)
-    assert layer.current == 0 and top(d) == "FrameList"
+    assert layer.current == 0 and d.top_name == "FrameList"
     d.click(x + 5, y + 2)
-    assert top(d) == "Editor" and ge(d).working.frame == 0
+    assert d.top_name == "Editor" and ge(d).working.frame == 0
 
 
 def test_s4_ctrl_arrows_move_the_highlighted_frame():
@@ -668,7 +642,7 @@ def test_s4_add_remove_and_time_from_the_lists_letters():
     assert kept(d).frame_count() == 4
     d.key("t", "Backspace", "Backspace", "Backspace")
     d.type("70").key("Enter")
-    assert kept(d).times()[layer.current] == 70 and top(d) == "FrameList"
+    assert kept(d).times()[layer.current] == 70 and d.top_name == "FrameList"
     d.key("l", "Backspace", "Backspace", "Backspace", "Backspace")
     d.type("250").key("Enter")
     assert kept(d).times() == [250] * 4
@@ -690,7 +664,7 @@ def test_s4_its_hint_line_and_letters_and_help():
     d = editing()
     frame_list(d)
     d.key("?")
-    assert top(d) == "HelpBox" and d.app.stack.top.title == "FRAME LIST"
+    assert d.top_name == "HelpBox" and d.app.stack.top.title == "FRAME LIST"
 
 
 # -- Stage 5: Animate ------------------------------------------------------------------------------------
@@ -728,16 +702,15 @@ def test_enter_on_a_bitmap_draws_in_it_as_a_double_click_does_and_it_stays_a_bit
     d, pic = animating()
     d.key("Alt+o", "i", "e")                                         # Edit frames shows no Enter for it
     assert d.app.stack.top.levels[-1].items[0].key == ""
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1")).key("Alt+o", "i", "e")
+    d = Driver().open_sample(6).click_on("slime1").key("Alt+o", "i", "e")
     assert d.app.stack.top.levels[-1].items[0].key == "Enter"
 
 
 def test_s5_a_bitmap_is_edited_as_a_gif_of_one_frame_and_a_second_frame_makes_it_a_gif():
     d, pic = animating()
     d.key("Alt+o", "i", "e", "m")                                    # Edit frames, from the menu
-    assert ge(d) is not None and d.app.editor.readout() == "GIF 131x11 FRAME 1/1 100ms"
-    assert ge(d).count_text() == "1/1"
+    assert ge(d) is not None and d.app.editor.status.text() == "GIF 131x11 FRAME 1/1 100ms"
+    assert ge(d).frame_bar.count_text() == "1/1"
     d.key("Esc")
     assert d.session.deck.slides[4].find(pic.id) == pic and not d.session.history.undo_stack
     d.key("Alt+o", "i", "e", "m")
@@ -845,9 +818,9 @@ def boxes_of(d):
     from pixeldeck.ui.widgets import hint_line_box
     ed = d.app.editor
     d.frame()
-    hint = ed.hint()
-    return (hint_line_box(hint, 8, *ed.hint_corner()) if hint else None,
-            ed.status_boxes(*ed.status_corner()))
+    hint = ed.status.hint()
+    return (hint_line_box(hint, 8, *ed.status.hint_corner()) if hint else None,
+            ed.status.boxes(*ed.status.corner()))
 
 
 def overlap(a, b):
@@ -876,13 +849,13 @@ def test_the_hint_line_leaves_its_corner_for_the_pointer_and_comes_back():
     d.key("g").click(100, 60).click(140, 80)                   # a polygon in progress: a hint line
     ed = d.app.editor
     d.move(160, 90)
-    assert ed.hint_at == "sw"
+    assert ed.status.hint_at == "sw"
     d.move(20, 166)                                            # within 8 px of it
-    assert ed.hint_at == "nw" and boxes_of(d)[0][1] == 0
+    assert ed.status.hint_at == "nw" and boxes_of(d)[0][1] == 0
     d.move(20, 150)                                            # not yet 24 px clear of its home
-    assert ed.hint_at == "nw"
+    assert ed.status.hint_at == "nw"
     d.move(20, 140)
-    assert ed.hint_at == "sw"
+    assert ed.status.hint_at == "sw"
     hint, status = boxes_of(d)
     assert not any(overlap(hint, b) for b in status)
 
@@ -907,15 +880,14 @@ def test_the_readout_keeps_clear_of_a_text_being_typed_in_its_corner():
 def test_the_help_pointers_hint_is_drawn_once_and_where_the_hint_line_is():
     d = editing()
     d.key("?")
-    assert d.app.editor.hint() == [("Click", "explain"), ("/", "search help"), ("Esc", "cancel")]
+    assert d.app.editor.status.hint() == [("Click", "explain"), ("/", "search help"), ("Esc", "cancel")]
     d.key("Esc").key("Esc").key("Esc")
     d = Driver().open_sample(4).key("?")                       # nothing selected: the help pointer
-    assert top(d) == "HelpPointer" and d.app.editor.hint() == [("Click", "explain"), ("/", "search help"), ("Esc", "cancel")]
+    assert d.top_name == "HelpPointer" and d.app.editor.status.hint() == [("Click", "explain"), ("/", "search help"), ("Esc", "cancel")]
 
 
 def test_a_gif_dragged_smaller_is_shown_at_a_whole_fraction_of_its_size():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1"))
+    d = Driver().open_sample(6).click_on("slime1")
     g = d.obj("slime1")
     x, y, w, h = g.box()
     sw, sh = g.source_size()
@@ -924,7 +896,6 @@ def test_a_gif_dragged_smaller_is_shown_at_a_whole_fraction_of_its_size():
 
 
 def test_interpolation_is_chosen_by_right_click_kept_in_the_file_and_blends_when_linear():
-    from pixeldeck.doc import pdeck
     d = Driver().open_sample(6)
     px = d.pixel_of("slimewide")
     d.click(*px)
@@ -986,7 +957,7 @@ def test_a_linear_gif_resizes_freely_and_a_nearest_one_in_whole_steps():
 def listing_frames(tag: str = "slime2", d=None) -> Driver:
     """The frame list of a slime of slide 7, drawn once."""
     d = d or Driver().open_sample(6)
-    d.click(*d.pixel_of(tag)).at(1200).key("Enter")
+    d.click_on(tag).at(1200).key("Enter")
     d.app.editor.frames.open_list()
     d.app.frame()
     return d
@@ -1045,40 +1016,28 @@ def test_a_click_on_a_backdrops_square_chooses_it_for_that_gif_alone():
 
 
 def test_a_backdrop_is_saved_with_the_deck_and_only_when_it_is_not_the_checkerboard():
-    import json
-    import zipfile
-    from pixeldeck.doc import pdeck
     d = listing_frames().key("b", "b", "Esc", "Esc")
     deck = d.session.base
     assert pdeck.loads(pdeck.dumps(deck)) == deck
-    with zipfile.ZipFile(io.BytesIO(pdeck.dumps(deck))) as z:
-        objs = [o for s in json.loads(z.read("deck.json"))["slides"] for o in s["objects"] if o["type"] == "gif"]
+    objs = [o for s in deck_json(pdeck.dumps(deck))["slides"] for o in s["objects"] if o["type"] == "gif"]
     assert sorted(o.get("backdrop", "-") for o in objs).count("white") == 1
     assert all(o.get("backdrop") in (None, "white") for o in objs)
 
 
 def test_a_backdrop_the_program_does_not_know_is_read_as_the_checkerboard():
-    import json
-    import zipfile
-    from pixeldeck.doc import pdeck
     deck = Driver().open_sample(6).session.base
-    src = zipfile.ZipFile(io.BytesIO(pdeck.dumps(deck)))
-    doc = json.loads(src.read("deck.json"))
-    for s in doc["slides"]:
-        for o in s["objects"]:
-            if o["type"] in ("gif", "bitmap"):
-                o["backdrop"] = "plaid"
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w") as z:
-        for name in src.namelist():
-            z.writestr(name, json.dumps(doc) if name == "deck.json" else src.read(name))
-    read = pdeck.loads(out.getvalue())
+
+    def plaid(raw):
+        for s in raw["slides"]:
+            for o in s["objects"]:
+                if o["type"] in ("gif", "bitmap"):
+                    o["backdrop"] = "plaid"
+    read = pdeck.loads(with_deck_json(pdeck.dumps(deck), plaid))
     pics = [o for s in read.slides for o in s.objects if o.TYPE in ("gif", "bitmap")]
     assert pics and all(o.backdrop == "checker" for o in pics)
 
 
 def test_a_bitmap_given_frames_and_a_gif_left_with_one_keep_their_backdrop():
-    from dataclasses import replace
     from pixeldeck.doc.objects import Bitmap
     from pixeldeck.doc.objects.frame import GifFrame, as_gif
     pic = replace(Bitmap.from_image(Image(2, 2, bytes(16)), 0, 0), backdrop="white")

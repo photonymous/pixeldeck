@@ -305,7 +305,7 @@ class FileOps:
         self.push(dialog)
 
     # -- pictures -----------------------------------------------------------------------------
-    def read_picture(self, path: str, cover: bool = False):
+    def read_picture(self, path: str):
         """The picture in this file, for a slide's background: an Asset for
         a PNG or GIF, as it is; for a JPEG, a `jpeg.Jpeg`: exactly a slide's
         worth of it, which covers the slide, about its middle, which the
@@ -316,7 +316,7 @@ class FileOps:
         try:
             data = self.fs.read(path)
             if jpeg.is_jpeg(data):
-                return jpeg.Jpeg(data, (W, H), cover)
+                return jpeg.Jpeg(data, (W, H))
             asset = Asset(data, self.base(path))
             asset.decode()
             return asset
@@ -499,7 +499,7 @@ class FileOps:
         """The file list for a background picture. On a slide whose picture
         came from a file that is still there, it starts at that file."""
         def picked(path):
-            got = self.read_picture(path, cover=True)
+            got = self.read_picture(path)
             if got is None:
                 return
             dialog.close()

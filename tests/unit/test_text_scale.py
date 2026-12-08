@@ -217,8 +217,7 @@ def test_the_cursor_takes_its_cells_from_the_scale_whatever_it_is():
 
 
 def test_the_text_style_box_sets_soft_or_hard_as_one_step_and_the_next_text_follows():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("wide"))
+    d = Driver().open_sample(3).click_on("wide")
     before = d.obj("wide")
     d.key("Alt+o", "s", "p", "Left")
     assert d.session.slide.find(before.id).smooth                  # shown at once
@@ -229,17 +228,15 @@ def test_the_text_style_box_sets_soft_or_hard_as_one_step_and_the_next_text_foll
 
 
 def test_ctrl_shift_arrows_take_a_text_below_1_and_back():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("wide"))                                    # WIDE, 4x1
+    d = Driver().open_sample(3).click_on("wide")                                    # WIDE, 4x1
     d.key("Ctrl+Shift+Down")
-    assert d.obj("wide").sy == 0.5 and d.app.editor.readout().endswith("4x1/2")
+    assert d.obj("wide").sy == 0.5 and d.app.editor.status.text().endswith("4x1/2")
     d.key("Ctrl+Shift+Up")
     assert d.obj("wide").sy == 1
 
 
 def test_a_hard_text_dragged_smaller_snaps_to_a_half():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("wide"))                                    # WIDE, 4x1
+    d = Driver().open_sample(3).click_on("wide")                                    # WIDE, 4x1
     x, y, w, h = d.obj("wide").box()
     d.drag((x + w - 1, y + h - 1), (x + w - 1, y + h // 2 - 1))
     t = d.obj("wide")

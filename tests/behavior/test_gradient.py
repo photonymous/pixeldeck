@@ -4,9 +4,6 @@ rectangle, circle or closed polygon."""
 
 from __future__ import annotations
 
-import io
-import json
-import zipfile
 from dataclasses import replace
 
 from pixeldeck.doc import pdeck
@@ -18,6 +15,7 @@ from pixeldeck.pixels.patterns import Gradient, Ramp
 from pixeldeck.pixels.surface import Surface
 
 from devtools.driver import Driver
+from tests.decks import deck_json
 
 RED, BLUE = (200, 0, 0, 255), (0, 0, 200, 255)
 
@@ -89,7 +87,7 @@ def interior_box(d) -> GradientPicker:
 def test_interior_gradient_sets_a_gradient_on_the_selected_shape_as_one_step():
     d = Driver().open_sample(4)
     before = d.obj("rect")
-    d.click(*d.pixel_of("rect"))
+    d.click_on("rect")
     p = interior_box(d)
     assert p.colors[0] == before.style.fill
     d.key("Down", "Right")                                     # the second color: a swatch color
@@ -103,7 +101,7 @@ def test_interior_gradient_sets_a_gradient_on_the_selected_shape_as_one_step():
 def test_the_slide_shows_the_gradient_as_soon_as_the_box_opens():
     d = Driver().open_sample(4)
     before = d.obj("rect")
-    d.click(*d.pixel_of("rect"))
+    d.click_on("rect")
     interior_box(d)
     shown = d.session.slide.find(before.id).style.gradient
     assert shown is not None and d.obj("rect") == before          # shown, not kept yet
@@ -116,8 +114,7 @@ def test_the_slide_shows_the_gradient_as_soon_as_the_box_opens():
 
 
 def test_color_or_dither_replace_an_interior_gradient():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     interior_box(d)
     d.key("Enter")
     assert d.obj("rect").style.gradient is not None
@@ -130,8 +127,7 @@ def test_color_or_dither_replace_an_interior_gradient():
 
 
 def test_an_outline_change_keeps_an_interior_gradient():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     interior_box(d)
     d.key("Enter")
     ramp = d.obj("rect").style.gradient
@@ -150,8 +146,7 @@ def test_with_a_drawing_tool_the_box_sets_the_gradient_of_the_next_shape():
 
 
 def test_the_next_shape_takes_the_gradient_of_the_last_shape_styled():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     interior_box(d)
     d.key("Enter")
     ramp = d.obj("rect").style.gradient
@@ -160,8 +155,7 @@ def test_the_next_shape_takes_the_gradient_of_the_last_shape_styled():
 
 
 def test_rotating_or_flipping_a_shape_rotates_or_flips_its_gradient():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     interior_box(d)
     d.key("End", "Up", "Right", "Enter")                       # 285: down and a little right
     angle = lambda: d.session.selected()[0].style.gradient.angle
@@ -197,13 +191,12 @@ def test_a_group_takes_the_gradient_in_its_shapes():
 
 
 def test_an_interior_gradient_is_saved_and_read_back():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     interior_box(d)
     d.key("End", "Space", "Right", "Space", "Enter")           # Dither unchecked, Smooth checked
     data = pdeck.dumps(d.session.deck)
     assert pdeck.loads(data) == d.session.deck
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
+    raw = deck_json(data)
     assert raw["format"] == pdeck.FORMAT >= 3
     styles = [o["style"] for s in raw["slides"] for o in s["objects"] if "style" in o]
     assert sum("gradient" in st for st in styles) == 1          # written only where it is set

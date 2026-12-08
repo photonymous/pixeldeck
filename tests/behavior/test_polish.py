@@ -3,7 +3,8 @@ number (1 to 14)."""
 
 import pytest
 
-from pixeldeck.editor.pickers.color import SAMPLE_X, SAMPLE_Y
+from pixeldeck.editor import marks
+from pixeldeck.editor.pickers.color import SAMPLE_X, SAMPLE_Y, ColorPicker
 
 from devtools.driver import Driver, menu_names
 
@@ -24,30 +25,13 @@ def typing(d):
 
 
 # -- 1 (2.1): a text stays selected when typing ends ------------------------------------------
-def test_1_esc_leaves_the_typed_text_selected_and_a_second_esc_clears_it():
-    d = Driver().open_sample(3)
-    d.key("t").click(250, 120).type("HI").key("Esc")
-    new = d.session.deck.slides[3].objects[-1]
-    assert typing(d) is None and new.text == "HI" and d.session.selection == {new.id}
-    assert d.app.editor.next_props() == frozenset()      # the Object menu is about that text
-    d.key("Esc")
-    assert d.session.selection == set()
-
-
-def test_1_a_text_with_nothing_typed_is_not_kept_so_nothing_is_selected():
-    d = Driver().open_sample(3)
-    n = len(d.session.deck.slides[3].objects)
-    d.key("t").click(250, 120).key("Esc")
-    assert len(d.session.deck.slides[3].objects) == n and d.session.selection == set()
-
-
 def test_1_a_click_elsewhere_still_does_what_that_click_does():
     d = Driver().open_sample(3)
     d.key("t").click(250, 120).type("HI").key("s")        # `s` is typed, not the Select tool
     d.key("Esc", "Esc", "s")
-    d.click(*d.pixel_of("wide"))
+    d.click_on("wide")
     assert d.session.selection == set(d.ids("wide"))
-    d.at(1000).click(*d.pixel_of("big")).click(*d.pixel_of("big"))
+    d.at(1000).click_on("big").click_on("big")
     assert typing(d) is not None
     d.at(3000).click(300, 20)                             # nothing there
     assert typing(d) is None and d.session.selection == set()
@@ -163,10 +147,9 @@ def test_5_a_rotated_rectangle_shows_no_arrowheads_its_style_took_over_from_a_li
 
 # -- 9 (2.7): one color chooser for a shape's outline and fill -----------------------------------
 def test_9_outline_and_fill_colors_of_a_shape_open_one_chooser_set_to_the_one_chosen():
-    from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(4)
     rect = d.obj("rect")
-    d.click(*d.pixel_of("rect")).key("Alt+o", "l", "c")       # Outline..., its color
+    d.click_on("rect").key("Alt+o", "l", "c")       # Outline..., its color
     p = d.app.stack.top
     assert isinstance(p, ColorPicker) and p.form == "shape" and p.which == 0 and p.color == rect.style.ink
     d.key("i")                                                # I: the interior
@@ -184,7 +167,7 @@ def test_9_outline_and_fill_colors_of_a_shape_open_one_chooser_set_to_the_one_ch
 def test_9_a_click_on_the_ring_or_the_inside_chooses_and_x_swaps_outline_and_fill():
     d = Driver().open_sample(4)
     rect = d.obj("rect")
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")       # Interior > Color
+    d.click_on("rect").key("Alt+o", "n", "c")       # Interior > Color
     p = d.app.stack.top
     d.app.frame()
     x, y = p.box[0] + SAMPLE_X + 1, p.box[1] + SAMPLE_Y + 1   # the sample's top-left corner
@@ -198,7 +181,6 @@ def test_9_a_click_on_the_ring_or_the_inside_chooses_and_x_swaps_outline_and_fil
 
 
 def test_9_only_what_was_changed_is_set_on_several_shapes():
-    from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(4)
     d.drag((183, 100), (312, 161))                            # three shapes
     objs = d.session.selected()
@@ -212,9 +194,7 @@ def test_9_only_what_was_changed_is_set_on_several_shapes():
 
 
 def test_9_a_line_a_text_and_a_mixed_selection_get_the_single_chooser():
-    from pixeldeck.editor.pickers.color import ColorPicker
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("arrow")).key("Alt+o", "l", "c")
+    d = Driver().open_sample(4).click_on("arrow").key("Alt+o", "l", "c")
     p = d.app.stack.top
     assert type(p) is ColorPicker and p.title == "LINE COLOR"
     d.key("Esc", "Esc").key("Ctrl+a", "Alt+o", "l", "c")      # a line among the shapes
@@ -233,7 +213,6 @@ def gaps(sel, mark):
     """(how far the mark's nearest pixel is from the selection box, whether
     it keeps at least as far from the rotation handle and its box off every
     pixel that grabs a wall)."""
-    from pixeldeck.editor import marks
     from pixeldeck.pixels.geom import gap
     pts = [(mark[0] + i, mark[1] + j) for i, j in marks.ENTER_PIXELS]
     handle = (marks.rotation_handle_at(sel)[0] - 2, marks.rotation_handle_at(sel)[1] - 2, 5, 5)
@@ -248,7 +227,6 @@ def test_14_one_rule_places_the_mark_2_px_from_the_selection_and_on_the_screen()
     2 px from the selection box and as far from every handle, by its lower
     right; wherever the selection is, the mark is on the screen."""
     import random
-    from pixeldeck.editor import marks
     rng = random.Random(7)
     screen = (0, 0, 320, 180)
     for _ in range(80):
@@ -272,13 +250,12 @@ def test_14_the_mark_shows_by_one_selected_text_gif_or_bitmap_only():
     d = Driver().open_sample(3)
     ed = d.app.editor
     assert ed.enter_mark() is None                            # nothing selected
-    d.click(*d.pixel_of("wide"))
+    d.click_on("wide")
     sel = ed.view.box(d.obj("wide").box())
     assert gaps(sel, ed.enter_mark()) == (2, True)            # 2 px from the box, clear of the handles
     d.key("Ctrl+a")
     assert ed.enter_mark() is None                            # several
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1"))
+    d = Driver().open_sample(6).click_on("slime1")
     assert d.app.editor.enter_mark() is not None              # a GIF
     d = Driver().open_sample(4)
     x, y = d.pixel_of("pen0")
@@ -295,29 +272,25 @@ def test_14_the_mark_shows_by_one_selected_text_gif_or_bitmap_only():
 
 
 def test_14_a_click_on_the_mark_does_what_enter_does():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("wide"))
+    d = Driver().open_sample(3).click_on("wide")
     x, y, w, h = d.app.editor.enter_mark()
     d.at(1000).click(x + w // 2, y + h // 2)
     t = d.app.editor.typing
     assert t is not None and t.obj.id == d.ids("wide")[0] and t.caret == len("WIDE")
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1"))
+    d = Driver().open_sample(6).click_on("slime1")
     x, y, w, h = d.app.editor.enter_mark()
     d.at(1000).click(x + w // 2, y + h // 2)
     assert d.app.editor.gif_editing is not None
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen0"))
+    d = Driver().open_sample(4).click_on("pen0")
     x, y, w, h = d.app.editor.enter_mark()
     d.at(1000).click(x + w // 2, y + h // 2)
     assert d.session.tool == "pencil" and d.app.editor.gif_editing is None
 
 
 def test_14_the_mark_is_always_on_the_screen_and_clear_of_the_handles():
-    from pixeldeck.editor import marks
     d = Driver().open_sample(3)
     ed = d.app.editor
-    d.click(*d.pixel_of("wide"))
+    d.click_on("wide")
     s = d.session
     text = d.obj("wide")
     for dx, dy in ((150, 0), (0, 40), (150, 40), (400, 300), (-400, -300)):

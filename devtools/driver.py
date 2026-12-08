@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import replace
 from typing import Dict, Iterable, List, Optional
 
 from pixeldeck.app.app import App
@@ -20,7 +19,7 @@ from pixeldeck.editor import marks
 from pixeldeck.pixels.events import RELEASED, Key, KeyUp, Leave, MouseDown, MouseMove, MouseUp, Wheel
 from pixeldeck.pixels.surface import Surface
 from pixeldeck.platform.headless import Headless
-from pixeldeck.ui.menu import park_point
+from pixeldeck.ui.menu import MenuChain, park_point
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(ROOT, "tests", "fixtures")     # the sample deck, and what it holds
@@ -151,13 +150,38 @@ class Driver:
     def obj(self, tag: str):
         return self.app.session.deck.slides[self.app.session.slide_no].find(self.ids(tag)[0])
 
+    @property
+    def top(self):
+        """The top layer of the program's stack."""
+        return self.app.stack.top
+
+    @property
+    def top_name(self) -> str:
+        """The class name of the top layer."""
+        return type(self.top).__name__
+
+    def opened(self):
+        """Draws one frame, so that the top layer has its place, and returns
+        the top layer."""
+        self.app.frame()
+        return self.top
+
+    def box(self):
+        """The box of the top layer, after one frame is drawn."""
+        return self.opened().box
+
+    def move_in_box(self, dx: int, dy: int) -> "Driver":
+        """Moves the pointer to (dx, dy) relative to the top-left corner of
+        the top layer's box."""
+        x, y = self.box()[:2]
+        return self.move(x + dx, y + dy)
+
     def style_of(self, tag: str, slide: int):
         deck, tags = sample_deck()
         return deck.slides[slide].find(tags[slide][tag][0]).style
 
-    def pixel_of(self, tag: str):
-        """A pixel where clicking hits the tagged object."""
-        obj = self.obj(tag)
+    def pixel_on(self, obj):
+        """A pixel where clicking hits this object."""
         x, y, w, h = obj.box()
         cx, cy = x + w // 2, y + h // 2
         hit = self.app.editor.hit(cx, cy) if w > 0 and h > 0 else None   # the nearest of all, and nearly always it
@@ -169,7 +193,15 @@ class Driver:
             hit = self.app.editor.hit(px, py)
             if hit is not None and hit.id == obj.id:
                 return px, py
-        raise AssertionError(f"no pixel of {tag} can be clicked")
+        raise AssertionError(f"no pixel of object {obj.id} can be clicked")
+
+    def pixel_of(self, tag: str):
+        """A pixel where clicking hits the tagged object."""
+        return self.pixel_on(self.obj(tag))
+
+    def click_on(self, tag: str, **kw) -> "Driver":
+        """Clicks a pixel where the click hits the tagged object."""
+        return self.click(*self.pixel_of(tag), **kw)
 
     # -- time --------------------------------------------------------------------------
     def at(self, ms: int) -> "Driver":
@@ -178,12 +210,12 @@ class Driver:
         return self
 
     # -- keys ----------------------------------------------------------------------------
-    def key(self, *names: str) -> "Driver":
+    def key(self, *names: str, times: int = 1) -> "Driver":
         """Press keys: 'Alt+f', 'Ctrl+s', 'Shift+F5', 'Down', '?'. An Alt chord
         presses Alt, the key, and releases Alt, as a keyboard does; 'Alt' on
         its own is pressed and released. Keys pressed while Alt is held (see
-        `hold`) carry it."""
-        for name in names:
+        `hold`) carry it. `times` presses the keys that many times."""
+        for name in names * times:
             mods = set(self.held)
             parts = name.split("+") if len(name) > 1 and "+" in name[1:] else [name]
             if len(name) > 2 and name.endswith("++"):          # 'Ctrl++': Ctrl with +
@@ -267,6 +299,16 @@ class Driver:
             self.up(*b)
         return self
 
+    def stroke(self, points, release: bool = False) -> "Driver":
+        """Presses at the first point and moves through the other points.
+        With `release`, it releases the button at the last point."""
+        self.down(*points[0])
+        for p in points[1:]:
+            self.move(*p)
+        if release:
+            self.up(*points[-1])
+        return self
+
     def wheel(self, x: int, y: int, dy: int, times: int = 1) -> "Driver":
         for _ in range(times):
             self.app.handle(Wheel(x, y, dy))
@@ -277,15 +319,20 @@ class Driver:
         return self
 
     # -- menus -----------------------------------------------------------------------------
-    def point_at(self, label: str) -> "Driver":
-        """Rest the pointer on the open menu row with this label."""
-        self.app.frame()                       # lays the menus out
-        chain = self.app.stack.top
+    def row_point(self, label: str):
+        """The point where a pointer rests on the open menu row with this
+        label, after one frame lays the menus out."""
+        self.app.frame()
+        chain = self.app.stack.find(MenuChain)
         for level in reversed(chain.levels):
             for n, item in enumerate(level.items):
                 if item is not None and item.plain == label and n in level.rows:
-                    return self.move(*park_point(level.rows, level.items, n))
+                    return park_point(level.rows, level.items, n)
         raise AssertionError(f"no open menu row {label!r}")
+
+    def point_at(self, label: str) -> "Driver":
+        """Rest the pointer on the open menu row with this label."""
+        return self.move(*self.row_point(label))
 
     def explain_selected(self) -> "Driver":
         """`?`, then a click with the help pointer in the middle of the first

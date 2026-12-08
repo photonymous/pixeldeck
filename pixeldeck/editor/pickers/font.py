@@ -12,7 +12,7 @@ from ...pixels import font as fonts
 from ...pixels.events import Key
 from ...pixels.geom import clamp
 from ...ui import theme as T
-from ...ui.boxtext import BODY, OK_LINE, PAD, box_foot, box_panel, fit_moved, font, foot_h, text_w
+from ...ui.boxtext import BODY, OK_LINE, PAD, box_foot, box_panel, font, foot_h, text_w
 from ...ui.listview import ListView
 from .base import Picker
 
@@ -148,13 +148,11 @@ class FontPicker(Picker):
     def size(self):
         return FONT_PICKER
 
-    def paint(self, c, x: int, y: int):
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         """Each font's name in that font, its key before it and its cell
         after it, from the first the list is scrolled to."""
         current, sx, sy, bar = self.font, self.sx, self.sy, self.bar
         first = bar.first = min(bar.first, font_pages()[-1])     # never past where the last page starts
-        w, h = self.size()
-        x, y = fit_moved(x, y, w, h)
         box_panel(c, x, y, w, h, "FONT", head=[("Ctrl+Shift+arrows", f"scale {scale_label(sx)}x{scale_label(sy)}")])
         list_top, list_bottom = y + LIST_TOP, y + LIST_BOTTOM
         keys = fonts.keys()
@@ -195,4 +193,3 @@ class FontPicker(Picker):
         bar.fit(shown, len(keys))
         bar.draw(c, x + w - 5, list_top, list_bottom - list_top)
         box_foot(c, x, y, w, h, KEYS)
-        return (x, y, w, h)

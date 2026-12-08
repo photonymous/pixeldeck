@@ -56,8 +56,7 @@ def test_a_word_too_long_for_a_line_is_broken_and_paragraphs_keep_apart():
 def test_a_long_file_name_stops_short_of_its_note_and_stays_in_the_list():
     d = long_names()
     d.key("Ctrl+o").type("d").key("Enter")
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     d.type("q")
     assert p.current() == LONG + ".pdeck"
     assert outside(d, p.box) == 0
@@ -66,8 +65,7 @@ def test_a_long_file_name_stops_short_of_its_note_and_stays_in_the_list():
 def test_a_long_folder_path_in_the_heading_keeps_its_end_and_the_title():
     d = long_names()
     d.key("Ctrl+o").type("d").key("Enter").type("a").key("Enter")
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     assert p.folder == FOLDER and outside(d, p.box) == 0
     x, y, w, h = p.box
     title = [(px, py) for py in range(y + 1, y + 7) for px in range(x + 4, x + 4 + text_w("OPEN DECK"))]
@@ -82,8 +80,7 @@ def test_a_long_folder_path_in_the_heading_keeps_its_end_and_the_title():
 def test_a_name_longer_than_its_field_shows_where_the_cursor_is():
     d = long_names().open_sample(4)
     d.key("Alt+f", "a").type("-" + "long" * 12)
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     short = long_names().open_sample(4)
     short.key("Alt+f", "a").type("-2")
     assert outside(d, p.box, short) == 0
@@ -100,8 +97,7 @@ def test_a_long_slide_title_stops_short_of_its_transition():
     title = slide.find(slide.title_id)
     d.open(deck.with_slide(0, slide.replace_obj(replace(title, text="A title that goes on for much longer than the list is wide"))), 0)
     d.key("Tab")
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     x, y, w, h = p.rows[0]
     c = d.app.frame()
     note_w = text_w(deck.slides[0].transition)
@@ -112,8 +108,7 @@ def test_a_long_slide_title_stops_short_of_its_transition():
 def test_a_question_about_a_long_file_name_keeps_it_in_the_box():
     d = Driver().open_sample(4, modified=True, path=f"{DECKS}/{'x' * 60}.pdeck")
     d.key("Ctrl+n")
-    d.app.frame()
-    box = d.app.stack.top.box
+    box = d.box()
     short = Driver().open_sample(4, modified=True)
     short.key("Ctrl+n")
     assert outside(d, box, short) == 0 and box[0] > 0 and box[0] + box[2] < 320

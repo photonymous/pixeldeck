@@ -21,7 +21,7 @@ from ..pixels.geom import clamp, inside
 from ..pixels.surface import H, W
 from ..ui import theme as T
 from ..ui.boxtext import (BODY, CHAR_W, FIELD_H, PAD, ROW_H, Grayed, ScrollBar, box_foot, box_panel,
-                          fit_hints, fit_moved, font, foot_h, label)
+                          fit_hints, font, foot_h, label)
 from ..ui.layers import caret_on
 from ..ui.parts import Radios
 from .dialogs.message import note
@@ -200,10 +200,8 @@ class QrBox(TextEdit, Picker):
     def size(self):
         return BOX_W, BODY + AREA_H + 2 * FIELD_H + 2 + foot_h([()])
 
-    def paint(self, c, x: int, y: int):
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         """The text area, the bytes used, the level and the keys."""
-        w, h = self.size()
-        x, y = fit_moved(x, y, w, h)
         box_panel(c, x, y, w, h, self.title)
         self.paint_area(c, x + PAD, y + BODY)
         n = len(self.text.encode("utf-8"))
@@ -216,7 +214,6 @@ class QrBox(TextEdit, Picker):
         keys = [ok, ("←→", "level")] if self.on_levels else [Grayed(ok)]       # Enter types a new line here
         keys += [("Tab", "next"), ("Esc", "cancel")]
         box_foot(c, x, y, w, h, [fit_hints(keys, [], w - 2 * PAD)])
-        return (x, y, w, h)
 
     def paint_area(self, c, ax: int, ay: int) -> None:
         """The lines, the selected characters marked and the block cursor."""

@@ -6,6 +6,7 @@ import random
 import pytest
 
 from pixeldeck.doc.objects.bitmap import Bitmap
+from pixeldeck.pixels import fewcolors
 from pixeldeck.pixels.resample import LINEAR, NEAREST, resample
 from pixeldeck.pixels.rotate import mirrored, quarter_rotated, rotate_image, rotate_point
 from pixeldeck.pixels.surface import Image, Surface
@@ -160,6 +161,7 @@ def test_mirrored_it_is_the_mirror_image_rotated():
 def test_a_rotated_picture_is_drawn_the_same_wherever_it_stands():
     for interp in (NEAREST, LINEAR):
         home = Bitmap(0, 0, 12, 8, 6, 4, noisy(6, 4).data, 1, 45, False, interp)
+        assert home.moved(101, 57).at_home() == (home, 101, 57)          # drawn once at home, then moved
         a, b = Surface(), Surface()
         home.moved(101, 57).raster().apply(a)
         home.raster().moved(101, 57).apply(b)
@@ -175,7 +177,6 @@ def quarters(w, h):
 
 
 def test_few_colors_made_smaller_and_rotated_take_the_most_central_color_of_what_each_pixel_covers():
-    from pixeldeck.pixels import fewcolors
     img = quarters(40, 40)
     own = set(pixels(img))
     out, x, y = fewcolors.transformed(img, 20, 20, 30)
@@ -189,7 +190,6 @@ def test_few_colors_made_smaller_and_rotated_take_the_most_central_color_of_what
 
 
 def test_few_colors_keep_the_color_most_of_a_pixel_covers_where_nearest_would_take_whichever_is_under_it():
-    from pixeldeck.pixels import fewcolors
     stripes = Image(30, 30, b"".join(bytes((255, 255, 255, 255) if y % 3 == 0 else (0, 0, 0, 255))
                                      for y in range(30) for _x in range(30)))
     voted = pixels(fewcolors.transformed(stripes, 30, 10, 20)[0])
@@ -200,7 +200,6 @@ def test_few_colors_keep_the_color_most_of_a_pixel_covers_where_nearest_would_ta
 
 
 def test_few_colors_no_smaller_take_the_pixel_under_each_center_and_upright_are_resized():
-    from pixeldeck.pixels import fewcolors
     img = quarters(12, 8)
     for w, h, angle in ((12, 8, 30), (24, 16, 30), (24, 8, 77)):
         assert fewcolors.transformed(img, w, h, angle) == transformed(img, w, h, angle)
@@ -209,7 +208,6 @@ def test_few_colors_no_smaller_take_the_pixel_under_each_center_and_upright_are_
 
 
 def test_few_colors_shown_much_smaller_pass_over_no_pixel():
-    from pixeldeck.pixels import fewcolors
     img = quarters(80, 80)
     out, _x, _y = fewcolors.transformed(img, 8, 8, 25)
     assert set(pixels(out)) == set(pixels(img)) | {bytes(4)}

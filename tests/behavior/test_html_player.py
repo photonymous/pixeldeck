@@ -15,7 +15,9 @@ from dataclasses import replace
 
 import pytest
 
-from pixeldeck.doc.deck import TRANSITION_NAMES, Deck
+from pixeldeck.doc.deck import TRANSITION_NAMES, Deck, Slide
+from pixeldeck.doc.objects import Gif
+from pixeldeck.doc.objects.gif import Frames
 from pixeldeck.pixels import png
 from pixeldeck.pixels import scale as scaling
 from pixeldeck.pixels.events import Key, MouseDown
@@ -110,9 +112,6 @@ def moving_run(frames_in_transition=True):
 def split_gif():
     """(deck, its data, steps): a GIF too tall for one picture of all its
     frames, so the page holds it as two, looked at in every frame."""
-    from pixeldeck.doc.objects import Gif
-    from pixeldeck.doc.objects.gif import Frames
-    from pixeldeck.doc.deck import Slide
     n, h = 50, 180
     cels = tuple(bytes((k * 5, 255 - k * 5, k % 7 * 30, 255)) * (4 * h) for k in range(n))
     deck = Deck((Slide((Gif(3, 0, 4, h, edited=Frames(4, h, cels, (40,) * n), id=1),)),))
@@ -150,9 +149,6 @@ def one_slide():
     """(deck, its data, steps): a deck that has only one slide, with a GIF
     that plays once immediately and a GIF that starts on a click. Every key
     and button that would change slides restarts the slide."""
-    from pixeldeck.doc.objects import Gif
-    from pixeldeck.doc.objects.gif import Frames
-    from pixeldeck.doc.deck import Slide
     cels = tuple(bytes((k * 40, 255 - k * 40, 9, 255)) * 64 for k in range(4))
     deck = Deck((Slide((Gif(10, 10, 8, 8, edited=Frames(8, 8, cels, (90,) * 4), mode="once", id=1),
                         Gif(30, 10, 8, 8, edited=Frames(8, 8, cels, (70,) * 4), start=1, id=2)),

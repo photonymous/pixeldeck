@@ -3,6 +3,8 @@ and anywhere), Shift adding and Ctrl taking away, and what is done with the
 pixels chosen (copy, clear, fill, lift, rotate), always within the one picture
 edited in place: a bitmap or a GIF's frame, the same way."""
 
+from dataclasses import replace
+
 import pytest
 
 from pixeldeck.doc.objects import Bitmap
@@ -13,6 +15,7 @@ from pixeldeck.pixels.surface import Image
 from pixeldeck.ui.widgets import HELP
 
 from devtools.driver import Driver
+from tests.golden.scenarios import landscape
 
 RED, BLUE, CLEAR = b"\xff\x00\x00\xff", b"\x00\x00\xff\xff", bytes(4)
 AT = (40, 40)
@@ -294,13 +297,12 @@ def test_it_needs_a_bitmap_gif_or_photo_selected_as_fill_does():
 
 
 def test_a_selection_started_on_another_bitmap_works_in_that_one_so_del_clears_at_once():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen0"))
+    d = Driver().open_sample(4).click_on("pen0")
     x, y = d.pixel_of("pen2")
     d.key("u").click(x, y)                                      # by color, on the coral stroke
     assert [o.id for o in d.session.selected()] == d.ids("pen2")
     assert d.app.editor.sketching.id == d.ids("pen2")[0]        # edited in place at once
-    assert d.app.editor.hint() == [("Ctrl+Shift+drag", "move outline"), ("C", "color"), HELP]
+    assert d.app.editor.status.hint() == [("Ctrl+Shift+drag", "move outline"), ("C", "color"), HELP]
     d.key("Del")
     assert d.app.stack.top is d.app.editor                      # no message: cleared
     assert d.obj("pen2").image().pixel(x - d.obj("pen2").x, y - d.obj("pen2").y)[3] == 0
@@ -309,8 +311,7 @@ def test_a_selection_started_on_another_bitmap_works_in_that_one_so_del_clears_a
 
 
 def test_a_selection_started_elsewhere_or_added_to_leaves_what_is_selected():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))
+    d = Driver().open_sample(4).click_on("pen2")
     held = d.session.selection
     d.key("q").drag((200, 20), (230, 40))                       # on the circle: no bitmap there
     assert d.session.selection == held
@@ -323,7 +324,6 @@ def test_a_selection_started_elsewhere_or_added_to_leaves_what_is_selected():
 
 
 def test_with_a_photo_it_asks_to_convert_it_first_as_the_pencil_does():
-    from tests.golden.scenarios import landscape
     d = Driver().open_sample(4)
     d.app.editor.files.import_photo(landscape())
     d.key("6", "Enter")                                         # kept, and still selected
@@ -340,7 +340,6 @@ def test_with_a_photo_it_asks_to_convert_it_first_as_the_pencil_does():
 
 @pytest.mark.commit                 # 40 ms or more, run on its own: it dithers a photo and fills a region
 def test_undo_back_past_the_convert_makes_it_a_photo_again_with_select_on():
-    from tests.golden.scenarios import landscape
     d = Driver().open_sample(4)
     d.app.editor.files.import_photo(landscape())
     d.key("6", "Enter")
@@ -352,7 +351,7 @@ def test_undo_back_past_the_convert_makes_it_a_photo_again_with_select_on():
     assert d.session.selected()[0].KIND == "BITMAP" and region(d) is None
     d.key("Ctrl+z")                                             # a photo again: nothing to select pixels in
     assert d.session.selected()[0].KIND == "PHOTO" and d.session.tool == "select"
-    assert type(d.app.stack.top).__name__ == "Editor"
+    assert d.top_name == "Editor"
     d.key("Ctrl+y", "Ctrl+y")                                   # a bitmap again, with the pixels deleted
     assert d.session.selected()[0].KIND == "BITMAP"
 
@@ -361,28 +360,26 @@ def test_the_readout_is_about_the_selected_pixels_while_there_are_some():
     d = Driver().open_sample(4)
     x, y = d.pixel_of("pen2")
     d.click(x, y).key("u").click(x, y)
-    assert d.app.editor.readout() == "COLOR 135x17"             # not BITMAP 135x17
+    assert d.app.editor.status.text() == "COLOR 135x17"             # not BITMAP 135x17
     d.key("Esc")
-    assert d.app.editor.readout().startswith("BITMAP")
+    assert d.app.editor.status.text().startswith("BITMAP")
 
 
 def test_in_hand_with_nothing_chosen_the_hint_says_what_shift_and_ctrl_do():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))
+    d = Driver().open_sample(4).click_on("pen2")
     for key in "qoua":
         d.key(key)
-        assert d.app.editor.hint() == [("Shift", "add"), ("Ctrl/Rt.clk.", "remove"), HELP]
+        assert d.app.editor.status.hint() == [("Shift", "add"), ("Ctrl/Rt.clk.", "remove"), HELP]
 
 
 def test_the_readout_moved_by_the_hint_line_goes_home_while_a_menu_is_open():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2")).key("q")
+    d = Driver().open_sample(4).click_on("pen2").key("q")
     ed = d.app.editor
-    assert ed.status_corner()[0] == "ne"                          # the hint line has the bottom row
+    assert ed.status.corner()[0] == "ne"                          # the hint line has the bottom row
     d.key("Alt+t")
-    assert ed.status_corner()[0] == "se"                          # no hint under the menu: home again
+    assert ed.status.corner()[0] == "se"                          # no hint under the menu: home again
     d.key("Esc", "Esc")
-    assert ed.status_corner()[0] == "ne"
+    assert ed.status.corner()[0] == "ne"
 
 
 def test_selected_pixels_go_when_another_slide_is_shown():
@@ -446,7 +443,6 @@ def test_c_without_pixels_chosen_opens_the_drawing_colors():
 
 
 def test_a_stretched_bitmap_is_shown_upright_and_filled_in_its_own_pixels():
-    from dataclasses import replace
     d = with_picture()
     s = d.session
     big = replace(picture(d), w=16, h=16)                         # twice its own size on the slide
@@ -516,7 +512,7 @@ def test_floodfill_stays_in_the_pixels_chosen_and_switching_back_keeps_them():
     d.key("q")
     assert region(d).box == (41, 41, 1, 4)
     d.key("s")
-    assert d.app.editor.tools["marquee"].region is None           # another tool lets it go
+    assert d.app.editor.pixels.region is None           # another tool lets it go
 
 
 def test_the_steps_that_only_changed_what_is_chosen_end_with_the_drawing_whatever_tool_was_in_hand():
@@ -546,7 +542,7 @@ def test_esc_steps_out_a_level_at_a_time_and_enter_goes_back_in_with_the_same_to
 
 def test_a_gif_steps_out_and_back_in_as_a_bitmap_does():
     d = Driver().open_sample(6)                                   # slide 7: the slimes
-    d.click(*d.pixel_of("slime2")).key("Enter")                   # its frames edited, with the Pencil
+    d.click_on("slime2").key("Enter")                   # its frames edited, with the Pencil
     ed = d.app.editor
     assert ed.gif_editing is not None and d.session.tool == "pencil"
     d.key("f", "Esc")                                             # Floodfill, then out to the GIF
@@ -612,8 +608,12 @@ def test_the_pencil_dragging_a_wall_tells_the_hint_line_where_its_tag_is():
 def test_esc_from_typing_leaves_the_text_selected_with_the_select_tool():
     d = Driver().key("t").click(30, 30).type("Hi").key("Esc")
     assert d.app.editor.typing is None and d.session.tool == "select" and len(d.session.selection) == 1
+    assert d.session.selected()[0].text == "Hi"
+    assert d.app.editor.next_props() == frozenset()               # the Object menu is about that text
     d.key("Enter")
     assert d.app.editor.typing is not None                        # back in, typing
+    d.key("Esc", "Esc")
+    assert d.session.selection == set()                           # a second Esc clears the selection
 
 
 # -- what is selected is undone and redone, the same in a bitmap and in a GIF's frame ----------------
@@ -624,7 +624,7 @@ def steps(d):
 
 def gathered(d):
     """How the by-color shapes gathered what is selected, if they did."""
-    mq = d.app.editor.tools["marquee"]
+    mq = d.app.editor.pixels
     return (mq.recipe, mq.contiguous) if mq.recipe is not None else None
 
 
@@ -668,13 +668,13 @@ def test_by_color_each_click_that_adds_a_color_is_a_step_and_a_drag_over_many_is
     d = in_hand("bitmap").click(41, 41)                           # every red pixel
     undos = steps(d)[0]
     d.down(45, 45, shift=True).up(45, 45)                         # and every blue one
-    assert d.app.editor.readout() == "COLOR ANYWHERE 2 COLORS 8x8" and steps(d) == (undos + 1, 0)
+    assert d.app.editor.status.text() == "COLOR ANYWHERE 2 COLORS 8x8" and steps(d) == (undos + 1, 0)
     d.key("Ctrl+z")                                               # the stray color taken back
-    assert len(list(region(d).points())) == 33 and d.app.editor.readout() == "COLOR ANYWHERE 7x8"
+    assert len(list(region(d).points())) == 33 and d.app.editor.status.text() == "COLOR ANYWHERE 7x8"
     d.key("Ctrl+y")
-    assert d.app.editor.readout() == "COLOR ANYWHERE 2 COLORS 8x8"
+    assert d.app.editor.status.text() == "COLOR ANYWHERE 2 COLORS 8x8"
     d.key("Esc").drag((41, 45), (46, 45))                         # both colors in one drag: one step
-    assert d.app.editor.readout() == "COLOR ANYWHERE 2 COLORS 8x8" and steps(d) == (undos + 3, 0)
+    assert d.app.editor.status.text() == "COLOR ANYWHERE 2 COLORS 8x8" and steps(d) == (undos + 3, 0)
     d.key("Ctrl+z")
     assert region(d) is None
 
@@ -771,7 +771,6 @@ def test_put_away_the_tool_forgets_the_steps_that_only_changed_what_was_selected
 
 
 def test_esc_in_the_one_to_one_view_drops_what_is_chosen_then_steps_out_keeping_the_strokes():
-    from dataclasses import replace
     d = with_picture()
     s = d.session
     big = replace(picture(d), w=16, h=16)
@@ -891,7 +890,7 @@ def test_a_key_that_does_nothing_and_the_help_key_leave_what_is_selected(how, ke
     d.key(key)
     assert region(d) == was and steps(d) == count and d.app.editor.sketching is not None
     assert d.session.tool == "marquee"
-    assert type(d.app.stack.top).__name__ == ("HelpPointer" if "?" in key else "Editor")
+    assert d.top_name == ("HelpPointer" if "?" in key else "Editor")
 
 
 def test_a_key_that_does_nothing_leaves_lifted_pixels_in_hand_and_the_pencils_drawing():
@@ -919,7 +918,7 @@ def test_the_help_pointer_on_the_picture_explains_select_pixels(how):
     assert d.app.thing_at(46, 46)[0] == "tool.marquee"
     assert d.app.thing_at(100, 100)[0] == "region.slide"
     d.click(46, 46)
-    assert type(d.app.stack.top).__name__ == "HelpBox" and d.app.stack.top.title == "SELECT PIXELS"
+    assert d.top_name == "HelpBox" and d.app.stack.top.title == "SELECT PIXELS"
     assert region(d) is not None
     d = with_picture().key("p", "?")                              # the Pencil: the bitmap explains itself
     assert d.app.thing_at(42, 42)[0] == picture(d).HELP
@@ -935,8 +934,7 @@ def test_ctrl_shift_arrows_move_the_outline_alone_a_pixel_at_a_time_as_far_as_th
     assert d.app.editor.lifted() is None and steps(d)[0] == count + 2        # a step each
     d.key("Ctrl+z")
     assert region(d).box == (42, 41, 3, 3)
-    for _ in range(12):
-        d.key("Ctrl+Shift+Right", "Ctrl+Shift+Up")
+    d.key("Ctrl+Shift+Right", "Ctrl+Shift+Up", times=12)
     assert region(d).box == (45, 40, 3, 3)                                   # stopped at the picture's walls
     undos = steps(d)[0]
     d.key("Ctrl+Shift+Right")
@@ -961,7 +959,7 @@ def test_lifted_pixels_are_dragged_with_every_shape_the_brush_too(shape):
     assert d.session.tool == "marquee" and ed.lifted().box == (41, 41, 3, 3)
     d.key(shape).move(42, 42)
     assert ed.lifted() is not None and ed.pointer(42, 42) == "move"
-    assert ed.hint() == [("Drag", "move"), ("Enter", "place"), ("Esc", "return"), HELP]
+    assert ed.status.hint() == [("Drag", "move"), ("Enter", "place"), ("Esc", "return"), HELP]
     d.drag((42, 42), (45, 44))
     assert ed.lifted().box == (44, 43, 3, 3) and region(d).box == (44, 43, 3, 3)
     d.key("Enter")
@@ -1161,7 +1159,6 @@ def test_backspace_clears_the_pixels_chosen_as_del_does_and_deletes_a_selected_o
 def test_the_stacking_keys_reorder_the_picture_and_keep_what_is_chosen_in_it():
     d = with_picture()
     s = d.session
-    from pixeldeck.doc.objects import Bitmap
     under = Bitmap.from_image(Image(2, 2, RED * 4), 0, 0, picture(d).id + 1)
     s.commit_slide(s.current.add(under), s.selection)
     d.key("q").drag((40, 40), (43, 43))

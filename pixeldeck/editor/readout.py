@@ -70,7 +70,7 @@ class Readout:
         hints = self.ed.tool.gesture_hints(self.ed)
         for edited in (True, False):
             for hint in hints:
-                if self.ed.hint_fits(hint, edited):
+                if self.hint_fits(hint, edited):
                     return hint
         return None
 

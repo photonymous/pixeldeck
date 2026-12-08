@@ -60,14 +60,6 @@ def pasted(img, at=None):
     return d
 
 
-def box(d):
-    return d.app.stack.top
-
-
-def name(d):
-    return type(box(d)).__name__
-
-
 def shown(d):
     """What is on the slide now that is not on the sample slide: the picture, preview and all."""
     return d.session.view.slides[d.session.slide_no].objects[-1]
@@ -82,7 +74,7 @@ def test_a_picture_that_fits_of_few_colors_comes_in_as_it_is_with_no_box():
     img = screenshot(120, 80)
     d = pasted(img)
     pic = d.session.selected()[0]
-    assert name(d) == "Editor" and isinstance(pic, Bitmap) and pic.image().data == img.data
+    assert d.top_name == "Editor" and isinstance(pic, Bitmap) and pic.image().data == img.data
 
 
 def test_pixel_art_that_fits_keeps_its_blocks():
@@ -95,15 +87,15 @@ def test_pixel_art_larger_than_the_slide_comes_in_at_its_own_size_with_no_box():
     small = screenshot(80, 45)
     d = pasted(enlarged(small, 8))                         # 640x360
     pic = d.session.selected()[0]
-    assert name(d) == "Editor" and isinstance(pic, Bitmap) and pic.image().data == small.data
+    assert d.top_name == "Editor" and isinstance(pic, Bitmap) and pic.image().data == small.data
 
 
 # -- larger than the slide, of few colors ------------------------------------------------------------
 def test_a_large_picture_of_few_colors_comes_in_fitted_in_its_own_colors_as_a_bitmap():
     img = screenshot(700, 300)
     d = pasted(img)
-    b = box(d)
-    assert name(d) == "PhotoBox" and b.title == "PICTURE"
+    b = d.top
+    assert d.top_name == "PhotoBox" and b.title == "PICTURE"
     assert b.facts == "pasted 700x300, 5 colors"
     assert [s.text() for s in b.sizes] == ["fit 320x137", "1/3 233x100", "fill 320x180"]
     assert b.row == ROWS.index("size") and not b.is_gray("size") and not b.is_gray("blend")
@@ -114,7 +106,7 @@ def test_a_large_picture_of_few_colors_comes_in_fitted_in_its_own_colors_as_a_bi
     assert (pic.x, pic.y) == (0, (180 - 137) // 2)
     d.key("Enter")
     kept = d.session.selected()[0]
-    assert name(d) == "Editor" and kept == pic and d.session.tool == "select"
+    assert d.top_name == "Editor" and kept == pic and d.session.tool == "select"
     d.key("Ctrl+z")
     assert not [o for o in d.session.slide.objects if o.id == kept.id]      # one undo step
 
@@ -122,38 +114,38 @@ def test_a_large_picture_of_few_colors_comes_in_fitted_in_its_own_colors_as_a_bi
 def test_the_size_row_steps_through_fit_one_nth_and_fill_and_fill_says_what_it_trims():
     d = pasted(screenshot(700, 300))
     d.key("Right")
-    assert (shown(d).w, shown(d).h) == (233, 100) and box(d).chosen()[3] == 1
+    assert (shown(d).w, shown(d).h) == (233, 100) and d.top.chosen()[3] == 1
     d.key("Right")
     assert (shown(d).w, shown(d).h, shown(d).x, shown(d).y) == (320, 180, 0, 0)
-    assert box(d).below_text() == "fill: sides trimmed"
+    assert d.top.below_text() == "fill: sides trimmed"
     d.key("Right")                                         # no further
-    assert box(d).chosen()[3] == 2
+    assert d.top.chosen()[3] == 2
     d.key("Left", "Left", "Left")
-    assert box(d).chosen()[3] == 0
+    assert d.top.chosen()[3] == 0
     d.app.frame()
-    plus = box(d).cells[("size", 1)]
+    plus = d.top.cells[("size", 1)]
     d.click(plus[0] + 3, plus[1] + 4)
-    assert box(d).chosen()[3] == 1
+    assert d.top.chosen()[3] == 1
 
 
 def test_a_size_the_same_as_one_before_it_is_not_offered_twice():
     d = pasted(screenshot(640, 360))                       # fit, 1/2 and fill are all 320x180
-    assert [s.text() for s in box(d).sizes] == ["fit 320x180"] and box(d).is_gray("size")
-    assert box(d).row == ROWS.index("blend")               # the first row that applies
+    assert [s.text() for s in d.top.sizes] == ["fit 320x180"] and d.top.is_gray("size")
+    assert d.top.row == ROWS.index("blend")               # the first row that applies
 
 
 def test_blend_averages_it_and_the_colors_rows_then_apply_and_it_comes_in_as_a_photo():
     img = screenshot(700, 300)
     d = pasted(img)
     d.key("l")                                             # Blend's letter: to its row
-    assert box(d).row == ROWS.index("blend")
+    assert d.top.row == ROWS.index("blend")
     d.key("Space")
-    b = box(d)
+    b = d.top
     assert b.chosen()[4] is True and not b.is_gray("bits") and b.below_text() == "all colors"
     pic = shown(d)
     assert isinstance(pic, Photo) and pic.bits == FULL and colors(pic.shown_pixels()) - colors(img)   # blended
     d.key("4")
-    assert shown(d).bits == 4 and box(d).row == COLORS
+    assert shown(d).bits == 4 and d.top.row == COLORS
     d.key("Enter")
     assert isinstance(d.session.selected()[0], Photo) and d.session.selected()[0].bits == 4
 
@@ -161,14 +153,14 @@ def test_blend_averages_it_and_the_colors_rows_then_apply_and_it_comes_in_as_a_p
 def test_digits_and_auto_do_nothing_while_the_colors_rows_do_not_apply():
     d = pasted(screenshot(700, 300))
     d.key("4", "a", "+")
-    assert box(d).chosen()[:3] == (FULL, False, True) and isinstance(shown(d), Bitmap)
+    assert d.top.chosen()[:3] == (FULL, False, True) and isinstance(shown(d), Bitmap)
 
 
 def test_esc_takes_the_picture_away():
     d = pasted(screenshot(700, 300))
     deck = d.session.deck
     d.key("Right", "Esc")
-    assert d.session.deck == deck and d.session.preview is None and name(d) == "Editor"
+    assert d.session.deck == deck and d.session.preview is None and d.top_name == "Editor"
 
 
 def test_paste_here_puts_its_top_left_at_the_click():
@@ -186,7 +178,7 @@ def test_a_large_picture_see_through_only_fully_keeps_its_clear_pixels_where_the
         for x in range(w // 2):                          # the left half clear
             data[4 * (y * w + x):4 * (y * w + x) + 4] = bytes((255, 0, 255, 0))
     d = pasted(Image(w, h, bytes(data)))
-    assert box(d).facts == "pasted 700x300, 5 colors"     # clear is no color
+    assert d.top.facts == "pasted 700x300, 5 colors"     # clear is no color
     pic = shown(d).image()
     left = {pic.pixel(x, y) for x in range(150) for y in range(pic.h)}
     right = {pic.pixel(x, y) for x in range(170, pic.w) for y in range(pic.h)}
@@ -196,7 +188,7 @@ def test_a_large_picture_see_through_only_fully_keeps_its_clear_pixels_where_the
 # -- larger than the slide, of many colors --------------------------------------------------------------
 def test_a_large_picture_of_many_colors_comes_in_as_a_photo_in_every_color_averaged():
     d = pasted(gradient(800, 600))
-    b = box(d)
+    b = d.top
     assert b.facts == "pasted 800x600, many colors" and b.is_gray("blend") and not b.is_gray("bits")
     assert b.chosen()[:3] == (FULL, False, True)          # no palette found in it
     assert [s.text() for s in b.sizes] == ["fit 240x180", "1/4 200x150", "fill 320x180"]
@@ -209,7 +201,7 @@ def test_a_large_picture_of_many_colors_comes_in_as_a_photo_in_every_color_avera
 def test_a_large_picture_drawn_in_few_colors_under_noise_starts_at_auto():
     from tests.behavior.test_photo import FOUR, drawn, noisy
     d = pasted(noisy(drawn(640, 480, 40)))
-    assert box(d).chosen()[0] == AUTO and box(d).below_text() == "auto: 4 colors"
+    assert d.top.chosen()[0] == AUTO and d.top.below_text() == "auto: 4 colors"
     assert {c[:3] for c in colors(shown(d).shown_pixels())} == {bytes(c) for c in FOUR}
     d.key("Enter")
     assert d.session.selected()[0].auto is not None
@@ -222,7 +214,7 @@ def test_a_picture_of_many_colors_see_through_comes_in_as_a_bitmap_in_every_colo
     for i in range(3, len(data), 4):
         data[i] = (i // 4) % 256                           # soft: every amount of see-through
     d = pasted(Image(w, h, bytes(data)))
-    b = box(d)
+    b = d.top
     assert b.facts == "pasted 400x300, transparent" and all(b.is_gray(r) for r in ("blend", "bits", "gray", "dither"))
     assert b.below_text() == "all colors, transparency kept"
     pic = shown(d)
@@ -231,8 +223,8 @@ def test_a_picture_of_many_colors_see_through_comes_in_as_a_bitmap_in_every_colo
 
 def test_a_picture_that_fits_of_many_colors_opens_the_box_for_its_colors_alone():
     d = pasted(gradient(200, 100))
-    assert name(d) == "PhotoBox" and box(d).is_gray("size") and box(d).row == COLORS
-    assert box(d).sizes[0].text() == "200x100"
+    assert d.top_name == "PhotoBox" and d.top.is_gray("size") and d.top.row == COLORS
+    assert d.top.sizes[0].text() == "200x100"
 
 
 # -- a picture that cannot be read ---------------------------------------------------------------------
@@ -280,19 +272,19 @@ def test_slow_work_shows_the_progress_box_after_a_third_of_a_second_and_then_the
     d, go, run = slow_paste(screenshot(700, 300))
     monkeypatch.setattr(working.Job, "run", run)
     d.at(1000).key("Ctrl+v")
-    w = box(d)
-    assert name(d) == "Working" and not w.shows(d.app.now)
+    w = d.top
+    assert d.top_name == "Working" and not w.shows(d.app.now)
     d.app.frame()
     assert w.box == (0, 0, 0, 0)                           # not yet: quick work shows nothing
     d.at(1000 + working.SHOW_AFTER)
     d.app.frame()
     assert w.shows(d.app.now) and w.box[2] > 0 and w.job.done == pytest.approx(0.4)
     d.key("4", "Enter")                                    # the keys wait meanwhile
-    assert box(d) is w
+    assert d.top is w
     go.set()
     wait_for(w.job)
     d.at(1400)
-    assert name(d) == "PhotoBox" and isinstance(shown(d), Bitmap)
+    assert d.top_name == "PhotoBox" and isinstance(shown(d), Bitmap)
 
 
 def test_esc_in_the_progress_box_stops_the_work_and_adds_nothing(monkeypatch):
@@ -300,9 +292,9 @@ def test_esc_in_the_progress_box_stops_the_work_and_adds_nothing(monkeypatch):
     monkeypatch.setattr(working.Job, "run", run)
     deck = d.session.deck
     d.at(1000).key("Ctrl+v").at(1500)
-    w = box(d)
+    w = d.top
     d.key("Esc")
     go.set()
     wait_for(w.job)
     d.at(1600)
-    assert name(d) == "Editor" and d.session.deck == deck and d.session.preview is None
+    assert d.top_name == "Editor" and d.session.deck == deck and d.session.preview is None

@@ -41,3 +41,12 @@ def sources():
 def nodes(rel):
     """Every node of the file at `rel`, as ast.walk lists them."""
     return _parsed()["nodes"][rel]
+
+
+def every_node(outside=()):
+    """(path in pixeldeck/, node) for every node of every file whose path
+    starts with none of the paths in `outside`."""
+    for rel, _tree in sources():
+        if not rel.startswith(tuple(outside)):
+            for node in nodes(rel):
+                yield rel, node

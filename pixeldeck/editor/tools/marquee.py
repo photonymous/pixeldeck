@@ -220,16 +220,8 @@ class MarqueeTool(DragsFold, DragsWalls, Tool):
 
     def __init__(self):
         super().__init__()
-        self.pixels = None            # the editor's pixel selection, which it works on (editor/pixelsel.py)
         self.before_gesture = None    # (sel, colors, lifted, picture's id) as the mouse went down
                                       # (`restore_chosen`, `PixelDrag.cancel`)
-
-    # What is chosen, as the editor's pixel selection holds it.
-    region = property(lambda self: self.pixels.region)
-    sel = property(lambda self: self.pixels.sel)
-    lifted = property(lambda self: self.pixels.lifted)
-    recipe = property(lambda self: self.pixels.recipe)
-    contiguous = property(lambda self: self.pixels.contiguous)
 
     def shape(self, ed):
         """The shape in hand (tools/pixshapes.py)."""

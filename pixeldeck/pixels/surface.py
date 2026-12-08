@@ -61,6 +61,11 @@ class Image:
             rows.append(bytes(row))
         return Image(w, h, b"".join(rows))
 
+    def cut(self, x: int, y: int, w: int, h: int) -> "Image":
+        """The w x h pixels of the picture whose top-left pixel is (x, y)."""
+        rows = [self.data[4 * (self.w * j + x):4 * (self.w * j + x + w)] for j in range(y, y + h)]
+        return Image(w, h, b"".join(rows))
+
     def __eq__(self, other):
         return isinstance(other, Image) and (self.w, self.h, self.data) == (other.w, other.h, other.data)
 
@@ -245,16 +250,13 @@ class Surface:
             self.buf[to:to + 3 * (b - a)] = other.buf[so:so + 3 * (b - a)]
 
     # -- whole-frame effects -------------------------------------------------
-    def dim(self, keep: float = 0.35, checker: bool = True, toward: int = 0) -> None:
+    def dim(self, keep: float = 0.35, toward: int = 0) -> None:
         """Push the frame into the background behind a modal screen: every
         channel `keep` of the way from the gray level `toward` (0, black, by
         default) to what it was."""
         lut = bytes(int(v * keep + toward * (1 - keep)) for v in range(256))
         buf = self.buf
         dimmed = buf.translate(lut)
-        if not checker:
-            buf[:] = dimmed
-            return
         w = self.w
         veil = bytes((toward,))
         for y in range(self.h):
@@ -501,11 +503,6 @@ class Raster:
                     cover.update((xx, yy) for xx, yy, _ in data)
             self._pixels = cover
         return self._pixels
-
-    @property
-    def _cover(self) -> set:
-        """The set of every pixel it touches (`pixels`), by its old name."""
-        return self.pixels()
 
     def blended(self) -> set:
         """The pixels it draws partly see-through, wherever they end up."""

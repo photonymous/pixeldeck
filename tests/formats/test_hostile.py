@@ -16,6 +16,7 @@ from dataclasses import replace
 from fractions import Fraction
 
 from devtools.driver import sample_bytes
+from tests.decks import with_deck_json
 from pixeldeck.doc import pdeck
 from pixeldeck.doc.assets import Asset
 from pixeldeck.doc.deck import Deck, Slide
@@ -51,21 +52,6 @@ def reads_or_refuses(data: bytes) -> None:
             read(data)
         except ImageError:
             pass
-
-
-def with_json(change) -> bytes:
-    """The sample deck with its deck.json changed: `change(raw)` edits the
-    parsed JSON in place, or returns text to write instead."""
-    src, out = zipfile.ZipFile(io.BytesIO(sample_bytes())), io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for info in src.infolist():
-            body = src.read(info)
-            if info.filename == "deck.json":
-                raw = json.loads(body)
-                got = change(raw)
-                body = (got if got is not None else json.dumps(raw)).encode()
-            z.writestr(info.filename, body)
-    return out.getvalue()
 
 
 def first(raw, kind):
@@ -127,7 +113,7 @@ def gif_of(sw: int, sh: int, frames: int, fw: int = 1, fh: int = 1, min_code: in
 ])
 def test_a_hostile_deck_json_is_refused_or_drawn(name, change):
     start = time.monotonic()
-    opens_or_refuses(with_json(change))
+    opens_or_refuses(with_deck_json(sample_bytes(), change))
     assert time.monotonic() - start < 3, name
 
 

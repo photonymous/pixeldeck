@@ -6,6 +6,7 @@ from pixeldeck.doc import render
 from pixeldeck.doc.background import ColorBg
 from pixeldeck.doc.deck import Slide
 from pixeldeck.doc.objects import Bitmap, base
+from pixeldeck.doc.style import Style
 from pixeldeck.pixels.cache import MB, Cache
 from pixeldeck.pixels.surface import H, W, Image
 
@@ -57,7 +58,6 @@ def test_a_shape_drawn_at_many_angles_is_kept_only_in_the_raster_cache(monkeypat
     import gc
     import tracemalloc
     from pixeldeck.doc.objects.rect import Rect
-    from pixeldeck.doc.style import Style
     limit = 4 * MB
     monkeypatch.setattr(base, "_rasters", Cache(limit, base._rasters.weigh))
     style = Style(ink=(255, 255, 255, 255), fill=(255, 0, 0, 128))
@@ -78,7 +78,6 @@ def test_a_shape_drawn_at_many_angles_is_kept_only_in_the_raster_cache(monkeypat
 @pytest.mark.commit
 def test_a_text_object_drawn_at_many_angles_stays_under_the_limit_of_its_drawings(monkeypatch):
     from pixeldeck.doc.objects import Text, text
-    from pixeldeck.doc.style import Style
     limit = MB // 4
     monkeypatch.setattr(text._drawings, "limit", limit)
     text._drawings.clear()

@@ -24,7 +24,7 @@ def let_go(d):
 
 def test_held_space_shows_only_the_slide_and_letting_go_brings_everything_back():
     d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).move(*d.pixel_of("star"))        # a selection, hover ants, the pointer
+    d.click_on("rect").move(*d.pixel_of("star"))        # a selection, hover ants, the pointer
     editing = d.frame()
     assert editing != presented(d)
     d.key("Space")
@@ -46,8 +46,7 @@ def test_the_preview_keeps_the_zoom_and_scroll():
 
 
 def test_a_gif_being_edited_plays_in_the_preview_and_its_editing_goes_on():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(1200).key("Enter")
+    d = Driver().open_sample(6).click_on("slime2").at(1200).key("Enter")
     ge = d.app.editor.gif_editing
     frame = ge.working.frame
     d.key("Space")
@@ -62,8 +61,7 @@ def test_a_gif_being_edited_plays_in_the_preview_and_its_editing_goes_on():
 
 
 def test_a_rotated_bitmap_drawn_in_upright_shows_rotated_in_the_preview():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v", "Ctrl+r", "p")
+    d = Driver().open_sample(4).click_on("circle").key("Ctrl+b", "Ctrl+v", "Ctrl+r", "p")
     ed = d.app.editor
     assert ed.sketching.one_to_one
     upright = d.session.working
@@ -86,16 +84,15 @@ def test_space_types_in_a_text_and_belongs_to_an_open_box():
 
 
 def test_slide_preview_in_the_menu_shows_it_until_the_next_key_or_click():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     d.key("Alt+s", "w")
     assert d.app.previewing and d.frame() == presented(d)
-    d.click(*d.pixel_of("star"))                                    # ends it, and does nothing else
+    d.click_on("star")                                    # ends it, and does nothing else
     assert not d.app.previewing and d.session.selected()[0] == d.obj("rect")
 
 
 def test_a_click_ends_a_preview_whose_release_went_missing():
     d = Driver().open_sample(4)
     d.key("Space")
-    d.click(*d.pixel_of("star"))
+    d.click_on("star")
     assert not d.app.previewing and not d.session.selection

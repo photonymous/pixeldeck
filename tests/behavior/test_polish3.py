@@ -1,23 +1,26 @@
 """Notes from using the program, a third round of seventeen, named by the
 note's number."""
 
+from dataclasses import replace
+
 import pytest
 
-from pixeldeck.doc.objects import raster_of
+from pixeldeck.doc import pdeck
+from pixeldeck.doc.objects import Text, raster_of
+from pixeldeck.doc.render import render_slide
+from pixeldeck.doc.style import NO_COLOR
+from pixeldeck.editor import help as H
 from pixeldeck.editor.dialogs.files import FileDialog
 from pixeldeck.editor.dialogs.message import MessageBox
-from pixeldeck.pixels import png
+from pixeldeck.pixels import font as fonts, png
 
 from devtools import files as F
 from devtools.driver import DECKS, Driver
+from tests.decks import deck_json, with_deck_json
 
 pytestmark = pytest.mark.commit
 
 EXPORT = DECKS + "/export"
-
-
-def top(d) -> str:
-    return type(d.app.stack.top).__name__
 
 
 # -- 1: All slides as PNGs asks before it replaces anything ------------------------------------
@@ -41,7 +44,7 @@ def test_1_export_pngs_asks_once_for_the_whole_export_saying_how_many_are_there(
     assert f"{EXPORT}/pitch-04.png" not in d.platform.files      # nothing written at all
     d.key("Enter", "r")                                  # asked again, and replaced
     out = {p: v for p, v in d.platform.files.items() if p.startswith(EXPORT + "/pitch-")}
-    assert len(out) == 8 and top(d) == "Editor"
+    assert len(out) == 8 and d.top_name == "Editor"
     assert all(png.size(v) == (320, 180) for v in out.values())
 
 
@@ -55,7 +58,7 @@ def test_1_with_one_file_there_it_is_named_and_with_none_nothing_is_asked():
     assert isinstance(d.app.stack.top, FileDialog)
     del files[EXPORT + "/pitch-02.png"]
     d = pngs_into_export(files, dirs)                    # only other files there: straight out
-    assert top(d) == "Editor" and f"{EXPORT}/pitch-08.png" in d.platform.files
+    assert d.top_name == "Editor" and f"{EXPORT}/pitch-08.png" in d.platform.files
     assert f"{EXPORT}/intro.gif" in d.platform.files
 
 
@@ -72,8 +75,7 @@ def test_2_equals_makes_the_tip_bigger_as_plus_does_for_the_pencil_and_the_brush
 
 def test_2_equals_makes_a_selected_gif_faster_and_no_menu_or_help_shows_it():
     from pixeldeck.editor.actions import ACTIONS
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1"))
+    d = Driver().open_sample(6).click_on("slime1")
     speed = d.obj("slime1").speed
     d.key("=")
     assert d.obj("slime1").speed == speed + 1
@@ -147,8 +149,7 @@ def test_9_a_selected_dot_is_grabbed_by_its_own_box_alone_and_a_line_by_its_own_
     assert ed.hit(100, 100).id == dot.id
     assert all(ed.hit(100 + dx, 100 + dy) is None or ed.hit(100 + dx, 100 + dy).id != dot.id
                for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy)
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("arrow"))
+    d = Driver().open_sample(4).click_on("arrow")
     arrow, ed = d.obj("arrow"), d.app.editor
     px = arrow.raster().pixels()
     end = max(px)                                        # its rightmost pixel
@@ -172,7 +173,7 @@ def nudged(d, key: str, times: int, every: int = 30):
 
 def test_8_a_held_arrow_key_is_one_undo_step_and_one_redo():
     d = Driver().open_sample(4).at(5000)
-    d.click(*d.pixel_of("rect"))
+    d.click_on("rect")
     x, y = d.obj("rect").box()[:2]
     before = steps(d)
     d.at(6000).key("Right")
@@ -189,7 +190,7 @@ def test_8_a_held_arrow_key_is_one_undo_step_and_one_redo():
 
 def test_8_another_direction_or_a_pause_over_a_second_starts_a_new_step():
     d = Driver().open_sample(4).at(5000)
-    d.click(*d.pixel_of("rect"))
+    d.click_on("rect")
     x, y = d.obj("rect").box()[:2]
     before = steps(d)
     nudged(d, "Right", 3)
@@ -218,7 +219,7 @@ def test_8_anything_done_in_between_ends_the_run_but_the_mouse_only_moving_does_
     d.hold("Shift").release("Shift")                     # another key, even one that does nothing
     nudged(d, "Right", 2)
     assert steps(d) == before + 2
-    d.click(*d.pixel_of("rect"))                         # a click, on the same object
+    d.click_on("rect")                         # a click, on the same object
     nudged(d, "Right", 2)
     assert steps(d) == before + 3
     d.wheel(160, 90, -1).wheel(160, 90, 1)               # the wheel
@@ -233,7 +234,7 @@ def test_8_another_selection_is_another_run_and_a_full_history_loses_no_step_to_
     from pixeldeck.edit.session import NUDGE_JOIN_MS
     assert NUDGE_JOIN_MS == 1000
     d = Driver().open_sample(4).at(5000)
-    d.click(*d.pixel_of("rect"))
+    d.click_on("rect")
     before = steps(d)
     nudged(d, "Right", 2)
     d.session.select({d.ids("star")[0]})                 # (chosen without a key or a click)
@@ -242,7 +243,7 @@ def test_8_another_selection_is_another_run_and_a_full_history_loses_no_step_to_
     h = d.session.history
     for n in range(h.depth):                             # 200 steps kept: the list is full
         d.at(d.now + 2000).key("Up" if n % 2 else "Down")
-    assert len(h.undo_stack) == h.depth
+    assert len(h.undo_stack) == h.depth == 200
     oldest = h.undo_stack[0]
     nudged(d, "Left", 1)                                 # a new step pushes the oldest out
     second = h.undo_stack[0]
@@ -266,8 +267,7 @@ def test_3_ctrl_plus_and_minus_zoom_a_whole_step_about_the_pointer_as_the_wheel_
     d.key("Ctrl+-")
     w.wheel(200, 60, 1)
     assert (v.k, v.ox, v.oy) == (wv.k, wv.ox, wv.oy)
-    for _ in range(20):
-        d.key("Ctrl++")
+    d.key("Ctrl++", times=20)
     assert v.k == 16
 
 
@@ -321,7 +321,7 @@ def test_3_the_zoom_keys_end_nothing_and_are_nothing_done_in_the_50_percent_view
     d.key("Ctrl++", "Ctrl+-")
     assert d.app.editor.sketching is sk and d.session.tool == "pencil"
     d.key("Ctrl+-")                                      # to the 50% view and straight back
-    assert view(d) == "50%" and d.app.editor.resume is None      # nothing done there
+    assert view(d) == "50%" and d.app.editor.halfview.resume is None      # nothing done there
     d.key("Ctrl++")
     assert view(d) == 1 and d.session.tool == "pencil" and d.app.editor.sketching is not None
 
@@ -337,7 +337,6 @@ def test_3_the_step_to_50_percent_is_not_taken_in_the_middle_of_a_drag():
 
 
 def test_3_the_slides_help_and_the_keys_page_name_the_zoom_keys():
-    from pixeldeck.editor import help as H
     assert ("Ctrl +/-", "zoom") in H.topic("region.slide")["keys"]
     assert ("Ctrl 0", "1x") in H.topic("region.slide")["keys"]
     page = H.topic("keys")["text"]
@@ -405,13 +404,12 @@ def test_11_while_something_is_worked_by_pointing_it_stays():
 
 # -- 12: Ctrl+A selects all the pixels of the picture being edited -----------------------------------
 def region_box(d):
-    r = d.app.editor.tools["marquee"].region
+    r = d.app.editor.pixels.region
     return r.box if r is not None else None
 
 
 def test_12_with_the_pencil_in_a_bitmap_ctrl_a_selects_it_all_and_makes_select_pixels_the_tool():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2")).key("u", "p")          # Select pixels last had its contiguous shape
+    d = Driver().open_sample(4).click_on("pen2").key("u", "p")          # Select pixels last had its contiguous shape
     pen = d.app.editor.sketching
     assert d.session.tool == "pencil" and pen is not None
     steps = len(d.session.history.undo_stack)
@@ -425,8 +423,7 @@ def test_12_with_the_pencil_in_a_bitmap_ctrl_a_selects_it_all_and_makes_select_p
 
 
 def test_12_with_select_pixels_it_is_all_of_it_also_when_some_is_selected_and_lifted_pixels_go_down_first():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2")).key("q").drag((90, 150), (40, 136))
+    d = Driver().open_sample(4).click_on("pen2").key("q").drag((90, 150), (40, 136))
     pic = d.session.working
     d.key("Ctrl+a")
     assert region_box(d) == pic.box()                    # not inverted, as V would
@@ -439,8 +436,7 @@ def test_12_with_select_pixels_it_is_all_of_it_also_when_some_is_selected_and_li
 
 
 def test_12_in_a_gifs_frame_it_is_the_frame_showing_and_elsewhere_every_object_as_before():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1")).key("Enter")          # its frames edited, with the Pencil
+    d = Driver().open_sample(6).click_on("slime1").key("Enter")          # its frames edited, with the Pencil
     ge = d.app.editor.gif_editing
     assert ge is not None and d.session.tool == "pencil"
     d.key("Ctrl+a")
@@ -454,7 +450,6 @@ def test_12_in_a_gifs_frame_it_is_the_frame_showing_and_elsewhere_every_object_a
 
 
 def test_12_select_alls_help_says_what_it_selects_where():
-    from pixeldeck.editor import help as H
     text = H.topic("edit.select_all")["text"]
     assert "every object" in text and "all its pixels" in text and "characters" in text
 
@@ -462,7 +457,7 @@ def test_12_select_alls_help_says_what_it_selects_where():
 # -- 10: the frame's time from the frame bar's clock and from `/` -------------------------------------
 def slime_edited(d=None):
     d = d or Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(1200).key("Enter")
+    d.click_on("slime2").at(1200).key("Enter")
     return d
 
 
@@ -478,7 +473,7 @@ def test_10_the_clock_between_next_and_play_opens_the_frame_time_box_for_the_fra
     x, y, w, h = parts["time"]
     assert w == ICON_W
     d.move(x + w // 2, y + h // 2)
-    assert d.app.editor.hint()[0] == ("/", "frame time")
+    assert d.app.editor.status.hint()[0] == ("/", "frame time")
     d.click(x + w // 2, y + h // 2)
     assert d.app.stack.top.title == f"FRAME {frame + 1} TIME, MS"
     d.key("Backspace", "Backspace", "Backspace").type("250").key("Enter")
@@ -491,7 +486,7 @@ def test_10_slash_does_the_same_from_the_keys_and_the_menu_and_the_hint_name_it(
     d.key(",", "/")
     assert d.app.stack.top.title == f"FRAME {ge.working.frame + 1} TIME, MS"
     d.key("Esc")
-    assert ("/", "time") in d.app.editor.hint()
+    assert ("/", "time") in d.app.editor.status.hint()
     d.key("Alt+o", "i", "e")
     row = next(i for i in d.app.stack.top.levels[-1].items if i and i.plain == "Frame time...")
     assert row.key == "/"
@@ -514,15 +509,13 @@ def slime2(d):
 
 
 def test_7_the_playback_boxs_hold_row_steps_through_off_and_every_frame_shown_at_once():
-    from pixeldeck.doc.render import render_slide
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(1200)
+    d = Driver().open_sample(6).click_on("slime2").at(1200)
     d.key("Alt+o", "i", "p", "h")
     box = d.app.stack.top
     assert box.options("hold") == [0, 1, 2, 3, 4]
     d.key("Right", "Right", "Right")
     assert slime2(d).hold == 3 and slime2(d).frame_at(1200) == 2 and slime2(d).frame_at(99999) == 2
-    assert not slime2(d).animates() and render_slide is not None            # it stands still on it
+    assert not slime2(d).animates()                                         # it stands still on it
     d.key("Right", "Right")                              # past the last frame: round to Off
     assert slime2(d).hold == 0 and slime2(d).animates()
     d.key("Left", "Enter")                               # Left from Off: the last frame; kept
@@ -533,7 +526,6 @@ def test_7_the_playback_boxs_hold_row_steps_through_off_and_every_frame_shown_at
 
 
 def test_7_the_box_on_several_gifs_offers_only_the_frames_every_one_has_and_clicks_work():
-    from dataclasses import replace
     from pixeldeck.editor.pickers.playback import PlaybackBox
     d = Driver().open_sample(6)
     s = d.session
@@ -553,13 +545,12 @@ def test_7_the_box_on_several_gifs_offers_only_the_frames_every_one_has_and_clic
     assert box.values["hold"] == 0
     x, y, w, h = box.cells[("hold", "frame")]
     d.click(x + 1, y + 1)
-    assert box.values["hold"] == 1 and replace(two, hold=0) is not None
+    assert box.values["hold"] == 1
 
 
 def test_7_hold_on_this_frame_in_the_frames_menu_with_its_check_mark_and_the_lists_mark():
     from pixeldeck.editor.dialogs.slides import FrameList
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(1200).key("Enter", ".")
+    d = Driver().open_sample(6).click_on("slime2").at(1200).key("Enter", ".")
     ge = d.app.editor.gif_editing
     n = ge.working.frame
     d.key("Alt+o", "i", "e", "h")
@@ -578,8 +569,7 @@ def test_7_hold_on_this_frame_in_the_frames_menu_with_its_check_mark_and_the_lis
 
 
 def test_7_the_hold_follows_its_frame_as_frames_are_added_removed_and_moved():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(1200).key("Enter")
+    d = Driver().open_sample(6).click_on("slime2").at(1200).key("Enter")
     ge = d.app.editor.gif_editing
     ge.go(2)
     ge.toggle_hold()
@@ -598,35 +588,24 @@ def test_7_the_hold_follows_its_frame_as_frames_are_added_removed_and_moved():
 
 
 def test_7_old_decks_hold_frame_1_and_an_older_program_reads_a_new_deck_as_frame_1():
-    import json
-    import zipfile
-    import io
-    from dataclasses import replace
-    from pixeldeck.doc import pdeck
     from devtools.driver import sample_deck
     deck, tags = sample_deck()
     oid = tags[6]["slime2"][0]
     data = pdeck.dumps(deck.with_slide(6, deck.slides[6].replace_obj(deck.slides[6].find(oid).with_hold(3))))
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
+    raw = deck_json(data)
     gifs = {o["id"]: o for o in raw["slides"][6]["objects"] if o["type"] == "gif"}
     assert gifs[oid]["hold"] == 3 and raw["format"] == pdeck.FORMAT            # the old field, a number now
     assert bool(gifs[oid]["hold"]) is True                           # what an older program makes of it
     assert pdeck.loads(data).slides[6].find(oid).hold == 3
     for old, want in ((True, 1), (False, 0)):                        # an older deck's yes and no
-        raw["slides"][6]["objects"] = [dict(o, hold=old) if o.get("id") == oid else o
-                                       for o in raw["slides"][6]["objects"]]
-        z = zipfile.ZipFile(io.BytesIO(data))
-        out = io.BytesIO()
-        with zipfile.ZipFile(out, "w") as w:
-            for name in z.namelist():
-                w.writestr(name, json.dumps(raw) if name == "deck.json" else z.read(name))
-        got = pdeck.loads(out.getvalue()).slides[6].find(oid)
+        def older(raw):
+            next(o for o in raw["slides"][6]["objects"] if o.get("id") == oid)["hold"] = old
+        got = pdeck.loads(with_deck_json(data, older)).slides[6].find(oid)
         assert got.hold == want and (got.held() == 0 if want else got.held() is None)
     assert replace(deck.slides[6].find(oid), hold=99).held() == 3    # past its frames: its last
 
 
 def test_7_the_slides_as_pictures_and_the_web_page_show_the_held_frame():
-    from pixeldeck.doc.render import render_slide
     from pixeldeck.present import web
     d = Driver().open_sample(6)
     s = d.session
@@ -648,7 +627,6 @@ def test_16_no_font_puts_space_between_lines_of_its_own():
     import gzip
     import json
     import os
-    from pixeldeck.pixels import font as fonts
     for info in fonts.infos():
         assert not hasattr(fonts.font(info.key), "line_gap") and not hasattr(info, "line_gap")
         with gzip.open(os.path.join(fonts.DATA, info.key + ".json.gz"), "rt", encoding="utf-8") as fp:
@@ -656,7 +634,6 @@ def test_16_no_font_puts_space_between_lines_of_its_own():
 
 
 def test_16_lines_are_a_cell_apart_and_the_gap_is_slide_pixels_at_every_scale():
-    from pixeldeck.doc.objects import Text
     one = Text(10, 20, "Hg", "console8", 2, 3)
     three = Text(10, 20, "Hg\nHg\nHg", "console8", 2, 3)
     assert one.size()[1] == 8 * 3 and three.size()[1] == 3 * 8 * 3 and three.line_step() == 8 * 3
@@ -670,7 +647,6 @@ def test_16_lines_are_a_cell_apart_and_the_gap_is_slide_pixels_at_every_scale():
 
 
 def test_16_the_gap_is_minus_8_to_32_and_a_line_never_starts_above_the_one_before():
-    from pixeldeck.doc.objects import Text
     assert Text(0, 0, "a", "lcd", line_gap=100).line_gap == 32 and Text(0, 0, "a", "lcd", line_gap=-50).line_gap == -8
     tight = Text(0, 0, "Hg\nHg", "nano", line_gap=-8)    # a 6-row cell: lines one row apart, not reversed
     assert tight.gap() == -5 and tight.line_step() == 1 and tight.line_top(1) == 1
@@ -679,8 +655,6 @@ def test_16_the_gap_is_minus_8_to_32_and_a_line_never_starts_above_the_one_befor
 
 
 def test_16_hard_smooth_and_rotated_texts_all_keep_the_gap():
-    from dataclasses import replace
-    from pixeldeck.doc.objects import Text
     for t in (Text(10, 20, "Ab\ncd", "lcd", 1.5, 1.5), Text(10, 20, "Ab\ncd", "lcd", 2, 2, smooth=True),
               Text(10, 20, "Ab\ncd", "lcd", 1, 1, angle=30), Text(10, 20, "Ab\ncd", "lcd", 2, 2, smooth=True, angle=30)):
         far = replace(t, line_gap=12)
@@ -689,8 +663,6 @@ def test_16_hard_smooth_and_rotated_texts_all_keep_the_gap():
 
 
 def test_16_the_interface_keeps_its_rows_and_a_texts_top_left_stays():
-    from pixeldeck.doc.objects import Text
-    from pixeldeck.pixels import font as fonts
     ui = fonts.font("calculator")
     assert ui.measure("A\nB") == (ui.line_width("A"), 16)              # menus, boxes, help: a cell apart
     t = Text(40, 50, "AB\nCD", "calculator", line_gap=6)
@@ -712,15 +684,10 @@ def test_16_typing_and_clicking_follow_the_gap_which_belongs_to_the_line_above()
 
 
 def test_16_the_gap_is_kept_in_the_file_only_when_it_is_set():
-    import json
-    import zipfile
-    import io
-    from pixeldeck.doc import pdeck
-    from pixeldeck.doc.objects import Text
     from pixeldeck.doc.deck import Deck, Slide
     deck = Deck((Slide((Text(1, 2, "a\nb", "lcd", id=1), Text(1, 30, "a\nb", "lcd", id=2, line_gap=-3))),))
     data = pdeck.dumps(deck)
-    texts = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))["slides"][0]["objects"]
+    texts = deck_json(data)["slides"][0]["objects"]
     assert "line_gap" not in texts[0] and texts[1]["line_gap"] == -3
     assert pdeck.loads(data).slides[0].objects[1].line_gap == -3
 
@@ -736,7 +703,6 @@ def test_6_with_tiled_on_a_stroke_wraps_and_the_gif_does_not_grow():
 
 
 def test_6_a_clear_color_only_clears_and_pixels_put_down_past_the_edge_grow_it():
-    from pixeldeck.doc.style import NO_COLOR
     d = slime_edited()
     ge = d.app.editor.gif_editing
     bx, by, bw, bh = d.app.editor.view.box(ge.working.box())
@@ -783,7 +749,7 @@ def two_sessions():
 
 def test_14_copied_objects_paste_as_objects_in_another_session_with_new_ids_where_they_were():
     a, b, carry = two_sessions()
-    a.click(*a.pixel_of("star")).click(*a.pixel_of("arrow"), shift=True).click(*a.pixel_of("title"), shift=True)
+    a.click_on("star").click_on("arrow", shift=True).click_on("title", shift=True)
     copied = a.session.selected()
     a.key("Ctrl+c")
     carry()
@@ -800,7 +766,7 @@ def test_14_copied_objects_paste_as_objects_in_another_session_with_new_ids_wher
 def test_14_gifs_keep_their_frames_and_groups_stay_groups_and_paste_here_is_at_the_pointer():
     a, b, carry = two_sessions()
     a.key("PgDn", "PgDn")                                # slide 7: GIFs
-    a.click(*a.pixel_of("slime1")).click(*a.pixel_of("slime2"), shift=True).key("Ctrl+g", "Ctrl+x")
+    a.click_on("slime1").click_on("slime2", shift=True).key("Ctrl+g", "Ctrl+x")
     assert not any(o.members for o in a.session.slide.objects)                      # cut
     carry()
     b.right_click(200, 120).open_at("Paste here")
@@ -812,7 +778,7 @@ def test_14_gifs_keep_their_frames_and_groups_stay_groups_and_paste_here_is_at_t
 def test_14_every_other_program_gets_the_picture_and_reads_the_png_as_ever():
     import io
     a, _b, _carry = two_sessions()
-    a.click(*a.pixel_of("star")).key("Ctrl+c")
+    a.click_on("star").key("Ctrl+c")
     data = a.platform.clipboard_png
     assert png.chunk(data, b"pdOB") is not None
     a.key("Ctrl+b")                                      # Copy as bitmap: a plain picture on purpose
@@ -827,22 +793,12 @@ def test_14_every_other_program_gets_the_picture_and_reads_the_png_as_ever():
 def test_14_a_damaged_or_unknown_chunk_pastes_the_picture_and_never_fails():
     import struct
     import zlib
-    from pixeldeck.doc import pdeck
-    from pixeldeck.pixels import png
     a, b, carry = two_sessions()
-    a.click(*a.pixel_of("star")).key("Ctrl+c")
+    a.click_on("star").key("Ctrl+c")
     good = a.platform.clipboard_png
     i = good.index(b"pdOB")
     damaged = good[:i + 20] + bytes([good[i + 20] ^ 0xFF]) + good[i + 21:]          # its CRC no longer matches
-    import io
-    import zipfile
-    z = zipfile.ZipFile(io.BytesIO(pdeck.objects_dumps([a.session.selected()[0]])))
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w") as w:
-        for name in z.namelist():
-            body = z.read(name)
-            w.writestr(name, body.replace(b'"format": %d' % pdeck.FORMAT, b'"format": 99') if name == "deck.json" else body)
-    newer = out.getvalue()
+    newer = with_deck_json(pdeck.objects_dumps([a.session.selected()[0]]), lambda raw: raw.update(format=99))
     chunk = struct.pack(">I", len(newer)) + b"pdOB" + newer + struct.pack(">I", zlib.crc32(b"pdOB" + newer))
     iend = good.index(b"IEND") - 4
     unknown_format = good[:i - 4] + chunk + good[iend:]
@@ -857,19 +813,18 @@ def test_14_a_damaged_or_unknown_chunk_pastes_the_picture_and_never_fails():
 
 
 def test_14_within_one_session_nothing_changes_and_pasting_into_a_picture_takes_the_picture():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("star")).key("Ctrl+c")
+    d = Driver().open_sample(4).click_on("star").key("Ctrl+c")
     n = len(d.session.slide.objects)
     d.key("Ctrl+v")
     assert type(d.session.slide.objects[n]).__name__ == "Polygon"
-    d.click(*d.pixel_of("pen2")).key("p", "Ctrl+v")      # into a bitmap drawn in: lifted pixels
+    d.click_on("pen2").key("p", "Ctrl+v")      # into a bitmap drawn in: lifted pixels
     assert d.app.editor.lifted() is not None
 
 
 # -- 4: drawing with the keyboard ---------------------------------------------------------------------
 def pencil_in_pen2(d=None):
     d = d or Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2")).key("p")
+    d.click_on("pen2").key("p")
     return d
 
 
@@ -901,7 +856,6 @@ def test_4_semicolon_held_while_the_arrows_are_pressed_is_one_stroke_and_one_und
 
 
 def test_4_apostrophe_is_the_right_button_and_shift_and_ctrl_work_as_with_the_mouse():
-    from pixeldeck.doc.style import NO_COLOR
     d = pencil_in_pen2().move(60, 130)
     d.key(";")
     pic = d.session.working
@@ -911,13 +865,13 @@ def test_4_apostrophe_is_the_right_button_and_shift_and_ctrl_work_as_with_the_mo
     pic = d.session.working
     assert tuple(d.session.bg_ink) == tuple(NO_COLOR) and pic.rgba[o + 3] == 0
     d.key(";", "Right", "Right", "Right", "Right")
-    d.app.handle(__import__("pixeldeck.pixels.events", fromlist=["Key"]).Key(":", frozenset({"shift"})))
+    d.press("Shift+:")
     d.let_go(":")                                        # Shift: a straight line from the last stroke
     pic = d.session.working
     assert all(pic.rgba[4 * ((130 - pic.y) * pic.src_w + (x - pic.x)) + 3] == 255 for x in range(60, 65))
     d.move(20, 20)                                       # Ctrl with the key: the color under the pointer
-    under = tuple(__import__("pixeldeck.doc.render", fromlist=["render_slide"]).render_slide(d.session.slide).get(20, 20))
-    d.app.handle(__import__("pixeldeck.pixels.events", fromlist=["Key"]).Key(";", frozenset({"ctrl"})))
+    under = tuple(render_slide(d.session.slide).get(20, 20))
+    d.press("Ctrl+;")
     d.let_go(";")
     assert tuple(d.session.style.ink)[:3] == under
 
@@ -943,7 +897,6 @@ def test_4_floodfill_floods_from_the_keys_and_select_pixels_keeps_its_arrows():
 
 
 def test_4_the_keys_page_and_the_help_name_the_arrows_and_the_button_keys():
-    from pixeldeck.editor import help as H
     page = H.topic("keys")["text"]
     section = page[page.index("PENCIL AND FLOODFILL"):page.index("SELECT PIXELS")]
     assert "- Arrows: move the pointer 1 pixel" in section and "- ; ': the left and right buttons" in section

@@ -48,7 +48,7 @@ from ...ui import theme as T
 from ...pixels.surface import Image
 from ...ui.boxtext import HELP, PAD, ROW_H, TEXT_DY, font, label, shortened, text_w
 from ...ui.parts import step_marks, tick_box
-from .rows import CELL_H, ROW_STEP, TOP, RowsBox
+from .rows import CELL_H, TOP, RowsBox
 
 ROWS = ["size", "blend", "bits", "gray", "dither"]
 COLORS = ROWS.index("bits")
@@ -104,6 +104,7 @@ class PhotoBox(RowsBox):
     help_title = title = "PICTURE"
     width = 150
     cells_x = 32
+    above = FACTS_H          # a line of facts over the rows
     below = ROW_H + 1
     labels = {"size": "&Size", "blend": "B&lend", "bits": "&Colors", "gray": "&B&W", "dither": "&Dither"}
     keys = [[("↑↓", "row"), ("←→", "choose")], [("0-9", "bits"), ("A", "auto"), ("Space", "check")],
@@ -170,16 +171,6 @@ class PhotoBox(RowsBox):
     def avoids(self):
         """The picture, besides what every picker opens clear of."""
         return [self.avoid] if self.avoid else []
-
-    # -- the layout: a line of facts above the rows ------------------------------------------------
-    def row_y(self, i: int) -> int:
-        return TOP + FACTS_H + i * ROW_STEP
-
-    def row_at(self, y: int) -> int:
-        return (y - self.box[1] - TOP - FACTS_H) // ROW_STEP
-
-    def bottom(self) -> int:
-        return TOP + FACTS_H + len(self.rows) * ROW_STEP - 1 + self.below
 
     # -- keys and clicks ---------------------------------------------------------------------
     def step(self, by: int) -> None:
@@ -290,12 +281,10 @@ class PhotoBox(RowsBox):
             return self.note
         return self.auto_text(gray) if self.auto else colors_text(bits, gray)
 
-    def paint(self, c, x: int, y: int):
-        got = super().paint(c, x, y)
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
+        super().paint(c, x, y, w, h)
         if self.facts:
-            c.text(got[0] + PAD, got[1] + TOP + TEXT_DY - 1, shortened(self.facts, self.width - 2 * PAD), font(),
-                   T.DIM)
-        return got
+            c.text(x + PAD, y + TOP + TEXT_DY - 1, shortened(self.facts, self.width - 2 * PAD), font(), T.DIM)
 
     def paint_below(self, c, x: int, y: int) -> None:
         c.text(x + PAD, y + self.row_y(len(self.rows)), self.below_text(), font(), T.TEXT)

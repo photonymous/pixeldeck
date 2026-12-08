@@ -18,6 +18,7 @@ from dataclasses import replace
 
 from pixeldeck.doc import pdeck
 from pixeldeck.doc.objects import Bitmap, Photo
+from pixeldeck.editor import menus
 from pixeldeck.editor.pickers.photo import COLORS
 from pixeldeck.pixels.palette import AUTO, FULL, palette
 from pixeldeck.pixels.surface import Image
@@ -36,17 +37,6 @@ def photo():
                                   for y in range(H_) for x in range(W_)))
 
 
-def brought_in():
-    d = Driver().open_sample(4)
-    d.move(300, 170)
-    d.app.editor.files.import_photo(photo())
-    return d
-
-
-def box(d):
-    return d.app.stack.top
-
-
 def shown(d):
     """The photograph as it is on the slide now, preview and all."""
     return [o for o in d.session.view.slides[d.session.slide_no].objects if o.KIND == "PHOTO"]
@@ -63,76 +53,76 @@ def allowed(bits, gray):
 
 
 def test_the_photo_is_on_the_slide_at_once_in_every_color_and_enter_keeps_it_selected():
-    d = brought_in()
+    d = brought(photo())
     n = len(d.session.slide.objects)
-    assert type(box(d)).__name__ == "PhotoBox" and box(d).chosen() == (FULL, False, True, 0, False)
-    assert box(d).row == COLORS and box(d).is_gray("size") and box(d).is_gray("blend")     # it fits: no size to choose
+    assert type(d.top).__name__ == "PhotoBox" and d.top.chosen() == (FULL, False, True, 0, False)
+    assert d.top.row == COLORS and d.top.is_gray("size") and d.top.is_gray("blend")     # it fits: no size to choose
     pic, = shown(d)
     assert pic.shown_pixels().data == photo().data and (pic.x, pic.y) == ((320 - W_) // 2, (180 - H_) // 2)
     assert len(d.session.deck.slides[d.session.slide_no].objects) == n - 1      # not kept yet
     d.key("Enter")
     kept = d.session.selected()
-    assert type(box(d)).__name__ == "Editor" and len(kept) == 1 and kept[0].KIND == "PHOTO"
+    assert type(d.top).__name__ == "Editor" and len(kept) == 1 and kept[0].KIND == "PHOTO"
     assert d.session.tool == "select"
     d.key("Ctrl+z")
     assert not shown(d)                                                     # one undo step
 
 
 def test_esc_takes_the_photo_away_and_changes_nothing():
-    d = brought_in()
+    d = brought(photo())
     deck = d.session.deck
     d.key("Down", "Space", "Esc")
     assert d.session.deck == deck and not shown(d) and d.session.preview is None
 
 
 def test_digits_type_the_bits_and_plus_minus_and_the_arrows_step_them_to_full():
-    d = brought_in()
+    d = brought(photo())
     d.key("Down", "4")                      # from any row: it goes back to Colors
-    assert box(d).chosen()[0] == 4 and box(d).row == COLORS
+    assert d.top.chosen()[0] == 4 and d.top.row == COLORS
     d.key("1", "2")
-    assert box(d).chosen()[0] == 12
+    assert d.top.chosen()[0] == 12
     d.key("1", "7")                         # 17 is no number of bits: the 7 starts again
-    assert box(d).chosen()[0] == 7
+    assert d.top.chosen()[0] == 7
     d.key("0")                              # nor is 0
-    assert box(d).chosen()[0] == 7
+    assert d.top.chosen()[0] == 7
     d.key("1", "6", "+", "Right")           # past 16: full, and no further
-    assert box(d).chosen()[0] == FULL
+    assert d.top.chosen()[0] == FULL
     d.key("-", "-", "Left")
-    assert box(d).chosen()[0] == 14
+    assert d.top.chosen()[0] == 14
     d.key("1", "Left", "Left")              # it stops at 1 bit
-    assert box(d).chosen()[0] == 1 and colors_of(shown(d)[0]) <= {bytes((0, 0, 0)), bytes((255, 255, 255))}
+    assert d.top.chosen()[0] == 1 and colors_of(shown(d)[0]) <= {bytes((0, 0, 0)), bytes((255, 255, 255))}
 
 
 def test_full_keeps_the_photos_own_pixels():
-    d = brought_in()
+    d = brought(photo())
     d.key("1", "6", "Right")
     assert shown(d)[0].shown_pixels().data == photo().data
 
 
 def test_black_and_white_and_dither_are_ticked_with_space_the_arrows_their_letters_and_clicks():
-    d = brought_in()
+    d = brought(photo())
     d.key("b", "Space")                     # B&W: 256 grays
     pic, = shown(d)
-    assert box(d).chosen()[:3] == (FULL, True, True) and all(c[0] == c[1] == c[2] for c in colors_of(pic))
+    assert d.top.chosen()[:3] == (FULL, True, True) and all(c[0] == c[1] == c[2] for c in colors_of(pic))
     d.key("2", "d", "Right")                # 4 grays, not dithered: plain bands
-    assert box(d).chosen()[:3] == (2, True, False)
+    assert d.top.chosen()[:3] == (2, True, False)
     assert colors_of(shown(d)[0]) <= allowed(2, True)
     d.app.frame()
-    cell = box(d).cells[("dither", 0)]
+    cell = d.top.cells[("dither", 0)]
     d.click(cell[0] + 3, cell[1] + 4)
-    assert box(d).chosen()[:3] == (2, True, True)
+    assert d.top.chosen()[:3] == (2, True, True)
 
 
 def test_nothing_is_remembered_for_the_next_picture_each_starts_from_what_it_is():
-    d = brought_in()
+    d = brought(photo())
     d.key("5", "b", "Space", "d", "Space", "Enter")
     assert "jpeg_colors" not in d.platform.prefs()
     d.app.editor.files.import_photo(photo())
-    assert box(d).chosen()[:3] == (FULL, False, True)
+    assert d.top.chosen()[:3] == (FULL, False, True)
 
 
 def test_a_photos_colors_are_not_the_color_choosers_memory_and_that_is_kept_in_the_file():
-    d = brought_in()
+    d = brought(photo())
     before = d.session.deck.recent
     d.key("Enter")                                        # placed: none of its colors is a recent color
     assert d.session.deck.recent == before
@@ -145,7 +135,7 @@ def test_a_photos_colors_are_not_the_color_choosers_memory_and_that_is_kept_in_t
 
 # -- a photo stays a photo ---------------------------------------------------------------------------
 def kept(*keys):
-    d = brought_in()
+    d = brought(photo())
     d.key(*keys, "Enter")
     return d, d.session.selected()[0]
 
@@ -175,7 +165,7 @@ def test_made_bigger_a_photo_grows_in_blocks_dithered_at_its_own_size_and_smooth
 def test_enter_and_a_double_click_open_the_box_again_and_esc_leaves_the_photo_as_it_was():
     d, pic = kept()
     d.key("Enter")
-    assert type(box(d)).__name__ == "PhotoBox" and box(d).chosen()[:3] == (FULL, False, True)
+    assert type(d.top).__name__ == "PhotoBox" and d.top.chosen()[:3] == (FULL, False, True)
     d.key("2")
     assert shown(d)[0].bits == 2                                            # shown, not kept yet
     assert d.session.deck.slides[d.session.slide_no].find(pic.id).bits == FULL
@@ -183,7 +173,7 @@ def test_enter_and_a_double_click_open_the_box_again_and_esc_leaves_the_photo_as
     assert d.session.slide.find(pic.id) == pic
     px, py = d.app.editor.view.box(pic.box())[:2]
     d.click(px + 5, py + 5).click(px + 5, py + 5)
-    assert type(box(d)).__name__ == "PhotoBox"
+    assert type(d.top).__name__ == "PhotoBox"
     d.key("b", "Space", "Enter")
     assert d.session.slide.find(pic.id).gray
 
@@ -191,29 +181,28 @@ def test_enter_and_a_double_click_open_the_box_again_and_esc_leaves_the_photo_as
 def test_the_pencil_on_a_photo_asks_first_and_convert_makes_a_bitmap_that_looks_the_same():
     d, pic = kept()
     d.key("p")
-    assert type(box(d)).__name__ == "MessageBox" and box(d).title == "CONVERT TO BITMAP?"
+    assert type(d.top).__name__ == "MessageBox" and d.top.title == "CONVERT TO BITMAP?"
     d.key("Enter")                                    # Convert
     bm = d.session.selected()[0]
     assert isinstance(bm, Bitmap) and bm.id == pic.id and d.session.tool == "pencil"
     assert bm.raster().to_image(bm.box()).data == pic.raster().to_image(pic.box()).data
     d.key("Ctrl+z")                                   # a photo again, and nothing asked again
     assert isinstance(d.session.selected()[0], Photo) and d.session.tool == "select"
-    assert type(box(d)).__name__ == "Editor"
+    assert type(d.top).__name__ == "Editor"
 
 
 def test_the_fill_tool_on_a_photo_asks_too_and_keep_photo_changes_nothing():
     d, pic = kept()
     deck = d.session.deck
     d.key("f")
-    assert box(d).title == "CONVERT TO BITMAP?"
+    assert d.top.title == "CONVERT TO BITMAP?"
     d.key("k")                                        # Keep photo
-    assert d.session.deck == deck and d.session.tool == "select" and type(box(d)).__name__ == "Editor"
+    assert d.session.deck == deck and d.session.tool == "select" and type(d.top).__name__ == "Editor"
     d.key("p", "Esc")                                 # Esc keeps it too
     assert d.session.deck == deck and d.session.tool == "select"
 
 
 def test_convert_to_bitmap_in_the_menu_asks_nothing_and_replace_color_waits_for_it():
-    from pixeldeck.editor import menus
     d, pic = kept()
     assert not menus.fits(d.app.editor, "obj.recolor") and not menus.fits(d.app.editor, "obj.edit_frames")
     d.app.editor.run("obj.to_bitmap")
@@ -250,16 +239,8 @@ def a_jpeg(w, h):
     return out.getvalue()
 
 
-def with_a_jpeg(w, h):
-    files, dirs = F.everything()
-    files[F.SPRITES + "/photo.jpg"] = a_jpeg(w, h)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.app.editor.files.import_folder = F.SPRITES
-    return d
-
-
 def test_a_large_jpeg_is_averaged_down_to_fit_not_sampled():
-    d = with_a_jpeg(1280, 720)
+    d = F.with_a_file(a_jpeg(1280, 720))
     d.key("Ctrl+i").type("photo").key("Enter", "1", "6", "Right", "Enter")      # full: its own pixels
     pic = d.session.selected()[0]
     assert (pic.w, pic.h) == (320, 180)
@@ -269,12 +250,12 @@ def test_a_large_jpeg_is_averaged_down_to_fit_not_sampled():
 
 
 def test_a_jpeg_background_goes_through_the_box_and_esc_leaves_the_background_as_it_was():
-    d = with_a_jpeg(320, 180)
+    d = F.with_a_file(a_jpeg(320, 180))
     bg = d.session.slide.background
     d.right_click(4, 4).key("i")
     d.app.stack.top.cd(F.SPRITES)
     d.type("photo").key("Enter")
-    assert type(box(d)).__name__ == "PhotoBox"
+    assert type(d.top).__name__ == "PhotoBox"
     d.key("1")
     shown_bg = d.session.view.slides[d.session.slide_no].background
     px = shown_bg.asset.frames[0]
@@ -287,7 +268,7 @@ def test_a_jpeg_background_goes_through_the_box_and_esc_leaves_the_background_as
                                             ((1024, 768), (240, 180)), ((2000, 150), (320, 24)),
                                             ((2500, 5), (320, 1)), ((200, 100), (200, 100))])
 def test_a_jpeg_larger_than_the_slide_comes_in_as_large_as_fits(size, comes_in):
-    d = with_a_jpeg(*size)
+    d = F.with_a_file(a_jpeg(*size))
     d.key("Ctrl+i").type("photo").key("Enter", "Enter")
     pic = d.session.selected()[0]
     assert (pic.w, pic.h) == comes_in and pic.source_size() == comes_in
@@ -295,7 +276,7 @@ def test_a_jpeg_larger_than_the_slide_comes_in_as_large_as_fits(size, comes_in):
 
 @pytest.mark.parametrize("size", [(1600, 1200), (800, 600), (200, 150), (320, 180), (300, 900)])
 def test_a_jpeg_background_covers_the_slide_whatever_its_shape(size):
-    d = with_a_jpeg(*size)
+    d = F.with_a_file(a_jpeg(*size))
     d.right_click(4, 4).key("i")
     d.app.stack.top.cd(F.SPRITES)
     d.type("photo").key("Enter", "Enter")
@@ -306,9 +287,7 @@ def test_a_jpeg_background_covers_the_slide_whatever_its_shape(size):
 def big_photo():
     """A photo that fills most of the slide (200x120), kept at 8 bits."""
     from tests.golden.scenarios import landscape
-    d = Driver().open_sample(4)
-    d.move(300, 170)
-    d.app.editor.files.import_photo(landscape())
+    d = brought(landscape())
     d.key("8", "Enter")
     return d, d.session.selected()[0]
 
@@ -316,7 +295,7 @@ def big_photo():
 def drag_corner(d, pic, dx, dy, ctrl=False):
     x, y, w, h = pic.box()
     d.down(x + w, y + h).move(x + w + dx, y + h + dy, ctrl=ctrl)
-    hint = d.app.editor.hint()
+    hint = d.app.editor.status.hint()
     d.up(x + w + dx, y + h + dy)
     return d.session.selected()[0], hint
 
@@ -468,7 +447,6 @@ def test_a_photo_in_a_palette_is_always_nearest_whatever_makes_it():
 
 def test_linear_is_gray_for_a_photo_in_a_palette_and_says_why():
     from pixeldeck.edit import ops
-    from pixeldeck.editor import menus
     from pixeldeck.editor.help import topic
     d, pic = kept("3")
     ed = d.app.editor
@@ -534,8 +512,8 @@ def reopened(img):
 
 
 def test_auto_is_a_box_beside_the_bits_ticked_with_a_space_or_a_click_and_dither_is_gray_there_and_at_full():
-    d = brought_in()
-    b = box(d)
+    d = brought(photo())
+    b = d.top
     assert b.chosen()[:3] == (FULL, False, True) and b.is_gray("dither")      # every color: nothing to dither
     d.key("8")
     assert not b.is_gray("dither")
@@ -564,8 +542,8 @@ def test_auto_is_a_box_beside_the_bits_ticked_with_a_space_or_a_click_and_dither
 
 
 def test_whatever_sets_the_bits_unticks_auto_and_they_start_from_the_bits_shown():
-    d = brought_in()
-    b = box(d)
+    d = brought(photo())
+    b = d.top
     d.key("5", "a")
     assert b.chosen()[0] == AUTO and b.values["bits"] == 5      # the bits stay, shown gray
     d.key("Right")
@@ -585,27 +563,27 @@ def test_whatever_sets_the_bits_unticks_auto_and_they_start_from_the_bits_shown(
 
 def test_a_picture_drawn_in_few_colors_under_a_jpegs_noise_starts_at_auto_in_them():
     d = brought(noisy(drawn()))
-    assert box(d).chosen()[0] == AUTO
+    assert d.top.chosen()[0] == AUTO
     assert colors_of(shown(d)[0]) == {bytes(c) for c in FOUR}
-    assert box(d).below_text() == "auto: 4 colors"
+    assert d.top.below_text() == "auto: 4 colors"
 
 
 def test_at_auto_a_picture_drawn_in_few_colors_is_shown_in_them_and_the_line_says_how_many():
     d = reopened(drawn())
     d.key("a")
     assert colors_of(shown(d)[0]) == {bytes(c) for c in FOUR}
-    assert box(d).auto_text(False) == "auto: 4 colors"
+    assert d.top.auto_text(False) == "auto: 4 colors"
     d.key("b", "Space")                     # B&W: each color its gray
     grays = colors_of(shown(d)[0])
     assert len(grays) == 4 and all(c[0] == c[1] == c[2] for c in grays)
-    assert box(d).auto_text(True) == "auto: 4 gray levels"
+    assert d.top.auto_text(True) == "auto: 4 gray levels"
 
 
 def test_at_auto_a_photograph_is_shown_as_at_16_bits_undithered_and_the_line_says_so():
-    d = brought_in()
+    d = brought(photo())
     d.key("a")
     pic, = shown(d)
-    assert box(d).auto_text(False) == "auto: 65536 colors" and box(d).auto_text(True) == "auto: 256 gray levels"
+    assert d.top.auto_text(False) == "auto: 65536 colors" and d.top.auto_text(True) == "auto: 256 gray levels"
     assert pic.shown_pixels().data == replace(pic, bits=16, dither=False).shown_pixels().data
 
 
@@ -633,7 +611,7 @@ def test_at_auto_a_few_lone_pixels_of_a_color_of_their_own_are_kept():
         sky[4 * at:4 * at + 3] = bytes((255, 255, 255))
     d = reopened(Image(60, 40, bytes(sky)))
     d.key("a")
-    assert box(d).auto_text(False) == "auto: 2 colors"
+    assert d.top.auto_text(False) == "auto: 2 colors"
     px = shown(d)[0].shown_pixels().data
     assert [n for n in range(60 * 40) if px[4 * n:4 * n + 3] != bytes(3)] == stars
 
@@ -646,17 +624,9 @@ def test_auto_is_kept_in_the_file_and_the_next_picture_starts_from_what_it_is():
     again = pdeck.loads(pdeck.dumps(d.session.deck)).slides[d.session.slide_no].find(pic.id)
     assert again == pic and again.bits == AUTO and colors_of(again) == {bytes(c) for c in FOUR}
     d.app.editor.files.import_photo(photo())
-    assert box(d).chosen()[0] == FULL       # no palette in it: every color
+    assert d.top.chosen()[0] == FULL       # no palette in it: every color
     d.key("Esc", "Enter")                   # the photo kept, opened again: at auto
-    assert box(d).chosen()[0] == AUTO
-
-
-def with_a_file(data):
-    files, dirs = F.everything()
-    files[F.SPRITES + "/photo.jpg"] = data
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.app.editor.files.import_folder = F.SPRITES
-    return d
+    assert d.top.chosen()[0] == AUTO
 
 
 @functools.lru_cache(maxsize=None)
@@ -675,9 +645,9 @@ def nearly(colors, wanted, by=3):
 
 
 def test_a_large_jpeg_drawn_in_few_colors_comes_in_at_auto_in_them_and_the_photo_keeps_that_picture():
-    d = with_a_file(a_drawn_jpeg(1280, 720, 40))
+    d = F.with_a_file(a_drawn_jpeg(1280, 720, 40))
     d.key("Ctrl+i").type("photo").key("Enter")
-    assert box(d).chosen()[0] == AUTO and box(d).auto_text(False) == "auto: 4 colors"
+    assert d.top.chosen()[0] == AUTO and d.top.auto_text(False) == "auto: 4 colors"
     d.key("Enter")
     pic = d.session.selected()[0]
     assert (pic.w, pic.h) == (320, 180) and pic.auto is not None and nearly(colors_of(pic), FOUR)
@@ -691,7 +661,7 @@ def test_a_large_jpeg_drawn_in_few_colors_comes_in_at_auto_in_them_and_the_photo
 
 
 def test_a_jpeg_kept_at_other_colors_still_keeps_the_picture_in_its_own_palette_for_later():
-    d = with_a_file(a_drawn_jpeg(640, 360, 20))
+    d = F.with_a_file(a_drawn_jpeg(640, 360, 20))
     d.key("Ctrl+i").type("photo").key("Enter", "6", "Enter")
     pic = d.session.selected()[0]
     assert pic.bits == 6 and pic.auto is not None
@@ -699,11 +669,11 @@ def test_a_jpeg_kept_at_other_colors_still_keeps_the_picture_in_its_own_palette_
 
 
 def test_a_jpeg_background_at_auto_is_in_the_palette_it_was_drawn_in():
-    d = with_a_file(a_drawn_jpeg(640, 360, 20))
+    d = F.with_a_file(a_drawn_jpeg(640, 360, 20))
     d.right_click(4, 4).key("i")
     d.app.stack.top.cd(F.SPRITES)
     d.type("photo").key("Enter")
-    assert box(d).chosen()[0] == AUTO and box(d).auto_text(False) == "auto: 4 colors"
+    assert d.top.chosen()[0] == AUTO and d.top.auto_text(False) == "auto: 4 colors"
     d.key("Enter")
     px = d.session.slide.background.asset.frames[0]
     assert px.size == (320, 180) and nearly({px.data[i:i + 3] for i in range(0, len(px.data), 4)}, FOUR)

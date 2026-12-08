@@ -86,6 +86,14 @@ def rgb_bytes(c: Color) -> bytes:
     return bytes((c[0], c[1], c[2]))
 
 
+def tiled_row(paint, y: int, x0: int, x1: int, period: int) -> bytes:
+    """RGB bytes for pixels x0..x1-1 of row y of `paint`, whose colors repeat
+    every `period` pixels along the row."""
+    tile = b"".join(rgb_bytes(paint.at(x, y)) for x in range(x0, x0 + period))
+    n = x1 - x0
+    return (tile * (n // period + 1))[:3 * n]
+
+
 # How bright red, green and blue look to the eye (ITU-R BT.601).
 LUMA = (0.299, 0.587, 0.114)
 
@@ -122,10 +130,7 @@ class Paint:
         """RGB bytes for pixels x0..x1-1 of row y, or None if any is not opaque."""
         if not all(opaque(c) for c in self.colors()):
             return None
-        p = pattern_period(self.pattern)
-        tile = b"".join(rgb_bytes(self.at(x, y)) for x in range(x0, x0 + p))
-        n = x1 - x0
-        return (tile * (n // p + 1))[:3 * n]
+        return tiled_row(self, y, x0, x1, pattern_period(self.pattern))
 
     def __repr__(self):
         return f"Paint({self.a}, {self.b}, {self.pattern!r})"
@@ -158,9 +163,7 @@ class Gradient:
     def row_bytes(self, y: int, x0: int, x1: int) -> Optional[bytes]:
         if not all(opaque(c) for c in self.colors()):
             return None
-        tile = b"".join(rgb_bytes(self.at(x, y)) for x in range(x0, x0 + 4))
-        n = x1 - x0
-        return (tile * (n // 4 + 1))[:3 * n]
+        return tiled_row(self, y, x0, x1, 4)
 
 
 @dataclass(frozen=True)
@@ -338,14 +341,12 @@ class RampPaint:
     def row_bytes(self, y: int, x0: int, x1: int) -> Optional[bytes]:
         if not self.opaque:
             return None
-        ramp, n = self.ramp, x1 - x0
+        ramp = self.ramp
         if ramp.smooth and ramp.dither:
             colors = [bytes(c[:3]) for c in ramp.colors]
             return b"".join([colors[self.diffusion(x, y)] for x in range(x0, x1)])
         if self.dx == 0:                 # the same along the row, but for the dither's 4-pixel tile
-            p = 4 if ramp.dither else 1
-            tile = b"".join(rgb_bytes(self.at(x, y)) for x in range(x0, x0 + p))
-            return (tile * (n // p + 1))[:3 * n]
+            return tiled_row(self, y, x0, x1, 4 if ramp.dither else 1)
         if self.dy == 0:                 # every row alike, but for the dither's 4-row tile
             key = (y & 3 if ramp.dither else 0, x0, x1)
             row = self.rows.get(key)

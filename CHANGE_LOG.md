@@ -31,6 +31,7 @@ messages have the details.
 - The deck file format is now version 5. GIFs can now be told when to
   start, and pictures can be distorted. Decks saved by this version do
   not open in 0.4.0 or earlier.
+- Refactoring to reduce and simplify the code.
 
 ## 0.4.0 (December 7, 2026)
 

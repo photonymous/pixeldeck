@@ -220,7 +220,7 @@ def test_s4_export_html_from_the_menu_writes_one_page_named_after_the_deck():
     assert isinstance(d.app.stack.top, FileDialog) and d.app.stack.top.current() == "./"
     d.key("Enter")
     html = d.platform.files[EXPORT + "/pitch.html"].decode("utf-8")
-    assert type(d.app.stack.top).__name__ == "Editor"
+    assert d.top_name == "Editor"
     assert html.startswith("<!DOCTYPE html>") and "<title>pitch</title>" in html
     data = json.loads(re.search(r'<script type="application/json" id="deck">(.*?)</script>', html, re.S).group(1))
     assert len(data["slides"]) == 8 and set(data["extras"]) == {"card", "hint"}
@@ -241,8 +241,7 @@ def test_s4_export_html_asks_before_replacing_a_file():
 
 @pytest.mark.commit
 def test_s4_a_folder_that_cannot_be_written_gives_an_error_and_writes_nothing():
-    files, dirs = F.everything(export=True)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver(export=True).open_sample(4)
     d.platform.read_only.add(EXPORT)
     d.key("Alt+f", "e", "h").type("e").key("Enter", "Enter")
     assert d.app.stack.top.title == "CANNOT EXPORT" and EXPORT + "/pitch.html" not in d.platform.files

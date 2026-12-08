@@ -26,7 +26,7 @@ import re
 
 import pytest
 
-from pixeldeck.editor import editor, gifedit, help as H, menus
+from pixeldeck.editor import gifedit, help as H, menus, readout
 from pixeldeck.editor.actions import ACTIONS
 from pixeldeck.editor.dialogs import slides as slide_lists
 from pixeldeck.editor.pickers import color
@@ -193,7 +193,7 @@ EXCLUDED_TOPICS = {"title.menu", "picker.playback", "picker.photo", "obj.recolor
 def hint_sources():
     """(keys, sections) of the key hints the code draws in editor-wide places."""
     return [
-        (hint_keys([HELP, H.SEARCH] + editor.EMPTY_HINT), (ANYWHERE,)),
+        (hint_keys([HELP, H.SEARCH] + readout.EMPTY_HINT), (ANYWHERE,)),
         ({f"Alt+{menus.bar_letter(n)}" for n in menus.BAR_NAMES}, (ANYWHERE,)),
         (hint_keys(gifedit.KEYS_HINT) - hint_keys([HELP]), (FRAMES,)),
         (hint_keys(slide_lists.SLIDE_KEYS) - hint_keys([HELP]), (LISTS,)),

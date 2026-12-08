@@ -32,7 +32,6 @@ from functools import cached_property
 from typing import Optional, Tuple
 
 from . import autopal, fewcolors
-from .geom import clamp
 from .resample import whole_blocks
 from .errors import ImageError
 from .surface import Image
@@ -111,17 +110,12 @@ def halved(data: bytes) -> bool:
     return first >> 4 > second >> 4 or first & 15 > second & 15
 
 
-def fitted(w: int, h: int, fit: Tuple[int, int], cover: bool = False) -> Tuple[int, int]:
-    """The size a picture of w x h is made on its way in: no larger than
-    `fit`, as large as fits it; with `cover`, the size that just covers it,
-    larger if need be."""
-    if cover:
-        k = max(fit[0] / w, fit[1] / h)
-        return max(fit[0], round(w * k)), max(fit[1], round(h * k))
-    if w <= fit[0] and h <= fit[1]:
-        return w, h
-    k = min(fit[0] / w, fit[1] / h)
-    return clamp(round(w * k), 1, fit[0]), clamp(round(h * k), 1, fit[1])
+def covering(w: int, h: int, fit: Tuple[int, int]) -> Tuple[int, int]:
+    """The size that a picture of w x h is made on its way in: the size that
+    just covers `fit`. The size is larger than w x h if the picture is
+    smaller than `fit`."""
+    k = max(fit[0] / w, fit[1] / h)
+    return max(fit[0], round(w * k)), max(fit[1], round(h * k))
 
 
 def _opened(data: bytes):
@@ -154,7 +148,7 @@ def read_preview(data: bytes, fit: Tuple[int, int]) -> Image:
     """The picture within `fit` for a file list's preview, as every preview
     is made smaller: 1/N, each pixel exactly the average of the N x N it
     stands for (resample.whole_blocks). Pillow averages, so that even a
-    camera's 4000x3000 is quick. The photo itself comes in by `read_fitted`."""
+    camera's 4000x3000 is quick."""
     _pil, im = _opened(data)
     w, h = im.size
     n = max(1, -(-w // fit[0]), -(-h // fit[1]))
@@ -165,21 +159,6 @@ def read_preview(data: bytes, fit: Tuple[int, int]) -> Image:
     def work():
         part = im.crop((x0, y0, x0 + nw * bw, y0 + nh * bh)).reduce((bw, bh))   # each pixel an average
         return Image(nw, nh, part.tobytes())
-    return _pillow_says(work)
-
-
-def read_fitted(data: bytes, fit: Tuple[int, int]) -> Image:
-    """The picture on its way into a deck: if it is larger than `fit`, made
-    the largest size that fits, whatever the ratio, each pixel the average
-    of what it covers; else as it is."""
-    pil, im = _opened(data)
-    w, h = im.size
-
-    def work():
-        if w > fit[0] or h > fit[1]:
-            nw, nh = fitted(w, h, fit)
-            return Image(nw, nh, im.resize((nw, nh), _filters(pil).BOX).tobytes())   # each pixel an average
-        return Image(w, h, im.tobytes())
     return _pillow_says(work)
 
 
@@ -200,7 +179,7 @@ def read_cover(data: bytes, fit: Tuple[int, int]) -> Image:
 
     def work():
         filters, pic = _filters(pil), im
-        nw, nh = fitted(w, h, fit, cover=True)
+        nw, nh = covering(w, h, fit)
         if (nw, nh) != (w, h):               # averaged down, or made larger smoothly
             pic = pic.resize((nw, nh), filters.BOX if nw < w else filters.BICUBIC)
         left, top = (nw - fit[0]) // 2, (nh - fit[1]) // 2
@@ -213,10 +192,9 @@ def _filters(pil):
     return getattr(pil, "Resampling", pil)
 
 
-def recovered(data: bytes, fit: Tuple[int, int], cover: bool = False) -> Optional[Image]:
-    """The picture in the palette it was drawn in, the size `read` brings
-    it in at (`blend`, or `cover`); None if it has no palette (a
-    photograph). The palette is found from the file's own pixels and each
+def recovered(data: bytes, fit: Tuple[int, int]) -> Optional[Image]:
+    """The picture in the palette it was drawn in, the size `read_cover`
+    brings it in at; None if it has no palette (a photograph). The palette is found from the file's own pixels and each
     takes its color of it; made smaller, each pixel is then the most
     central color of its block, never a blend (pixels/autopal.py). Made
     larger, to cover the slide, it is made larger smoothly and each pixel
@@ -231,7 +209,7 @@ def recovered(data: bytes, fit: Tuple[int, int], cover: bool = False) -> Optiona
     try:
         im = ops.exif_transpose(pil.open(io.BytesIO(data), formats=FORMATS)).convert("RGBA")
         w, h = im.size
-        nw, nh = fitted(w, h, fit, cover)
+        nw, nh = covering(w, h, fit)
         sw, sh = min(w, SPREAD * nw), min(h, SPREAD * nh)
         if (sw, sh) != (w, h):
             im = im.resize((sw, sh), _filters(pil).NEAREST)
@@ -244,23 +222,18 @@ def recovered(data: bytes, fit: Tuple[int, int], cover: bool = False) -> Optiona
     if nw > w or nh > h:                     # only to cover: larger, smoothly
         return fewcolors.snapped(read_cover(data, fit), found.colors)
     pic = fewcolors.resized(autopal.recovered(own, found), nw, nh)
-    if cover:
-        left, top = (nw - fit[0]) // 2, (nh - fit[1]) // 2
-        rows = [pic.data[4 * (nw * y + left):4 * (nw * y + left + fit[0])] for y in range(top, top + fit[1])]
-        pic = Image(fit[0], fit[1], b"".join(rows))
-    return pic
+    return pic.cut((nw - fit[0]) // 2, (nh - fit[1]) // 2, *fit)
 
 
 class Jpeg:
-    """A JPEG on its way into a deck: `img`, its pixels within `fit` as
-    `read` brings them in (each an average; with `cover`, a slide's worth
-    that covers `fit`), and `own`, the same picture in the palette it was
+    """A JPEG on its way into a deck: `img`, a slide's worth of its pixels
+    that covers `fit`, as `read_cover` brings them in, and `own`, the same picture in the palette it was
     drawn in (`recovered`; None if it has none), found from the file's
     own pixels the first time it is asked for."""
 
-    def __init__(self, data: bytes, fit: Tuple[int, int], cover: bool = False):
-        self.img = read_cover(data, fit) if cover else read_fitted(data, fit)
-        self._file = (data, fit, cover)
+    def __init__(self, data: bytes, fit: Tuple[int, int]):
+        self.img = read_cover(data, fit)
+        self._file = (data, fit)
 
     @cached_property
     def own(self) -> Optional[Image]:

@@ -59,9 +59,6 @@ class SelectDrag(Drag):
         if s.preview is not None:
             s.finish_preview(s.selection)
 
-    def cancel(self, ed):
-        ed.session.cancel_preview()
-
     def tag(self, ed, c):
         return self.moved_tag(ed, c) if self.moved else None
 

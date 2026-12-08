@@ -24,7 +24,7 @@ from ...doc.style import NO_COLOR, rgba
 from ...pixels.events import Key, Wheel
 from ...pixels.geom import clamp, inside
 from ...pixels.surface import H, W
-from ...ui.widgets import Box
+from ...ui.boxtext import fit_moved
 from ..boxes import Dialog
 from ..placing import box_spot
 
@@ -72,9 +72,9 @@ class Picker(Dialog):
         """Its width and height, as it would be drawn now."""
         raise NotImplementedError
 
-    def paint(self, c, x: int, y: int) -> Box:
-        """Draw it with its top-left corner at (x, y), or as near as keeps it
-        on the screen; its box."""
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
+        """Draw it in its box (x, y, w, h), which `draw` has kept on the
+        screen (`fit_moved`)."""
         raise NotImplementedError
 
     def passes(self, ev) -> bool:
@@ -142,7 +142,10 @@ class Picker(Dialog):
     def draw(self, c, ctx=None) -> None:
         if self.spot is None:
             self.spot = self.place()
-        self.box = self.paint(c, *self.spot)
+        w, h = self.size()
+        x, y = fit_moved(*self.spot, w, h)
+        self.box = (x, y, w, h)
+        self.paint(c, x, y, w, h)
 
     # -- what they all do ----------------------------------------------------------------
     def changed(self) -> None:

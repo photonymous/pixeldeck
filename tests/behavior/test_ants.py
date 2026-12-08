@@ -24,7 +24,7 @@ def top(f, box):
 
 
 def selected_star(d):
-    d.click(*d.pixel_of("star")).move(200, 170)                    # the pointer off its walls
+    d.click_on("star").move(200, 170)                    # the pointer off its walls
     return d.app.editor.view.box(d.obj("star").box())
 
 

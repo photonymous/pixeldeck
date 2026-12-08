@@ -3,33 +3,30 @@ headless program, asserting on the deck and the session. Each test names the
 section of the specification it checks."""
 
 import random
+from dataclasses import replace
 
 import pytest
 
 from pixeldeck.doc import pdeck
+from pixeldeck.edit import ops
 from pixeldeck.doc.render import render_slide
 from pixeldeck.editor import marks
-from pixeldeck.doc.objects import Ellipse, Rect, Text
+from pixeldeck.doc.objects import Ellipse
 from pixeldeck.doc.style import Style
 from pixeldeck.editor.dialogs.files import FileDialog
 from pixeldeck.editor.dialogs.message import MessageBox
 from pixeldeck.editor.help import HelpBox, HelpPointer, topics
 from pixeldeck.editor.pickers.color import PAIR_X, PAIR_Y
-from pixeldeck.editor.menus import BarMenu, ContextMenu
-from pixeldeck.editor.title import TitleMenu
-from pixeldeck.edit.history import DEPTH
+from pixeldeck.editor.menus import BarMenu
 from pixeldeck.pixels import png
+from pixeldeck.pixels.events import Key
 from pixeldeck.pixels.geom import inside, union
 from pixeldeck.ui.boxtext import help_box_size, help_scroll_track
-from pixeldeck.ui.menu import MenuChain
 from pixeldeck.ui.widgets import scrolled_to
 
 from devtools import files as F
 from devtools.driver import DECKS, Driver, menu_names, noise_over
-
-
-def top(d):
-    return type(d.app.stack.top).__name__
+from tests.decks import deck_json
 
 
 # -- 3. Modes ------------------------------------------------------------------------
@@ -41,22 +38,22 @@ def test_3_esc_closes_submenu_then_menu_back_to_the_bar_then_the_bar_then_opens_
     d.key("Esc")
     assert len(chain.levels) == 1 and not chain.closed and d.app.overlay
     d.key("Esc")
-    assert chain.closed and top(d) == "Editor" and d.app.overlay    # back to the bar, Slide highlighted
+    assert chain.closed and d.top_name == "Editor" and d.app.overlay    # back to the bar, Slide highlighted
     assert d.app.bar.pick == "Slide"
     d.key("Esc")
-    assert top(d) == "Editor" and not d.app.overlay                  # the bar is hidden
+    assert d.top_name == "Editor" and not d.app.overlay                  # the bar is hidden
     d.key("Esc")
-    assert top(d) == "TitleMenu"
+    assert d.top_name == "TitleMenu"
     d.key("Esc")
-    assert top(d) == "Editor"
+    assert d.top_name == "Editor"
 
 
 def test_3_alt_shows_the_bar_at_once_a_tap_leaves_it_visible_and_a_second_tap_hides_it():
     d = Driver().open_sample(4)
     d.hold("Alt")
-    assert d.app.overlay and top(d) == "Editor"      # at once, on the press
+    assert d.app.overlay and d.top_name == "Editor"      # at once, on the press
     d.release("Alt")
-    assert d.app.overlay and top(d) == "Editor"      # tapped: it stays visible
+    assert d.app.overlay and d.top_name == "Editor"      # tapped: it stays visible
     d.hold("Alt")
     assert d.app.overlay
     d.release("Alt")
@@ -64,7 +61,7 @@ def test_3_alt_shows_the_bar_at_once_a_tap_leaves_it_visible_and_a_second_tap_hi
     d.key("Alt")
     assert d.app.overlay
     d.key("Esc")                                     # Esc hides it too
-    assert not d.app.overlay and top(d) == "Editor"
+    assert not d.app.overlay and d.top_name == "Editor"
     d.hold("Alt").key("Right").release("Alt")        # Alt used with another key: hidden on release
     assert not d.app.overlay
 
@@ -78,7 +75,7 @@ def test_3_while_a_tap_keeps_the_bar_visible_a_menu_letter_drops_it_and_a_second
     d.key("Alt", "Alt+f")                            # a second press of Alt, with F: File
     assert d.app.stack.top.name == "File"
     d.key("Alt")                                     # a tap with a menu dropped closes it all
-    assert top(d) == "Editor" and not d.app.overlay
+    assert d.top_name == "Editor" and not d.app.overlay
     d.key("Alt+f")
     assert d.app.stack.top.name == "File" and d.app.overlay   # Alt released, the menu keeps the bar
     d.key("Alt+e")                                   # a menu open: Alt+E moves to Edit
@@ -88,15 +85,15 @@ def test_3_while_a_tap_keeps_the_bar_visible_a_menu_letter_drops_it_and_a_second
 def test_3_while_a_tap_keeps_the_bar_visible_a_shortcut_acts_and_hides_it_a_meaningless_key_does_nothing():
     d = Driver().open_sample(4)
     d.key("Alt", "r")                                # R, Rectangle: it acts, the bar is hidden
-    assert d.session.tool == "rect" and not d.app.overlay and top(d) == "Editor"
+    assert d.session.tool == "rect" and not d.app.overlay and d.top_name == "Editor"
     d.key("Alt", "h", "7", "F7")                     # no meaning: nothing happens, the bar stays
-    assert d.session.tool == "rect" and d.app.overlay and top(d) == "Editor"
+    assert d.session.tool == "rect" and d.app.overlay and d.top_name == "Editor"
     d.key("Right", "Right", "Right")                 # the arrows move along the bar without Alt
-    assert d.app.bar.pick == "Tools" and top(d) == "Editor"
+    assert d.app.bar.pick == "Tools" and d.top_name == "Editor"
     d.key("Enter")                                   # Enter drops it, as Down does
     assert d.app.stack.top.name == "Tools"
     d.key("Esc")
-    assert d.app.overlay and top(d) == "Editor" and d.app.bar.pick == "Tools"
+    assert d.app.overlay and d.top_name == "Editor" and d.app.bar.pick == "Tools"
     d.key("Ctrl+z")                                  # a Ctrl shortcut acts and hides it too
     assert not d.app.overlay
 
@@ -105,13 +102,13 @@ def test_3_while_a_tap_keeps_the_bar_visible_a_click_on_a_name_drops_it_and_one_
     d = Driver().open_sample(4)
     tool = d.session.tool
     d.key("Alt")
-    x, w = d.app.editor.bar_places()["Edit"]
+    x, w = d.app.editor.barkeys.places()["Edit"]
     d.click(x + 2, 4)
     assert d.app.stack.top.name == "Edit"
     d.key("Esc")
-    assert d.app.overlay and top(d) == "Editor"
+    assert d.app.overlay and d.top_name == "Editor"
     selected = set(d.session.selection)
-    d.click(*d.pixel_of("star"))                     # hides the bar, and goes no further
+    d.click_on("star")                     # hides the bar, and goes no further
     assert not d.app.overlay and set(d.session.selection) == selected and d.session.tool == tool
 
 
@@ -129,9 +126,9 @@ def test_3_losing_the_keys_hides_a_bar_left_visible_by_a_tap():
 def test_3_alt_highlights_the_menu_used_last_and_arrows_move_it_down_drops_it():
     d = Driver().open_sample(4)
     d.hold("Alt")
-    assert d.app.bar.pick == "File" and top(d) == "Editor"    # highlighted, not dropped
+    assert d.app.bar.pick == "File" and d.top_name == "Editor"    # highlighted, not dropped
     d.key("Right", "Right")
-    assert d.app.bar.pick == "Slide" and top(d) == "Editor"
+    assert d.app.bar.pick == "Slide" and d.top_name == "Editor"
     d.key("Down")
     assert d.app.stack.top.name == "Slide"
     d.release("Alt").key("Esc", "Esc")
@@ -139,11 +136,10 @@ def test_3_alt_highlights_the_menu_used_last_and_arrows_move_it_down_drops_it():
     d.hold("Alt")
     assert d.app.bar.pick == "Slide"                  # the one used last
     d.key("Left").release("Alt")
-    assert not d.app.overlay and top(d) == "Editor"   # released without dropping: gone
+    assert not d.app.overlay and d.top_name == "Editor"   # released without dropping: gone
 
 
 def test_3_a_missed_alt_release_does_not_leave_the_bar_up():
-    from pixeldeck.pixels.events import Key
     d = Driver().open_sample(4)
     d.app.handle(Key("Alt"))                         # the window loses the keys; no release comes
     d.app.handle(Key("r"))
@@ -164,13 +160,6 @@ def test_3_right_enters_a_submenu_and_left_comes_back_out():
     assert d.app.stack.top.name == "Edit"
     d.key("Down", "Right")                            # on an entry without a submenu: the next menu
     assert d.app.stack.top.name == "Slide"
-
-
-def test_3_first_launch_title_menu_grays_resume_save_present():
-    d = Driver().key("Esc")
-    menu = d.app.stack.top
-    assert [menu.enabled(n) for n in range(6)] == [False, True, True, False, False, True]
-    assert menu.selected == 1
 
 
 def test_3_f5_presents_from_the_first_slide_and_shift_f5_from_this_one():
@@ -219,7 +208,7 @@ def test_4_the_pointer_hides_while_a_text_is_typed_and_on_another_slide():
 def test_4_shift_and_ctrl_alone_do_not_end_typing():
     """Bug: pressing Shift for a capital ended the text, and the letter then
     acted as a tool key (Shift+T picked the Text tool instead of typing T)."""
-    from pixeldeck.pixels.events import Key, KeyUp
+    from pixeldeck.pixels.events import KeyUp
     d = Driver().open_sample(4)
     d.key("t").click(150, 170).type("a")
     for k in ("T", "e", "X", "t"):
@@ -239,7 +228,7 @@ def test_4_shift_and_ctrl_alone_do_not_end_typing():
 def test_5_2_a_new_object_takes_the_style_of_the_last_one_drawn_or_styled_but_the_drawing_colors():
     d = Driver().open_sample(4)
     colors = (d.session.style.ink, d.session.bg_ink)
-    d.click(*d.pixel_of("circle"))
+    d.click_on("circle")
     d.key("Alt+o", "l", *["Right"] * 3, "Enter")    # restyle: width 2 to 5 (the Outline box)
     assert (d.session.style.ink, d.session.bg_ink) == colors and d.obj("circle").style.fill is not None
     d.key("i").drag((10, 150), (30, 170))
@@ -252,7 +241,7 @@ def test_5_3_order_keys_move_the_object_and_do_nothing_at_the_ends():
     d = Driver().open_sample(4)
     ids = lambda: [o.id for o in d.session.deck.slides[4].objects]
     rect = d.ids("pile_rect")[0]
-    d.click(*d.pixel_of("pile_rect"))
+    d.click_on("pile_rect")
     start = ids().index(rect)
     d.key("]")
     assert ids().index(rect) == start + 1
@@ -268,8 +257,7 @@ def test_5_3_order_keys_move_the_object_and_do_nothing_at_the_ends():
 
 
 def test_5_1_resizing_a_circle_changes_its_parameters_and_a_pencil_stroke_keeps_its_pixels():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).drag((241, 81), (253, 77))
+    d = Driver().open_sample(4).click_on("circle").drag((241, 81), (253, 77))
     c = d.obj("circle")
     assert (c.w, c.h) == (60, 44)
     pen = d.obj("pen0")
@@ -283,11 +271,10 @@ def test_5_1_resizing_a_circle_changes_its_parameters_and_a_pencil_stroke_keeps_
 
 
 def test_5_4_shift_click_adds_and_removes_and_arrows_nudge_one_pixel():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
-    d.click(*d.pixel_of("star"), shift=True)
+    d = Driver().open_sample(4).click_on("rect")
+    d.click_on("star", shift=True)
     assert d.session.selection == {d.ids("rect")[0], d.ids("star")[0]}
-    d.click(*d.pixel_of("star"), shift=True)
+    d.click_on("star", shift=True)
     assert d.session.selection == {d.ids("rect")[0]}
     x = d.obj("rect").x
     d.key("Right", "Right", "Left")
@@ -304,11 +291,11 @@ def test_5_4_a_selection_box_selects_what_it_fully_encloses():
 def test_edit_menu_clipboard():
     d = Driver().open_sample(4)
     n = len(d.session.deck.slides[4].objects)
-    d.click(*d.pixel_of("rect")).key("Ctrl+c", "Ctrl+v")
+    d.click_on("rect").key("Ctrl+c", "Ctrl+v")
     assert len(d.session.deck.slides[4].objects) == n + 1
     d.key("Del")
     assert len(d.session.deck.slides[4].objects) == n
-    d.click(*d.pixel_of("rect")).key("Ctrl+d", "Ctrl+d")
+    d.click_on("rect").key("Ctrl+d", "Ctrl+d")
     assert len(d.session.deck.slides[4].objects) == n + 2
     d.key("Ctrl+a")
     assert len(d.session.selection) == n + 2
@@ -333,21 +320,9 @@ def test_undo_any_sequence_of_edits_then_as_many_undos_restores_an_equal_deck():
         before = d.session.deck
         d.key(key)
         steps += d.session.deck != before
-    for _ in range(steps):
-        d.key("Ctrl+z")
+    d.key("Ctrl+z", times=steps)
     assert d.session.deck == original
     assert not d.session.modified
-
-
-def test_undo_keeps_the_last_200_steps():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
-    for n in range(DEPTH + 30):
-        d.key("Down" if n % 2 else "Right")           # (a run of presses one way would be one step)
-    undone = 0
-    while d.session.undo():
-        undone += 1
-    assert undone == DEPTH
 
 
 # -- 7. Text ---------------------------------------------------------------------------
@@ -385,41 +360,14 @@ def test_7_the_cursor_shows_on_the_line_it_is_on():
     d.session.font, d.session.sx, d.session.sy = "micro", 1, 1
     d.key("t").click(100, 140).type("AB").key("Enter").type("C")
     t = d.app.editor.typing.obj
-    from pixeldeck.editor import marks
     assert marks.caret_place(t, len(t.text)) == (t.x + t.bitmap_font().line_width("C"), t.y + 8)  # a cell down
     assert marks.caret_place(t, 2) == (t.x + t.bitmap_font().line_width("AB"), t.y)
-    from dataclasses import replace
     t2 = replace(t, line_gap=5)
     assert marks.caret_place(t2, len(t.text)) == (t.x + t.bitmap_font().line_width("C"), t.y + 13)  # and its gap
 
 
-def test_7_a_text_with_nothing_typed_is_not_kept():
-    d = Driver().open_sample(4)
-    n = len(d.session.deck.slides[4].objects)
-    d.key("t").click(150, 172).key("Esc")
-    assert len(d.session.deck.slides[4].objects) == n
-    assert not d.session.modified
-
-
-def test_7_ctrl_shift_arrows_scale_text_by_whole_numbers():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("wide"))
-    d.key("Ctrl+Shift+Up", "Ctrl+Shift+Up", "Ctrl+Shift+Left")
-    t = d.obj("wide")
-    assert (t.sx, t.sy) == (3, 3)
-
-
-def test_7_typing_is_one_undo_step():
-    d = Driver().open_sample(4)
-    d.key("t").click(150, 172).type("HELLO").key("Esc")
-    assert d.session.modified
-    d.key("Ctrl+z")
-    assert not d.session.modified
-
-
 def test_character_map_types_the_chosen_character():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("console")).key("F2")
+    d = Driver().open_sample(3).click_on("console").key("F2")
     m = d.app.stack.top
     m.current = "♥"
     d.key("Enter", "Enter", "Esc")
@@ -428,8 +376,7 @@ def test_character_map_types_the_chosen_character():
 
 # -- 8. Color ---------------------------------------------------------------------------
 def test_8_1_the_color_chooser_previews_and_esc_puts_it_back():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
+    d = Driver().open_sample(4).click_on("rect").key("Alt+o", "n", "c")
     old = d.obj("rect").style.fill
     d.key("Tab", "Tab", "Tab", "Up", "Up")                    # past the rectangle and the strips to R
     assert d.session.view.slides[4].find(d.ids("rect")[0]).style.fill[0] == old[0] + 2
@@ -442,7 +389,6 @@ def test_8_1_the_color_chooser_previews_and_esc_puts_it_back():
 def test_the_eyedropper_takes_a_pixel_and_w_asks_the_system():
     d = Driver().open_sample(0)
     d.right_click(10, 100).key("c", "e")
-    from pixeldeck.doc.render import render_slide
     sun = render_slide(d.session.deck.slides[0]).get(150, 92)
     d.click(150, 92)                                  # the sun
     picker = d.app.stack.top
@@ -452,8 +398,7 @@ def test_the_eyedropper_takes_a_pixel_and_w_asks_the_system():
 
 
 def test_8_2_dither_keys_g_h_x():
-    d = Driver().open_sample(2)
-    d.click(*d.pixel_of("bar2")).key("Alt+o", "n", "d")
+    d = Driver().open_sample(2).click_on("bar2").key("Alt+o", "n", "d")
     picker = d.app.stack.top
     a, b = picker.a, picker.b
     d.key("x")
@@ -464,8 +409,7 @@ def test_8_2_dither_keys_g_h_x():
 
 # -- 9. Images ----------------------------------------------------------------------------
 def test_9_import_puts_a_gif_on_the_slide_and_it_plays():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(0)
+    d = F.driver().open_sample(0)
     d.key("Ctrl+i", "Backspace").type("a").key("Enter").type("s").key("Enter").type("sl").key("Enter")
     obj = d.session.deck.slides[0].objects[-1]
     assert obj.KIND == "GIF" and (obj.w, obj.h) == (16, 16)
@@ -474,7 +418,6 @@ def test_9_import_puts_a_gif_on_the_slide_and_it_plays():
 
 def test_9_gif_playback_modes():
     d = Driver().open_sample(6)
-    from dataclasses import replace
     g = replace(d.obj("slime1"), speed=0)
     assert [replace(g, mode="once").frame_at(t) for t in (0, 350, 5000)] == [0, 3, 3]
     assert [replace(g, mode="pingpong").frame_at(t) for t in range(0, 700, 100)] == [0, 1, 2, 3, 2, 1, 0]
@@ -493,9 +436,7 @@ def test_an_unreadable_picture_gives_an_error_and_adds_nothing():
 
 
 def test_9_a_background_image_remembers_its_file_and_the_file_list_starts_there():
-    import io, json, zipfile
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(0)
+    d = F.driver().open_sample(0)
     ed = d.app.editor
     ed.run("bg.image")
     d.key("Backspace").type("a").key("Enter").type("b").key("Enter").type("st").key("Enter")
@@ -509,7 +450,7 @@ def test_9_a_background_image_remembers_its_file_and_the_file_list_starts_there(
 
     def written(path):                               # in the file, relative to the deck's folder
         ed.files.write(path)
-        raw = json.loads(zipfile.ZipFile(io.BytesIO(d.platform.files[path])).read("deck.json"))
+        raw = deck_json(d.platform.files[path])
         return raw["slides"][0]["background"].get("file")
     art = F.BACKGROUNDS.rsplit("/", 1)[0]
     assert written(art + "/talk.pdeck") == "backgrounds/stars.png"      # inside the deck's folder: named
@@ -652,8 +593,7 @@ def test_11_the_outline_is_named_line_for_a_line():
 
 
 def test_11_open_recent_opens_the_deck_and_clear_recent_empties_the_list():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs, recent=[DECKS + "/demo.pdeck"])
+    d = F.driver(recent=[DECKS + "/demo.pdeck"])
     d.key("Alt+f", "r", "1")
     assert d.session.path == DECKS + "/demo.pdeck" and len(d.session.deck.slides) == 12
     d.key("Alt+f", "r", "r")                                    # Clear recent, at the bottom
@@ -661,24 +601,12 @@ def test_11_open_recent_opens_the_deck_and_clear_recent_empties_the_list():
 
 
 # -- 14. Help ---------------------------------------------------------------------------------
-def menu_row(d, label):
-    """The middle of the open menu row with this label (the help pointer
-    is on top of the menus, so `Driver.point_at` does not find them)."""
-    d.frame()
-    for level in reversed(d.app.stack.find(MenuChain).levels):
-        for n, item in enumerate(level.items):
-            if item is not None and item.plain == label and n in level.rows:
-                x, y, w, h = level.rows[n]
-                return x + w // 2, y + h // 2
-    raise AssertionError(f"no open menu row {label!r}")
-
-
 def test_14_question_mark_explains_menu_entry_then_object_then_becomes_the_pointer():
     d = Driver().open_sample(4)
     d.key("Alt+f", "Down", "?")
     assert isinstance(d.app.stack.top, HelpBox) and d.app.stack.top.title == "NEW DECK"
     d.key("Esc", "Esc", "Esc")
-    d.click(*d.pixel_of("star")).explain_selected()          # ? is the help pointer, also with a selection
+    d.click_on("star").explain_selected()          # ? is the help pointer, also with a selection
     assert d.app.stack.top.title.startswith("POLYGON")
     d.key("Esc").key("Ctrl+a")                               # the keys work as usual under the help pointer
     assert isinstance(d.app.stack.top, HelpPointer) and len(d.session.selection) > 1
@@ -687,7 +615,7 @@ def test_14_question_mark_explains_menu_entry_then_object_then_becomes_the_point
     d.session.select(())
     d.key("?")
     assert isinstance(d.app.stack.top, HelpPointer)
-    d.click(*d.pixel_of("rect"))
+    d.click_on("rect")
     assert isinstance(d.app.stack.top, HelpBox) and d.app.stack.top.title == "RECTANGLE"
     assert d.app.pointer_kind() == "help"
     pointer, deck = d.app.stack.find(HelpPointer), d.session.deck
@@ -696,7 +624,7 @@ def test_14_question_mark_explains_menu_entry_then_object_then_becomes_the_point
     d.key("f", "Down")                                       # File drops beneath the help pointer, and the keys walk it
     menu = d.app.stack.find(BarMenu)
     assert d.app.stack.top is pointer and d.app.pointer_kind() == "help"
-    d.click(*menu_row(d, "New deck"))                        # explained, not run, and the menu stays open
+    d.open_at("New deck")                        # explained, not run, and the menu stays open
     assert d.app.stack.top.title == "NEW DECK" and d.session.deck is deck and not menu.closed
     d.key("Esc", "?")                                        # the box; with a menu open, ? explains its entry
     assert d.app.stack.top.title == "NEW DECK"
@@ -705,7 +633,7 @@ def test_14_question_mark_explains_menu_entry_then_object_then_becomes_the_point
         d.key("Down")
     d.key("Right")                                           # its submenu opens by its key
     sub = next(item for item in menu.top.items if item is not None)
-    d.click(*menu_row(d, sub.plain))                         # and a click on its entry explains it
+    d.open_at(sub.plain)                         # and a click on its entry explains it
     assert isinstance(d.app.stack.top, HelpBox) and len(menu.levels) == 2
     d.key("Esc", "Esc", "Esc")                               # the box, the submenu, the menu: back to the bar
     assert menu.closed and d.app.bar.visible and d.app.stack.top is pointer
@@ -761,14 +689,14 @@ def test_14_help_that_fits_does_not_scroll():
 
 def test_14_a_click_in_a_help_box_is_not_a_click_on_what_is_under_it():
     d = Driver().open_sample(4)
-    d.key("?").click(*d.pixel_of("rect"))                             # the help pointer explains the rectangle
+    d.key("?").click_on("rect")                             # the help pointer explains the rectangle
     box = d.app.stack.top
     d.frame()
     bx, by, bw, bh = box.box
     d.click(bx + bw // 2, by + bh // 2)                               # in its text
     d.click(bx + 3, by + 3)                                           # in its heading
     assert d.app.stack.top is box and box.title == "RECTANGLE"
-    d.click(*d.pixel_of("star"))                                      # anywhere else: the next thing explains itself
+    d.click_on("star")                                      # anywhere else: the next thing explains itself
     assert d.app.stack.top is not box and d.app.stack.top.title == "POLYGON"
     d.key("Esc", "Esc")
     d.key("Alt+f", "Down", "?")                                       # without the help pointer: a menu entry's
@@ -812,9 +740,8 @@ def test_14_every_help_topic_fits_on_the_screen_at_any_width_a_box_opens_at():
 
 # -- Files ---------------------------------------------------------------------------------------
 def test_save_then_open_gives_the_same_deck_and_clears_the_star():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Right")
+    d = F.driver().open_sample(4)
+    d.click_on("rect").key("Right")
     assert d.session.modified
     d.key("Ctrl+s")
     assert not d.session.modified
@@ -822,17 +749,8 @@ def test_save_then_open_gives_the_same_deck_and_clears_the_star():
     assert d.platform.recent()[0] == DECKS + "/pitch.pdeck"
 
 
-def test_save_as_writes_a_new_file_named_as_typed():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.key("Alt+f", "a").type("-v2").key("Enter")
-    assert DECKS + "/pitch-v2.pdeck" in d.platform.files
-    assert d.session.path == DECKS + "/pitch-v2.pdeck"
-
-
 def test_save_as_enter_saves_only_from_the_name_and_tab_moves_between_list_and_name():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver().open_sample(4)
     d.key("Alt+f", "a")
     dialog = d.app.stack.top
     assert dialog.focus == "name"
@@ -849,8 +767,7 @@ def test_save_as_enter_saves_only_from_the_name_and_tab_moves_between_list_and_n
 
 
 def test_save_as_clicking_the_name_gives_it_the_keys():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver().open_sample(4)
     d.key("Alt+f", "a", "Tab")
     dialog = d.app.stack.top
     d.app.frame()                                    # drawn, so the parts know where they are
@@ -871,9 +788,8 @@ def test_new_deck_with_changes_asks_and_cancel_keeps_everything():
 
 
 def test_quit_with_changes_asks_save_and_saves_first():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Right", "Ctrl+q")
+    d = F.driver().open_sample(4)
+    d.click_on("rect").key("Right", "Ctrl+q")
     assert not d.platform.quit_requested
     d.key("s")
     assert d.platform.quit_requested and not d.session.modified
@@ -889,28 +805,17 @@ def test_the_windows_close_button_quits_as_ctrl_q_does():
     assert not d.platform.quit_requested and isinstance(d.app.stack.top, MessageBox)   # unsaved: asked first
 
 
-def test_a_damaged_deck_gives_an_error_and_leaves_the_open_deck_untouched():
-    files, dirs = F.everything(damaged="holiday.pdeck")
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    deck = d.session.deck
-    d.key("Ctrl+o").type("h").key("Enter")
-    assert isinstance(d.app.stack.top, MessageBox) and d.app.stack.top.title == "CANNOT OPEN"
-    assert d.session.deck is deck and d.session.path == DECKS + "/pitch.pdeck"
-
-
 def test_a_read_only_folder_gives_an_error_and_keeps_the_star():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver().open_sample(4)
     d.platform.read_only.add(DECKS)
-    d.click(*d.pixel_of("rect")).key("Right", "Ctrl+s")
+    d.click_on("rect").key("Right", "Ctrl+s")
     assert isinstance(d.app.stack.top, MessageBox) and d.app.stack.top.title == "CANNOT SAVE"
     assert d.session.modified
 
 
 @pytest.mark.commit
 def test_export_pngs_writes_one_file_per_slide_at_the_chosen_scale():
-    files, dirs = F.everything(export=True)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver(export=True).open_sample(4)
     d.key("Alt+f", "e", "p").type("e").key("Enter", "Tab", "Down", "Down", "Down", "Enter")   # scale: 3 down
     d.key("r")                                     # three of them are there already: Replace
     out = {p: v for p, v in d.platform.files.items() if p.startswith(DECKS + "/export/pitch-")}
@@ -918,17 +823,8 @@ def test_export_pngs_writes_one_file_per_slide_at_the_chosen_scale():
     assert png.size(out[DECKS + "/export/pitch-05.png"]) == (320 * 3, 180 * 3)
 
 
-def test_f11_toggles_fullscreen_and_the_scale_follows_the_window():
-    d = Driver()
-    d.key("F11")
-    assert not d.platform.fullscreen and d.app.scale() == 3
-    d.key("F11")
-    assert d.platform.fullscreen and d.app.scale() == 6
-
-
 # -- Zoom (mouse wheel) -----------------------------------------------------------------------
 def test_the_wheel_zooms_by_whole_numbers_about_the_pointer():
-    from pixeldeck.doc.render import render_slide
     d = Driver().open_sample(4).move(200, 90)
     view = d.app.editor.view
     under = view.to_slide(200, 90)
@@ -964,8 +860,7 @@ def test_drawing_while_zoomed_works_in_slide_pixels():
 
 
 def test_selection_marks_stay_one_canvas_pixel_thin_when_zoomed():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle"))
+    d = Driver().open_sample(4).click_on("circle")
     d.wheel(218, 58, -1)                           # 2x about the circle
     v = d.app.editor.view
     x, y, w, h = v.box(d.obj("circle").box())
@@ -1000,7 +895,7 @@ def test_the_pencil_pointer_shows_the_tip_at_its_zoomed_size():
     tip = {(bx + dx * 3 + i, by + dy * 3 + j) for dx, dy in shapes.pencil_tip(3) for i in range(3) for j in range(3)}
     ring = {(x + i, y + j) for x, y in tip for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))} - tip
     corners = {(x + i, y + j) for x, y in tip for i in (-1, 0, 1) for j in (-1, 0, 1)} - tip - ring
-    zoomed = v.apply(__import__("pixeldeck.doc.render", fromlist=["x"]).render_slide(d.session.slide))
+    zoomed = v.apply(render_slide(d.session.slide))
     assert all(frame.get(*p) == (255, 214, 64) for p in tip)       # the tip in the drawing color
     from pixeldeck.ui.pointers import contrasting
     assert all(frame.get(*p) == contrasting(zoomed.get(*p)) for p in ring)   # one canvas pixel of ring
@@ -1019,6 +914,7 @@ def test_the_pencil_draws_the_foreground_with_the_left_button_and_the_background
     assert sketch.KIND == "BITMAP" and (40, 200, 90, 255) in sketch.colors()
     assert render_slide(d.session.deck.slides[0]).get(50, 125) == (40, 200, 90)
     assert d.app.stack.top is d.app.editor                     # no right-click menu
+    assert pdeck.loads(pdeck.dumps(d.session.deck)) == d.session.deck
 
 
 def test_the_pencil_pointer_shows_the_left_buttons_color_and_x_swaps_the_two():
@@ -1060,8 +956,7 @@ def test_the_right_button_selects_the_background_with_the_eyedropper_too_and_the
     assert max(d.session.bg_ink[:3]) == 254 and d.session.color_last == 1
     d.key("p").drag((40, 40), (90, 60))                        # the left button draws: the chooser keeps its own
     d.key("c")
-    d.app.frame()
-    p = d.app.stack.top
+    p = d.opened()
     sx, sy, _sw, _sh = strip_box(*p.box[:2], 0)
     d.click(sx + 2, sy)                                        # the left button sets the color selected: the background
     assert p.which == 1 and max(p.held[1][:3]) == 255 and p.held[0] == (254, 255, 255, 255)
@@ -1090,7 +985,6 @@ def test_the_drawing_colors_swap_and_their_squares_choose_which_one_changes():
 
 # -- One selection for every kind ---------------------------------------------------------------
 def test_every_kind_is_grabbed_by_the_same_corners_on_its_outermost_pixels():
-    from pixeldeck.editor import marks
     d = Driver().open_sample(4)
     for tag in ("arrow", "rect", "circle", "star", "pen0"):
         o = d.obj(tag)
@@ -1100,7 +994,6 @@ def test_every_kind_is_grabbed_by_the_same_corners_on_its_outermost_pixels():
 
 
 def test_the_ants_and_the_pixel_outside_them_grab_the_walls_and_the_three_ants_by_a_corner_grab_it():
-    from pixeldeck.editor import marks
     box = (10, 20, 30, 15)                      # x 10..39, y 20..34
     g = lambda x, y: marks.grab_at(box, x, y)
     assert [g(x, 20) for x in (10, 11, 12, 13, 25, 36, 37, 38, 39)] == \
@@ -1120,19 +1013,8 @@ def test_an_object_too_small_to_have_an_inside_moves_when_its_edge_is_dragged():
     assert moved.box() == (pic.box()[0] + 10, *pic.box()[1:]) and moved.rgba == pic.rgba
 
 
-def test_a_side_is_moved_by_grabbing_the_ants():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
-    x, y, w, h = d.obj("rect").box()
-    d.drag((x + w - 1, y + h // 2), (x + w + 9, y + h // 2 + 7))      # the right side
-    assert d.obj("rect").box() == (x, y, w + 10, h)                   # only the width changed
-    d.drag((x + w // 2, y), (x + w // 2, y - 5))                       # the top side
-    assert d.obj("rect").box() == (x, y - 5, w + 10, h + 5)
-
-
 def test_text_resized_by_its_box_snaps_to_whole_number_scales_and_keeps_its_corner():
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("wide"))                    # WIDE, 4x1
+    d = Driver().open_sample(3).click_on("wide")                    # WIDE, 4x1
     x, y, w, h = d.obj("wide").box()
     d.drag((x + w - 1, y + h - 1), (x + w - 1 - w // 2, y + h - 1 + 2 * h))
     t = d.obj("wide")
@@ -1141,8 +1023,7 @@ def test_text_resized_by_its_box_snaps_to_whole_number_scales_and_keeps_its_corn
 
 
 def test_a_bitmap_dragged_smaller_is_shown_at_a_whole_fraction_taking_pixels_without_blending():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen0"))
+    d = Driver().open_sample(4).click_on("pen0")
     pen = d.obj("pen0")
     x, y, w, h = pen.box()
     d.drag((x + w - 1, y + h - 1), (x + w - 1 - (w - w // 2), y + h - 1 - (h - h // 2)))
@@ -1156,25 +1037,9 @@ def test_a_bitmap_dragged_smaller_is_shown_at_a_whole_fraction_taking_pixels_wit
     assert (d.obj("pen0").w, d.obj("pen0").h) == (pen.src_w, pen.src_h)
 
 
-def test_a_line_has_no_walls_its_outline_runs_along_it_and_its_ends_are_grabbed():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("arrow"))
-    a = d.obj("arrow")
-    ed = d.app.editor
-    x, y, w, h = a.box()
-    assert ed.pointer(x + w - 1, y) == "arrow"                     # the corner of its box is no wall
-    assert ed.pointer(a.x1, a.y1) == "point"
-    outline = ed.tool.selected_outline(ed)
-    assert outline.pixels[0] == (a.x0, a.y0) and outline.pixels[-1] == (a.x1, a.y1)
-    d.drag((a.x1, a.y1), (a.x1 + 20, a.y1 + 10))
-    b = d.obj("arrow")
-    assert (b.x0, b.y0, b.x1, b.y1) == (a.x0, a.y0, a.x1 + 20, a.y1 + 10)
-
-
 # -- Pencil: + and - ----------------------------------------------------------------------------
 def test_plus_and_minus_change_the_pencil_tip_and_the_draw_menu_shows_them():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))                      # a selection does not take the keys
+    d = Driver().open_sample(4).click_on("rect")                      # a selection does not take the keys
     d.key("p")
     sizes = []
     for _ in range(7):                                # 9x9 at most
@@ -1205,6 +1070,7 @@ def test_pencil_strokes_join_the_selected_sketch_until_it_is_deselected():
     assert len(slide().objects) == n + 1                       # one sketch, two strokes
     sketch = slide().objects[-1]
     assert sketch.box() == (40, 100, 51, 31) and d.session.selection == {sketch.id}
+    assert d.app.editor.sketching is not None and not d.app.editor.sketching.one_to_one   # no EDITING 1:1 box
     d.key("Ctrl+z")
     assert slide().objects[-1].box() == (40, 100, 21, 11)       # undo: one stroke at a time
     d.key("Ctrl+y", "Esc", "Esc", "p")                          # deselected: a new sketch
@@ -1215,15 +1081,6 @@ def test_pencil_strokes_join_the_selected_sketch_until_it_is_deselected():
     assert len(slide().objects) == n + 2 and slide().find(sketch.id).box()[3] == 46
 
 
-def test_a_two_color_sketch_is_saved_and_read_back():
-    d = Driver().open_sample(0)
-    d.session.bg_ink = (40, 200, 90, 255)
-    d.key("p").drag((40, 100), (60, 110))
-    d.down(40, 120, button=3).move(60, 130).up(60, 130, button=3)
-    deck = d.session.deck
-    assert pdeck.loads(pdeck.dumps(deck)) == deck
-
-
 # -- Groups -------------------------------------------------------------------------------------
 @pytest.mark.commit
 def test_ctrl_g_groups_the_selection_and_the_group_moves_resizes_and_takes_colors_as_one():
@@ -1231,13 +1088,13 @@ def test_ctrl_g_groups_the_selection_and_the_group_moves_resizes_and_takes_color
     slide = lambda: d.session.deck.slides[4]
     n = len(slide().objects)
     rect, circle = d.obj("rect"), d.obj("circle")
-    d.click(*d.pixel_of("rect")).down(*d.pixel_of("circle"), shift=True)
+    d.click_on("rect").down(*d.pixel_of("circle"), shift=True)
     d.up(*d.pixel_of("circle"))
     d.key("Ctrl+g")
     group = d.session.selected()[0]
     assert group.KIND == "GROUP" and len(slide().objects) == n - 1
     assert group.box() == union([rect.box(), circle.box()])
-    assert d.app.editor.readout().startswith("GROUP")
+    assert d.app.editor.status.text().startswith("GROUP")
     d.key("Right")                                         # moves as one
     g = d.session.selected()[0]
     assert [c.box()[0] for c in g.members] == [rect.box()[0] + 1, circle.box()[0] + 1]
@@ -1245,7 +1102,8 @@ def test_ctrl_g_groups_the_selection_and_the_group_moves_resizes_and_takes_color
     d.session.commit_slide(slide().replace_obj(g.resized((x, y, w * 2, h))), {g.id})
     g2 = d.session.selected()[0]
     assert g2.box()[2] in (2 * w - 1, 2 * w) and g2.members[1].box()[2] > circle.box()[2]
-    d.app.editor.objects.restyle(width=3)                          # a width goes to both
+    restyled, _last = ops.restyle(d.session.current, d.session.selection, "width", width=3)
+    d.session.commit_slide(restyled)                               # a width goes to both
     assert all(c.style.width == 3 for c in d.session.selected()[0].members)
     assert pdeck.loads(pdeck.dumps(d.session.deck)) == d.session.deck
     d.key("Ctrl+g")                                        # and apart again, with fresh ids
@@ -1271,7 +1129,7 @@ def _mask(obj):
     r = obj.raster()
     r.covers(0, 0)
     x, y, _w, _h = obj.box()
-    return {(px - x, py - y) for px, py in r._cover}
+    return {(px - x, py - y) for px, py in r.pixels()}
 
 
 @pytest.mark.commit
@@ -1298,8 +1156,7 @@ def test_quarter_rotations_are_exact_for_every_kind_and_four_come_back_to_the_st
 
 @pytest.mark.commit
 def test_flips_twice_come_back_and_a_rotated_bitmap_saves_and_reads_back():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime4"))
+    d = Driver().open_sample(6).click_on("slime4")
     before = d.session.selected()[0]
     d.key("Alt+o", "r", "h")                                  # Rotate > Flip horizontal
     flipped = d.session.selected()[0]
@@ -1310,30 +1167,10 @@ def test_flips_twice_come_back_and_a_rotated_bitmap_saves_and_reads_back():
     assert pdeck.loads(pdeck.dumps(d.session.deck)) == d.session.deck
 
 
-def test_dragging_the_round_handle_rotates_to_any_angle_and_shift_keeps_to_15_degrees():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
-    rect = d.session.selected()[0]
-    tx, ty = marks.rotation_handle_at(rect.box())
-    cx, cy = rect.pivot()
-    d.down(tx, ty).move(int(cx + 40), int(cy - 30))
-    a = d.app.editor.tool.angle
-    assert 40 <= a <= 70
-    d.move(int(cx + 40), int(cy - 30), shift=True)
-    assert d.app.editor.tool.angle % 15 == 0
-    d.up(int(cx + 40), int(cy - 30))
-    rotated = d.session.selected()[0]
-    assert rotated.KIND == "RECT" and rotated.angle == d.app.editor.tool.angle and rotated.style == rect.style
-    d.key("Ctrl+z")
-    assert d.session.selected()[0] == rect
-
-
 # -- Clipboard: pictures ------------------------------------------------------------------------
 @pytest.mark.commit
 def test_select_pixels_copies_the_bitmaps_own_pixels_and_other_programs_get_a_png():
-    from pixeldeck.pixels import png
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))
+    d = Driver().open_sample(4).click_on("pen2")
     bx, by, bw, bh = d.obj("pen2").box()
     d.key("q").drag((bx - 5, by - 5), (bx + 9, by + 200))      # past the bitmap: cut to it
     assert d.app.editor.marquee() == (bx, by, 10, bh)
@@ -1349,7 +1186,6 @@ def test_select_pixels_copies_the_bitmaps_own_pixels_and_other_programs_get_a_pn
 
 @pytest.mark.commit
 def test_a_screenshot_is_the_whole_screen_as_shown_and_pastes_as_a_full_size_bitmap():
-    from pixeldeck.pixels import png
     d = Driver().open_sample(4)
     d.move(150, 90)                                            # the pointer is on the screen too
     shown = d.app.frame()
@@ -1365,7 +1201,6 @@ def test_a_screenshot_is_the_whole_screen_as_shown_and_pastes_as_a_full_size_bit
 
 @pytest.mark.commit
 def test_a_screenshot_with_a_menu_open_has_the_menu_in_it_and_the_menu_stays_open():
-    from pixeldeck.pixels import png
     d = Driver().open_sample(4).key("Alt+e")
     top = d.app.stack.top
     shown = d.app.frame()
@@ -1390,11 +1225,10 @@ def test_pasting_our_own_picture_never_reads_its_bytes_as_text():
 
 
 @pytest.mark.commit
-def test_copy_as_bitmap_is_see_through_around_the_objects_and_paste_takes_other_programs_pictures():
-    from pixeldeck.pixels import png
+def test_copy_as_bitmap_is_transparent_around_the_objects_and_pastes_as_a_bitmap():
     d = Driver().open_sample(4)
     n = len(d.session.deck.slides[4].objects)
-    d.click(*d.pixel_of("circle"))
+    d.click_on("circle")
     circle = d.session.selected()[0]
     d.key("Ctrl+b")
     img = png.read(d.platform.clipboard_png)
@@ -1402,51 +1236,24 @@ def test_copy_as_bitmap_is_see_through_around_the_objects_and_paste_takes_other_
     assert img.data[3] == 0                                    # the box's corner is outside the circle
     d.key("Ctrl+v")
     assert d.session.selected()[0].KIND == "BITMAP"
-    other = png.write_rgba(__import__("pixeldeck.pixels.surface", fromlist=["Image"]).Image(
-        3, 2, bytes([255, 0, 0, 255] * 6)))
-    d.platform.clipboard_png = other                           # another program copied a picture
-    d.key("Ctrl+v")
-    got = d.session.selected()[0]
-    assert got.KIND == "BITMAP" and got.box()[2:] == (3, 2)
-    assert len(d.session.deck.slides[4].objects) == n + 2
-    d.click(*d.pixel_of("rect")).key("Ctrl+c")                 # copying here again: ours comes first
+    assert len(d.session.deck.slides[4].objects) == n + 1
+    d.click_on("rect").key("Ctrl+c")                 # copying here again: ours comes first
     d.key("Ctrl+v")
     assert d.session.selected()[0].KIND == "RECT"
 
 
-def test_rotated_text_is_upright_while_typed_in_and_rotated_again_after():
-    d = Driver().open_sample(4)
-    d.session.select({d.obj("title").id})
-    d.key("Ctrl+r")
-    rotated = d.obj("title")
-    assert rotated.angle == 90
-    d.key("Enter")                                            # edit it
-    assert d.app.editor.typing.obj.angle == 0 and not d.app.editor.typing.obj.flip
-    d.type(" X")
-    assert d.app.editor.typing.obj.angle == 0
-    d.key("Esc")
-    t = d.obj("title")
-    assert t.angle == 90 and t.text == rotated.text + " X"
-    d.key("Ctrl+z")                                           # each undo step is rotated too
-    assert d.obj("title").angle == 90 and d.obj("title").text == rotated.text + " "
-    d.key("Ctrl+z")
-    assert d.obj("title") == rotated
-
-
 def test_esc_clears_the_selection_before_it_opens_the_title_menu():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     d.key("Esc")
-    assert not d.session.selection and type(d.app.stack.top).__name__ == "Editor"
+    assert not d.session.selection and d.top_name == "Editor"
     d.key("Esc")
-    assert type(d.app.stack.top).__name__ == "TitleMenu"
+    assert d.top_name == "TitleMenu"
 
 
 # -- Bitmaps: the pencil draws in any bitmap --------------------------------------------------
 @pytest.mark.commit
 def test_the_pencil_draws_in_a_pasted_bitmap_and_a_clear_color_clears_pixels():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v")
+    d = Driver().open_sample(4).click_on("circle").key("Ctrl+b", "Ctrl+v")
     pic = d.session.selected()[0]
     x, y, w, h = pic.box()
     n = len(d.session.deck.slides[4].objects)
@@ -1464,8 +1271,7 @@ def test_the_pencil_draws_in_a_pasted_bitmap_and_a_clear_color_clears_pixels():
 
 @pytest.mark.commit
 def test_a_rotated_stretched_bitmap_is_drawn_in_upright_and_pixel_for_pixel():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v")
+    d = Driver().open_sample(4).click_on("circle").key("Ctrl+b", "Ctrl+v")
     pic = d.session.selected()[0]
     x, y, w, h = pic.box()
     stretched = pic.resized((x, y, 2 * w, 2 * h)).rotated(90, *pic.resized((x, y, 2 * w, 2 * h)).pivot())
@@ -1483,49 +1289,6 @@ def test_a_rotated_stretched_bitmap_is_drawn_in_upright_and_pixel_for_pixel():
     assert back.rgba != pic.rgba and back.src_w == pic.src_w   # the new pixel, in its own pixels
     d.key("Ctrl+z")
     assert d.session.selected()[0] == stretched
-
-
-@pytest.mark.commit
-def test_choosing_the_pencil_shows_a_selected_rotated_bitmap_upright_at_once():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v", "Ctrl+r")
-    rotated = d.session.selected()[0]
-    d.session.mark_saved(d.session.path)
-    d.key("p")                                                  # no click yet
-    shown = d.session.base.slides[4].find(rotated.id)
-    assert shown.angle == 0 and (shown.w, shown.h) == (rotated.src_w, rotated.src_h)
-    assert not d.session.modified                               # only shown differently
-    d.session.style = Style(ink=(255, 0, 0))
-    d.click(shown.x + 2, shown.y + 1)                            # lands exactly where aimed
-    assert render_slide(d.session.base.slides[4]).get(shown.x + 2, shown.y + 1) == (255, 0, 0)
-    d.key("s")
-    assert d.session.selected()[0].angle == 90 and d.session.modified
-
-
-@pytest.mark.commit
-def test_editing_1_to_1_says_so_esc_steps_out_keeping_the_strokes_and_enter_goes_back_in():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v", "Ctrl+r")
-    rotated = d.session.selected()[0]
-    d.key("p")
-    ed = d.app.editor
-    assert ed.sketching.one_to_one and ed.note() == "EDITING 1:1" and ed.note_keys() == [("Esc", "done")]
-    shown = d.session.base.slides[4].find(rotated.id)
-    d.click(shown.x + 2, shown.y + 1).click(shown.x + 4, shown.y + 1)
-    d.key("Esc")                                                # done: out to the object
-    kept = d.session.deck.slides[4].find(rotated.id)
-    assert kept.angle == 90 and kept.rgba != rotated.rgba and d.session.selection == {rotated.id}
-    assert ed.sketching is None and d.session.tool == "select"
-    d.key("Enter")                                              # back in, with the Pencil
-    assert d.session.tool == "pencil" and ed.sketching.one_to_one
-    d.key("Esc", "Esc")                                         # out, then deselected
-    assert not d.session.selection
-
-
-def test_drawing_a_plain_sketch_shows_no_editing_1_to_1_box():
-    d = Driver().open_sample(0)
-    d.key("p").drag((40, 100), (60, 110))
-    assert d.app.editor.sketching is not None and not d.app.editor.sketching.one_to_one
 
 
 def test_a_name_line_starts_with_the_keys_blue_and_its_cursor_blinks():

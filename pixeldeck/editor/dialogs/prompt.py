@@ -12,7 +12,7 @@ from typing import Callable, Optional
 
 from ...pixels.events import LEFT, Key, MouseDown
 from ...ui.parts import Checkbox, Parts, TextInput
-from ...ui.boxtext import BODY, FIELD_H, HELP, PAD, box_foot, box_panel, fit_hints, fit_moved, foot_h
+from ...ui.boxtext import BODY, FIELD_H, HELP, PAD, box_foot, box_panel, fit_hints, foot_h
 from ..boxes import Dialog, HoldsParts
 from ..pickers.base import Picker
 
@@ -69,16 +69,13 @@ class Prompt(HoldsParts, Picker):
         bottom = BODY + FIELD_H + 1 + (FIELD_H + 2 if self.checkbox else 0)
         return W_CHECK if self.checkbox else W_, bottom + foot_h([()])
 
-    def paint(self, c, x: int, y: int):
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         """The title, the line, the checkbox if there is one, and the keys of
         whichever part has them."""
-        w, h = self.size()
         field_y = BODY
-        x, y = fit_moved(x, y, w, h)
         box_panel(c, x, y, w, h, self.title)
         self.text.draw(c, x + PAD, y + field_y, w - 2 * PAD, self.parts.lit(self.text), self.ed.app.now)
         if self.checkbox:
             self.checkbox.draw(c, x + PAD, y + field_y + FIELD_H + 3, w - 2 * PAD, self.parts.lit(self.checkbox))
         keys = [("Enter", "ok")] + [k for k in self.parts.hints() if k[0] != "←→"]
         box_foot(c, x, y, w, h, [fit_hints(keys, [("Esc", "cancel"), HELP], w - 2 * PAD)])
-        return (x, y, w, h)

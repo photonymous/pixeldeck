@@ -30,7 +30,9 @@ WIDTH_CELL, LINE_CELL = 16, 24
 WIDTHS = range(1, 7)
 DASH_NAMES = ("solid", "dotted", "dashed", "long")
 ENDS = ((False, False), (False, True), (True, False), (True, True))   # none, end, start, both
-COUNTS = {"width": len(WIDTHS), "dashes": len(DASH_NAMES), "arrows": len(ENDS)}
+CHOICES = {"width": [{"width": n} for n in WIDTHS],         # each row's choices, as the style values they set
+           "dashes": [{"dash": DASHES[n]} for n in DASH_NAMES],
+           "arrows": [{"arrow_start": a, "arrow_end": b} for a, b in ENDS]}
 
 
 def sample(c, x: int, y: int, w: int, color, **style) -> None:
@@ -64,34 +66,20 @@ class OutlineBox(RowsBox):
     # -- what is chosen ----------------------------------------------------------------------
     def choice(self, row: str) -> Optional[int]:
         """Which of a row's choices is the one there is now, if any is."""
-        v = self.values
-        if row == "width":
-            return v["width"] - 1 if v["width"] in WIDTHS else None
-        if row == "dashes":
-            for n, name in enumerate(DASH_NAMES):
-                if DASHES[name] == v["dash"]:
-                    return n
-            return None
-        if row == "arrows":
-            return ENDS.index((v["arrow_start"], v["arrow_end"]))
-        return None
+        return next((n for n, values in enumerate(CHOICES.get(row, ()))
+                     if all(self.values[k] == v for k, v in values.items())), None)
 
     def choose(self, row: str, n: int) -> None:
-        if row == "width":
-            self.set(width=WIDTHS[n])
-        elif row == "dashes":
-            self.set(dash=DASHES[DASH_NAMES[n]])
-        elif row == "arrows":
-            self.set(arrow_start=ENDS[n][0], arrow_end=ENDS[n][1])
+        self.set(**CHOICES[row][n])
 
     def step(self, by: int) -> None:
         row = self.rows[self.row]
         if row == "color":
             self.step_color("ink", by)
             return
-        count = COUNTS.get(row)
-        if count is None:
+        if row not in CHOICES:
             return
+        count = len(CHOICES[row])
         now = self.choice(row)
         n = 0 if now is None else now + by
         if row == "width":
@@ -137,14 +125,12 @@ class OutlineBox(RowsBox):
         f = font()
         now = self.choice(row)
         step = WIDTH_CELL if row == "width" else LINE_CELL
-        for n in range(COUNTS[row]):
+        for n in range(len(CHOICES[row])):
             bx = cx + n * step
             if row == "width":
                 c.text(bx + 2, ry + TEXT_DY, str(n + 1), f, T.TEXT)
                 wide = n + 1
                 c.fill_rect(bx + 7, ry + 4 - (wide - 1) // 2, step - 10, wide, T.TEXT)
-            elif row == "dashes":
-                sample(c, bx + 2, ry + 4, step - 6, T.TEXT, dash=DASHES[DASH_NAMES[n]])
             else:
-                sample(c, bx + 2, ry + 4, step - 6, T.TEXT, arrow_start=ENDS[n][0], arrow_end=ENDS[n][1])
+                sample(c, bx + 2, ry + 4, step - 6, T.TEXT, **CHOICES[row][n])
             self.choice_cell(c, (row, n), (bx, ry, step - 2, CELL_H), n == now, lit)

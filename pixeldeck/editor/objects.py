@@ -358,19 +358,6 @@ class ObjectOps:
         s.smooth = d.get("smooth", s.smooth)
         s.line_gap = d.get("line_gap", s.line_gap)
 
-    def restyled_slide(self, prop: str, **kw):
-        s = self.session
-        return ops.restyle(s.current, s.selection, prop, **kw)
-
-    def restyle(self, **kw) -> None:
-        s = self.session
-        prop = {"width": "width", "dash": "dashes", "arrow_start": "arrows"}[next(iter(kw))]
-        slide, last = self.restyled_slide(prop, **kw)
-        s.style = s.style.with_(**kw)
-        if last is not None:
-            self.remember_style(last)
-            s.commit_slide(slide)
-
     def restyling(self, prop: str, values: Callable):
         """(apply, done, cancel) for a picker that restyles the selection:
         `values(*chosen)` gives the style values to set on every selected

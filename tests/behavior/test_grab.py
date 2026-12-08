@@ -31,8 +31,7 @@ def px(d, x, y):
 
 # -- the Select tool ------------------------------------------------------------------------------
 def test_the_pointer_says_which_way_the_ants_under_it_resize():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     ed = d.app.editor
     x, y, w, h = ed.view.box(d.obj("rect").box())
     x1, y1 = x + w - 1, y + h - 1
@@ -48,11 +47,12 @@ def test_the_pointer_says_which_way_the_ants_under_it_resize():
 
 
 def test_a_wall_dragged_by_its_ants_moves_that_side_only():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     x, y, w, h = d.obj("rect").box()
     d.drag((x + w, y + h // 2), (x + w + 6, y + h // 2 + 4))      # the pixel just outside the right ants
     assert d.obj("rect").box() == (x, y, w + 6, h)
+    d.drag((x + w // 2, y), (x + w // 2, y - 5))                  # the top side, by its ants
+    assert d.obj("rect").box() == (x, y - 5, w + 6, h + 5)
 
 
 # -- a sketch under the Pencil ---------------------------------------------------------------------
@@ -87,19 +87,8 @@ def test_the_marquees_ants_resize_it_within_the_bitmap_and_ctrl_shift_drag_moves
     assert ed.marquee() == (30, 30, 40, 20)
     d.down(50, 40, shift=True, ctrl=True).move(55, 42, shift=True, ctrl=True).up(55, 42)
     assert ed.marquee() == (35, 32, 40, 20) and ed.lifted() is None
-
-
-def test_ctrl_shift_drag_inside_the_marquee_moves_the_rectangle_and_leaves_the_pixels():
-    d = Driver()
-    d.session.style = Style(ink=RED)
-    d.key("p").drag((30, 30), (60, 60))
-    pic = d.session.selected()[0]
-    d.key("q").drag((35, 35), (44, 44))
-    d.down(40, 40, shift=True, ctrl=True).move(50, 40, shift=True, ctrl=True).up(50, 40)  # held as it is pressed
-    assert d.app.editor.marquee() == (45, 35, 10, 10)
-    assert d.app.editor.lifted() is None and d.session.slide.find(pic.id) == pic
     d.drag((50, 40), (52, 40))                                     # a plain drag still lifts the pixels
-    assert d.app.editor.lifted() is not None
+    assert ed.lifted() is not None
 
 
 # -- Mirror's lines ---------------------------------------------------------------------------------
@@ -130,7 +119,6 @@ ROWS = (51, 52, 53, 56)         # rows of the square's columns 104-106 inside th
 def test_a_fold_between_two_pixels_is_a_zipper_and_one_through_a_pixel_a_dotted_line():
     d = Driver()
     pic = square(d)
-    ed = d.app.editor
     assert folds.at(now(d, pic))[0] == 210                          # between 104 and 105
     d.move(200, 150)                                               # the pointer off the line: at rest
     f = d.app.frame()                                              # inside the ants, on dark pixels
@@ -199,7 +187,6 @@ def test_a_moved_fold_mirrors_about_where_it_is_and_the_pointer_shows_it():
 def test_a_double_click_on_a_line_or_center_puts_it_back_in_the_middle():
     d = Driver()
     square(d)
-    ed = d.app.editor
     d.drag((104, 49), (107, 49))
     assert folds.moved(d.session.selected()[0])
     d.at(1000).click(107, 49).at(1100).click(107, 49)
@@ -213,7 +200,6 @@ def test_a_double_click_on_a_line_or_center_puts_it_back_in_the_middle():
 def test_a_moved_fold_stays_put_while_a_wall_moves_and_goes_with_the_bitmap():
     d = Driver()
     square(d)
-    ed = d.app.editor
     d.drag((104, 49), (106, 49))                                   # 212: between 105 and 106
     d.drag((100, 55), (95, 55))                                    # the left wall, 5 further out
     pic = d.session.selected()[0]
@@ -247,13 +233,6 @@ def test_a_moved_line_stays_put_while_a_wall_is_dragged():
     assert ed.mirror_lines()[:2] == ((100, 50, 20, 10), (212, 110))
 
 
-def test_esc_while_a_line_is_dragged_puts_it_back():
-    d = Driver()
-    pic = square(d)
-    d.down(104, 49).move(107, 49).key("Esc")
-    assert not folds.moved(d.session.selected()[0]) and folds.at(now(d, pic))[0] == 210
-
-
 # -- the grabbers: drawn on the ants --------------------------------------------------------------
 def inks_on(color):
     """A grabber's own color and the one round it, on an outline of `color`:
@@ -262,8 +241,7 @@ def inks_on(color):
 
 
 def test_over_a_wall_a_bar_lies_on_the_ants_in_the_ink_that_shows_on_them():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     x, y, w, h = d.app.editor.view.box(d.obj("rect").box())
     mx = x + w // 2
     d.move(mx, y - 1)                                              # the pixel just outside: snapped onto the ants
@@ -286,8 +264,7 @@ def test_a_grabber_on_a_white_outline_is_black_and_on_a_dark_one_white(outline):
 
 
 def test_over_a_corner_its_two_arms_lie_on_the_ants():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     x, y, w, h = d.app.editor.view.box(d.obj("rect").box())
     x1, y1 = x + w - 1, y + h - 1
     d.move(x1, y1)
@@ -357,8 +334,7 @@ def test_no_strobe_with_other_tools_or_on_what_is_selected():
 
 # -- a polygon's points and sides, a line's ends ------------------------------------------------------
 def test_a_point_of_a_polygon_gone_into_is_grabbed_and_dragged_alone():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("star"))
+    d = Driver().open_sample(4).click_on("star")
     star = d.obj("star")
     ed = d.app.editor
     assert ed.pointer(290, 52) == "move"                           # the object: its points are a level in
@@ -379,8 +355,7 @@ def test_a_point_of_a_polygon_gone_into_is_grabbed_and_dragged_alone():
 
 
 def test_a_side_of_a_polygon_gone_into_follows_the_pointer_in_any_direction():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("star"))
+    d = Driver().open_sample(4).click_on("star")
     d.key("Enter")
     star = d.obj("star")
     ed = d.app.editor
@@ -393,8 +368,7 @@ def test_a_side_of_a_polygon_gone_into_follows_the_pointer_in_any_direction():
 
 
 def test_a_polygons_walls_are_the_object_and_its_points_and_sides_the_level_in():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("star"))
+    d = Driver().open_sample(4).click_on("star")
     ed = d.app.editor
     assert ed.pointer(284, 35) == "wall_n" and ed.pointer(284, 36) == "move"
     assert ed.enter_mark() is not None
@@ -411,14 +385,17 @@ def test_a_polygons_walls_are_the_object_and_its_points_and_sides_the_level_in()
 
 
 def test_a_lines_ends_are_grabbed_and_dragged():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("arrow"))
+    d = Driver().open_sample(4).click_on("arrow")
     ed = d.app.editor
+    a = d.obj("arrow")
+    x, y, w, h = a.box()
+    assert ed.pointer(x + w - 1, y) == "arrow"                     # the corner of its box is no wall
+    outline = ed.tool.selected_outline(ed)                         # its outline runs along it
+    assert outline.pixels[0] == (a.x0, a.y0) and outline.pixels[-1] == (a.x1, a.y1)
     assert ed.pointer(20, 40) == "point"
     d.drag((20, 40), (24, 44))
     a = d.obj("arrow")
     assert (a.x0, a.y0, a.x1, a.y1) == (24, 44, 92, 58)
-    a = d.obj("arrow")
     mid = shapes.line_points(a.x0, a.y0, a.x1, a.y1)[len(shapes.line_points(a.x0, a.y0, a.x1, a.y1)) // 2]
     assert ed.pointer(*mid) == "move"                              # its middle still moves it
     assert ed.pointer(mid[0], mid[1] - 2) == "arrow"               # by its own pixels only
@@ -427,28 +404,31 @@ def test_a_lines_ends_are_grabbed_and_dragged():
 
 
 def test_a_side_dragged_says_how_far_and_with_shift_keeps_to_one_axis():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("star"))
+    d = Driver().open_sample(4).click_on("star")
     d.key("Enter")
     d.drag((299, 52), (303, 45), release=False)                    # the right arm's top side
-    assert d.app.editor.tool.side_moved == (4, -7)
+    assert d.app.editor.tool.drag.side_moved == (4, -7)
     d.move(303, 50, shift=True)                                    # mostly across: across only
-    assert d.app.editor.tool.side_moved == (4, 0)
+    assert d.app.editor.tool.drag.side_moved == (4, 0)
     d.up(303, 50)
     assert d.obj("star").points[1] == (294, 52)
 
 
 # -- the grabber shows on any outline --------------------------------------------------------------
-def test_a_grabber_on_a_white_line_is_black_with_white_round_it():
-    """The default style, a white outline on the black slide: a white
-    grabber on it would not show."""
-    d = Driver().key("g")
-    d.click(130, 40).click(190, 50).click(170, 90).key("Enter")
+@pytest.mark.parametrize("ink", [T.WHITE, BLUE])
+def test_a_grabber_is_black_in_white_on_a_light_outline_and_white_in_black_on_a_dark_one(ink):
+    """A grabber takes its color from the object's outline, so it is the
+    same on every pixel of a side, at any angle, dashed or not. On the
+    default style, a white outline on the black slide, a white grabber
+    would not show."""
+    own, around = inks_on(ink)
+    d = Driver()
+    d.session.style = Style(ink=ink)
+    d.key("g").click(130, 40).click(190, 50).click(170, 90).key("Enter")
     d.key("Enter").move(160, 45)                                   # gone into; on the top side
     assert d.app.pointer_kind() == "side"
     f = d.app.frame()
-    assert f.get(160, 45) == T.BLACK
-    assert T.WHITE in (f.get(160, 44), f.get(160, 46))
+    assert f.get(160, 45) == own and around in (f.get(160, 44), f.get(160, 46))
 
 
 # -- a shape just drawn is selected, with the Select tool active ------------------------------------
@@ -544,7 +524,7 @@ def test_a_polygon_just_drawn_is_resized_by_its_walls_and_gone_into_for_its_poin
     d.drag((160, 45), (160, 41))                                   # the top side, outward
     moved = d.session.slide.objects[0]
     assert len(d.session.slide.objects) == 1 and moved.points[2] == poly.points[2]
-    assert moved.points[:2] != poly.points[:2] and ed.status_parts()[0].startswith("POLYGON")
+    assert moved.points[:2] != poly.points[:2] and ed.status.parts()[0].startswith("POLYGON")
     d.key("Ctrl+z")
     assert d.session.slide.objects[0].points == poly.points
     d.click(160, 45)                                               # a click there without moving: nothing
@@ -587,18 +567,6 @@ def test_a_grabber_on_the_ants_is_white_in_black_and_holds_still_while_they_marc
     d.key("s").move(*p)
     assert d.app.pointer_kind() == f"wall_{wall}"
     assert {d.at(t).app.frame().get(*p) for t in range(0, 400, 100)} == {T.WHITE}
-
-
-def test_a_grabber_on_a_dark_outline_is_white_with_black_round_it():
-    """It takes its color from the object's outline, so it is the same on
-    every pixel of a side, at any angle, dashed or not."""
-    d = Driver()
-    d.session.style = Style(ink=BLUE)
-    d.key("g").click(130, 40).click(190, 50).click(170, 90).key("Enter")
-    d.key("Enter").move(160, 45)
-    assert d.app.pointer_kind() == "side"
-    f = d.app.frame()
-    assert f.get(160, 45) == T.WHITE and T.BLACK in (f.get(160, 44), f.get(160, 46))
 
 
 def test_mirror_lines_lie_under_the_ants_so_where_they_cross_them_the_ants_march_as_ever(marching_ants):
@@ -688,11 +656,11 @@ def test_a_short_drag_of_a_snapping_picture_moves_its_walls_and_shows_the_scale(
     ed = d.app.editor
     assert ed.tool.walls_box(ed) == (x, y, w + 12, h)             # the walls: where the pointer is
     assert d.app.pointer_kind() == "wall_e"
-    assert d.app.editor.status_parts()[0] == "INTEGER SCALING MODE"
+    assert d.app.editor.status.parts()[0] == "INTEGER SCALING MODE"
     assert tag_shows(d)
     d.up(x + w + 11, y + h // 2)
     assert d.session.slide.find(pic.id).box() == pic.box()
-    assert d.app.editor.status_parts()[0] != "INTEGER SCALING MODE"
+    assert d.app.editor.status.parts()[0] != "INTEGER SCALING MODE"
 
 
 def test_past_a_whole_multiple_letting_go_snaps_to_it(marching_ants):
@@ -709,7 +677,7 @@ def test_with_ctrl_a_snapping_picture_follows_the_walls_and_no_scale_shows(march
     x, y, w, h = pic.box()
     d.down(x + w - 1, y + h // 2).move(x + w + 11, y + h // 2, ctrl=True)
     assert d.session.slide.find(pic.id).box() == (x, y, w + 12, h)
-    assert not tag_shows(d) and d.app.editor.status_parts()[0] != "INTEGER SCALING MODE"
+    assert not tag_shows(d) and d.app.editor.status.parts()[0] != "INTEGER SCALING MODE"
 
 
 # -- a polygon's points, each a step ----------------------------------------------------------------

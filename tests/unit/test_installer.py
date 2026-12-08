@@ -3,6 +3,7 @@ installs into a made-up home folder, from a made-up release, and above all
 an uninstall that removes what the install made and nothing else, however
 the folders were changed in between."""
 
+import contextlib
 import hashlib
 import io
 import json
@@ -14,7 +15,7 @@ import zipfile
 
 import pytest
 
-from pixeldeck import installer as I
+from pixeldeck import __version__, installer as I
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REAL_INSTALLER = os.path.join(REPO, "pixeldeck", "installer.py")
@@ -167,10 +168,10 @@ def test_an_update_replaces_the_program_and_keeps_preferences(home, tmp_path):
     assert not os.path.exists(inst.layout.app + ".old") and not os.path.exists(inst.layout.app + ".new")
 
 
+@contextlib.contextmanager
 def refusing(monkeypatch, refused):
-    """Replace the `os.rename` that the installer calls with a function
-    that fails for each (from, to) pair for which `refused(a, b)` is true.
-    The result is a function that restores the real `os.rename`."""
+    """While the `with` block runs, the `os.rename` that the installer
+    calls fails for each (from, to) pair for which `refused(a, b)` is true."""
     real = os.rename
 
     def rename(a, b):
@@ -178,7 +179,17 @@ def refusing(monkeypatch, refused):
             raise PermissionError(13, "in use")
         return real(a, b)
     monkeypatch.setattr(I.os, "rename", rename)
-    return lambda: monkeypatch.setattr(I.os, "rename", real)
+    yield
+    monkeypatch.setattr(I.os, "rename", real)
+
+
+def uninstall_sh(root, env=None) -> str:
+    """Runs the uninstall.sh of the install in `root`, answering yes, and
+    returns what it printed. The script must succeed."""
+    r = subprocess.run([shutil.which("sh"), os.path.join(root, "uninstall.sh")], input="y\n", capture_output=True,
+                       text=True, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout
 
 
 def record(layout=None):
@@ -193,10 +204,9 @@ def program(layout=None):
 def test_a_failed_swap_leaves_the_old_version_working_and_the_record_naming_it(home, tmp_path, monkeypatch):
     first = install(tmp_path, "0.9.0")
     L = first.layout
-    restore = refusing(monkeypatch, lambda a, b: a == L.app)                  # app/ cannot be renamed
-    with pytest.raises(I.Failed, match="in use.*The installed version was not changed"):
+    with (refusing(monkeypatch, lambda a, b: a == L.app),                    # app/ cannot be renamed
+          pytest.raises(I.Failed, match="in use.*The installed version was not changed")):
         install(tmp_path, "0.9.1")
-    restore()
     assert program() == "0.9.0" and not os.path.exists(L.app + ".new")
     assert record()["version"] == "0.9.0" and record()["finished"] is True   # the record names what is installed
     again = install(tmp_path, "0.9.1")                                        # the same release is installed again
@@ -207,10 +217,9 @@ def test_a_failed_swap_leaves_the_old_version_working_and_the_record_naming_it(h
 def test_when_the_new_program_cannot_be_put_in_place_the_previous_program_is_restored(home, tmp_path, monkeypatch):
     first = install(tmp_path, "0.9.0")
     L = first.layout
-    restore = refusing(monkeypatch, lambda a, b: a == L.app + ".new")         # the second rename of the swap
-    with pytest.raises(I.Failed, match="could not be put in place.*The previous version is still installed"):
+    with (refusing(monkeypatch, lambda a, b: a == L.app + ".new"),           # the second rename of the swap
+          pytest.raises(I.Failed, match="could not be put in place.*The previous version is still installed")):
         install(tmp_path, "0.9.1")
-    restore()
     assert program() == "0.9.0" and record()["version"] == "0.9.0"
     assert sorted(os.listdir(L.root)) == ["app", "install.json", "uninstall.sh"]     # no app.new, no app.old
     install(tmp_path, "0.9.1")
@@ -221,18 +230,16 @@ def test_when_the_new_program_cannot_be_put_in_place_the_previous_program_is_res
 def test_a_swap_that_stopped_between_its_two_renames_is_repaired_by_the_next_install(home, tmp_path, monkeypatch):
     first = install(tmp_path, "0.9.0")
     L = first.layout
-    restore = refusing(monkeypatch, lambda a, b: b == L.app)                  # no folder can be renamed to app/
-    with pytest.raises(I.Failed, match="could not be restored.*app.old"):
+    with (refusing(monkeypatch, lambda a, b: b == L.app),                    # no folder can be renamed to app/
+          pytest.raises(I.Failed, match="could not be restored.*app.old")):
         install(tmp_path, "0.9.1")
-    restore()
     assert not os.path.exists(L.app) and I.version_of(os.path.join(L.app + ".old", "pixeldeck")) == "0.9.0"
     assert record()["version"] == "0.9.0" and record()["finished"] is False
     # The next install restores the previous program first. So if that
     # install fails too, a working program is still there.
-    restore = refusing(monkeypatch, lambda a, b: a == L.app + ".new")
-    with pytest.raises(I.Failed, match="The previous version is still installed"):
+    with (refusing(monkeypatch, lambda a, b: a == L.app + ".new"),
+          pytest.raises(I.Failed, match="The previous version is still installed")):
         install(tmp_path, "0.9.1")
-    restore()
     assert program() == "0.9.0" and record()["version"] == "0.9.0"
     install(tmp_path, "0.9.1")
     assert program() == "0.9.1" and record()["version"] == "0.9.1" and record()["finished"] is True
@@ -240,8 +247,7 @@ def test_a_swap_that_stopped_between_its_two_renames_is_repaired_by_the_next_ins
 
 def test_a_first_install_that_cannot_put_the_program_in_place_says_nothing_was_installed(home, tmp_path, monkeypatch):
     L = I.Layout(windows=False)
-    refusing(monkeypatch, lambda a, b: b == L.app)
-    with pytest.raises(I.Failed, match="Nothing was installed"):
+    with refusing(monkeypatch, lambda a, b: b == L.app), pytest.raises(I.Failed, match="Nothing was installed"):
         install(tmp_path, "0.9.0")
     assert program() is None and record()["version"] == ""
 
@@ -291,24 +297,20 @@ def test_update_compares_with_the_program_that_is_installed_not_with_the_record(
     assert program() == "0.9.1"
 
 
-class Ran:
-    def __init__(self, code, out=""):
-        self.returncode, self.stdout, self.stderr = code, out, ""
-
-
 @pytest.mark.commit
 def test_a_failed_update_says_which_version_is_installed_now(home, tmp_path):
     install(tmp_path, "0.9.0")
     L = I.Layout(windows=False)
     rel = served_release(str(tmp_path / "web"), "0.9.1")
+    in_use = subprocess.CompletedProcess((), 1, "The program's folder is in use.", "")
     with pytest.raises(I.Failed) as before_swap:
-        quiet(run=lambda *a, **k: Ran(1, "The program's folder is in use.")).update(src=rel)
+        quiet(run=lambda *a, **k: in_use).update(src=rel)
     assert str(before_swap.value) == "The new version could not be installed. Version 0.9.0 is still installed."
 
     def stops_after_the_swap(*_a, **_k):
         with open(os.path.join(L.app, "pixeldeck", "__init__.py"), "w") as fp:
             fp.write('__version__ = "0.9.1"\n')
-        return Ran(1)
+        return subprocess.CompletedProcess((), 1, "", "")
     with pytest.raises(I.Failed) as after_swap:
         quiet(run=stops_after_the_swap).update(src=rel)
     assert str(after_swap.value) == ("Version 0.9.1 is installed, but its installation did not finish. "
@@ -316,7 +318,7 @@ def test_a_failed_update_says_which_version_is_installed_now(home, tmp_path):
 
     def removes_the_program(*_a, **_k):
         shutil.rmtree(L.app)
-        return Ran(1)
+        return subprocess.CompletedProcess((), 1, "", "")
     with pytest.raises(I.Failed, match="no version is installed now"):
         quiet(run=removes_the_program).update(src=rel, force=True)
 
@@ -351,9 +353,7 @@ def test_a_launcher_of_another_program_is_kept_by_the_install_and_by_every_unins
         if remove == "python":
             assert quiet().uninstall(yes=True)
         else:
-            r = subprocess.run(["sh", os.path.join(L.root, "uninstall.sh")], input="y\n", capture_output=True,
-                               text=True)
-            assert r.returncode == 0, r.stdout + r.stderr
+            uninstall_sh(L.root)
         assert open(L.launcher).read() == "#!/bin/sh\necho another program\n"
         assert not os.path.exists(L.root) and not os.path.exists(L.desktop)
 
@@ -373,6 +373,7 @@ def test_a_file_that_was_changed_after_the_installer_wrote_it_is_kept_by_the_nex
     u = quiet()
     u.uninstall(yes=True)
     assert open(L.desktop).read() == changed and any("pixeldeck.desktop (changed" in line for line in u.said)
+    assert not os.path.exists(L.launcher) and not os.path.exists(L.app)
 
 
 def test_a_marked_file_that_no_record_lists_is_replaced(home, tmp_path):
@@ -439,10 +440,9 @@ def test_uninstall_sh_removes_only_files_that_are_still_what_the_install_wrote(h
     L = inst.layout
     with open(L.desktop, "a") as fp:
         fp.write("NoDisplay=true\n")
-    r = subprocess.run(["sh", os.path.join(L.root, "uninstall.sh")], input="y\n", capture_output=True, text=True)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert f"Kept {L.desktop} (changed since it was installed)" in r.stdout
-    assert "Pixel Deck is removed, except for the files listed above." in r.stdout
+    out = uninstall_sh(L.root)
+    assert f"Kept {L.desktop} (changed since it was installed)" in out
+    assert "Pixel Deck is removed, except for the files listed above." in out
     assert os.path.isfile(L.desktop) and not os.path.exists(L.launcher) and not os.path.exists(L.root)
 
 
@@ -457,22 +457,9 @@ def test_uninstall_sh_keeps_every_file_when_the_system_cannot_compute_a_checksum
         found = shutil.which(tool)
         if found:
             os.symlink(found, tools / tool)
-    r = subprocess.run([shutil.which("sh"), os.path.join(L.root, "uninstall.sh")], input="y\n", capture_output=True,
-                       text=True, env={"PATH": str(tools), "HOME": home})
-    assert r.returncode == 0, r.stdout + r.stderr
+    out = uninstall_sh(L.root, env={"PATH": str(tools), "HOME": home})
     assert os.path.isfile(L.launcher) and os.path.isfile(L.desktop)           # both files are kept, because no checksum showed that they were unchanged
-    assert f"Kept {L.launcher}" in r.stdout and not os.path.exists(L.app)
-
-
-def test_uninstall_keeps_a_file_changed_since_the_install_and_says_so(home, tmp_path):
-    inst = install(tmp_path)
-    with open(inst.layout.desktop, "a") as fp:
-        fp.write("NoDisplay=true\n")
-    u = quiet()
-    u.uninstall(yes=True)
-    assert os.path.isfile(inst.layout.desktop)
-    assert any("pixeldeck.desktop (changed" in s for s in u.said)
-    assert not os.path.exists(inst.layout.launcher) and not os.path.exists(inst.layout.app)
+    assert f"Kept {L.launcher}" in out and not os.path.exists(L.app)
 
 
 def test_uninstall_keeps_what_someone_else_put_in_the_programs_folder(home, tmp_path):
@@ -513,11 +500,15 @@ def test_a_record_naming_other_places_removes_nothing_there(home, tmp_path):
     assert open(os.path.join(home, ".local", "bin", "other-tool")).read() == "mine"
 
 
-def test_a_record_for_another_folder_is_refused_whole(home, tmp_path):
+@pytest.mark.parametrize("spoiled", [
+    lambda text, root: json.dumps(dict(json.loads(text), root=root)),      # a record for another folder
+    lambda text, root: "{broken",                                          # a record that cannot be read
+])
+def test_a_record_for_another_folder_or_one_that_cannot_be_read_is_refused_whole(home, tmp_path, spoiled):
     inst = install(tmp_path)
-    rec = json.load(open(inst.layout.record))
-    rec["root"] = str(tmp_path)
-    json.dump(rec, open(inst.layout.record, "w"))
+    text = open(inst.layout.record).read()
+    with open(inst.layout.record, "w") as fp:
+        fp.write(spoiled(text, str(tmp_path)))
     with pytest.raises(I.Failed, match="nothing is removed"):
         quiet().uninstall(yes=True)
     assert os.path.isdir(inst.layout.app) and os.path.isfile(inst.layout.launcher)
@@ -533,15 +524,6 @@ def test_uninstall_runs_again_after_things_were_removed_by_hand_or_it_stopped_ha
     u = quiet()
     assert not u.uninstall(yes=True)
     assert "not installed" in u.said[0]
-
-
-def test_without_a_readable_record_nothing_is_removed(home, tmp_path):
-    inst = install(tmp_path)
-    with open(inst.layout.record, "w") as fp:
-        fp.write("{broken")
-    with pytest.raises(I.Failed, match="nothing is removed"):
-        quiet().uninstall(yes=True)
-    assert os.path.isdir(inst.layout.app)
 
 
 def test_uninstall_asks_first_and_keeps_preferences_unless_told(home, tmp_path):
@@ -624,21 +606,14 @@ def test_only_https_addresses_unless_named_in_pixeldeck_source(monkeypatch):
         I.fetch("VERSION", "http://127.0.0.1:9/release", timeout=2)
 
 
-def test_the_installers_preferences_folder_is_the_programs():
+def test_the_installers_preferences_folder_is_the_programs(monkeypatch):
     from pixeldeck.platform import base
-    for windows in (False, True):
-        env = {"HOME": "/h", "USERPROFILE": "/h", "APPDATA": "/h/AppData/Roaming"}
-        old = dict(os.environ)
-        try:
-            os.environ.update(env)
-            os.environ.pop("XDG_CONFIG_HOME", None)
-            if not windows:
-                assert I.Layout(windows=False, env=env).config == base.config_folder(False)
-            else:
-                assert I.Layout(windows=True, env=env).config == os.path.join("/h/AppData/Roaming", "pixeldeck")
-        finally:
-            os.environ.clear()
-            os.environ.update(old)
+    env = {"HOME": "/h", "USERPROFILE": "/h", "APPDATA": "/h/AppData/Roaming"}
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    assert I.Layout(windows=False, env=env).config == base.config_folder(False)
+    assert I.Layout(windows=True, env=env).config == os.path.join("/h/AppData/Roaming", "pixeldeck")
 
 
 # ---------------------------------------------------------------------------
@@ -945,9 +920,7 @@ def test_uninstall_sh_leaves_the_home_folder_as_it_was_and_rebuilds_the_desktops
     before = tree(home)
     inst = install(tmp_path)
     log.write_text("")
-    r = subprocess.run(["sh", os.path.join(inst.layout.root, "uninstall.sh")], input="y\n",
-                       capture_output=True, text=True)
-    assert r.returncode == 0 and "removed" in r.stdout, r.stdout + r.stderr
+    assert "removed" in uninstall_sh(inst.layout.root)
     assert tree(home) == before
     ran = log.read_text()
     assert "update-mime-database" in ran and "update-desktop-database" in ran
@@ -997,7 +970,6 @@ def test_install_sh_installs_a_real_release_and_pixeldeck_uninstall_removes_it(h
     r = subprocess.run(["sh", os.path.join(out, "install.sh")], env=env, capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
     L = I.Layout(windows=False)
-    from pixeldeck import __version__
     assert subprocess.run([L.launcher, "--version"], capture_output=True, text=True).stdout.strip() == \
         f"Pixel Deck {__version__}"
     r = subprocess.run([L.launcher, "--uninstall"], input="y\n", capture_output=True, text=True, env=env)
@@ -1006,7 +978,6 @@ def test_install_sh_installs_a_real_release_and_pixeldeck_uninstall_removes_it(h
 
 
 def test_one_version_everywhere():
-    from pixeldeck import __version__
     from pixeldeck.__main__ import main
     assert I.version_of(os.path.join(REPO, "pixeldeck")) == __version__
     with open(os.path.join(REPO, "pyproject.toml")) as fp:
@@ -1023,13 +994,7 @@ def test_one_version_everywhere():
 def test_a_stale_icon_cache_is_rebuilt_and_none_is_made_where_there_was_none(home, tmp_path, monkeypatch):
     """Where the icons' folder already has a cache, the desktop looks
     nowhere else: Pixel Deck's icons would not be seen until it is rebuilt."""
-    tools = tmp_path / "tools"
-    tools.mkdir()
-    log = tmp_path / "ran.txt"
-    for name in ("gtk-update-icon-cache", "update-mime-database", "update-desktop-database"):
-        (tools / name).write_text(f"#!/bin/sh\necho {name} \"$@\" >> '{log}'\n")
-        (tools / name).chmod(0o755)
-    monkeypatch.setenv("PATH", str(tools))
+    log = fake_desktop_tools(tmp_path, monkeypatch)
     install(tmp_path)
     assert "gtk-update-icon-cache" not in log.read_text()            # no cache there: none made
     hicolor = os.path.join(home, ".local", "share", "icons", "hicolor")

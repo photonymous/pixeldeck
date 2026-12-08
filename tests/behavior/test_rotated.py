@@ -214,8 +214,7 @@ def test_untransform_reverts_every_kind_to_its_original_size_and_rotation():
 
 
 def test_plus_on_a_side_of_a_polygon_gone_into_adds_a_point_there():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("star"))
+    d = Driver().open_sample(4).click_on("star")
     d.key("Enter")
     ed = d.app.editor
     star = d.obj("star")

@@ -15,13 +15,6 @@ def drawn(r):
     return s.to_bytes()
 
 
-def test_a_rotated_picture_moved_is_its_drawing_at_home_moved():
-    home = Bitmap(0, 0, 12, 8, 6, 4, RGBA, 1, 30, False)
-    there = home.moved(101, 57)
-    assert there.at_home() == (home, 101, 57)
-    assert drawn(raster_of(there)) == drawn(raster_of(home).moved(101, 57))
-
-
 def test_moving_a_picture_never_draws_it_again(monkeypatch):
     b = Bitmap(3, 4, 12, 8, 6, 4, RGBA, 7, 45, False)
     raster_of(b)

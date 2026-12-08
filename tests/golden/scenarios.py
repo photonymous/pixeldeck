@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import functools
 import math
+import random
 from typing import Callable, Dict
 
 from pixeldeck.doc.deck import Deck, Slide
@@ -17,6 +18,7 @@ from pixeldeck.doc.objects import Text
 from pixeldeck.doc.style import Style
 from pixeldeck.edit import folds
 from pixeldeck.editor import marks
+from pixeldeck.editor.pickers.color import swatch_spot
 from pixeldeck.pixels import png
 from pixeldeck.pixels.surface import Image
 
@@ -55,8 +57,7 @@ def recent_driver(**kw) -> Driver:
 
 
 def with_files(damaged: str = "", export: bool = False) -> Driver:
-    files, dirs = F.everything(damaged, export)
-    return Driver(files=files, dirs=dirs, recent=F.RECENT_PATHS)
+    return F.driver(damaged, export, recent=F.RECENT_PATHS)
 
 
 # ---------------------------------------------------------------------------
@@ -94,8 +95,7 @@ def _():
 
 @golden("menu_edit")
 def _():
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("star"))
+    d = Driver().open_sample(4, modified=True).click_on("star")
     return d.key("Alt+e").point_at("Duplicate")
 
 
@@ -121,8 +121,7 @@ def _():
 
 def object_menu(slide: int, tag: str, *path: str, at: int = 0) -> Driver:
     """The Object menu, the pointer resting on each entry of `path` in turn."""
-    d = Driver().open_sample(slide, modified=True)
-    d.click(*d.pixel_of(tag))
+    d = Driver().open_sample(slide, modified=True).click_on(tag)
     d.at(at)
     d.key("Alt+o")
     for label in path[:-1]:
@@ -136,23 +135,17 @@ def object_menu(slide: int, tag: str, *path: str, at: int = 0) -> Driver:
 def _():
     # The Line box of a line: 4 px chosen, stepped up from 2 px, and the arrows row has the keys
     # (Object > Line...). It opens by the pointer, clear of the line.
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("arrow")).move(60, 40)
+    d = Driver().open_sample(4, modified=True).click_on("arrow").move(60, 40)
     d.key("Alt+o", "l", "Right", "Right", "a", "Right", "Right", "Right")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 120, y + 56)
+    return d.move_in_box(120, 56)
 
 
 @golden("pick_outline_shape")
 def _():
     # The Outline box of a circle: no arrows row, dashed chosen.
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("circle")).move(250, 60)
+    d = Driver().open_sample(4, modified=True).click_on("circle").move(250, 60)
     d.key("Alt+o", "l", "d", "Right", "Right")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 110, y + 43)
+    return d.move_in_box(110, 43)
 
 
 @golden("box_dragged")
@@ -160,11 +153,9 @@ def _():
     # The circle's Outline box, dragged by its heading from where it opened
     # (pick_outline_shape) to the bottom-left corner: the pointer is four
     # arrows while it is over the heading.
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("circle")).move(250, 60)
+    d = Driver().open_sample(4, modified=True).click_on("circle").move(250, 60)
     d.key("Alt+o", "l")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
+    x, y = d.box()[:2]
     d.drag((x + 100, y + 5), (101, 86))
     return d.move(103, 87)
 
@@ -181,11 +172,9 @@ def _():
     # The Text style box of a text of two lines: centered, the Justify row has the
     # keys (Object > Text style...). It opens by the pointer, clear of the text.
     d = Driver().open_sample(1, modified=True, without=["line2", "line3"])
-    d.click(*d.pixel_of("line1")).key("Enter", "Enter").type("So count them.").key("Esc")
-    d.click(*d.pixel_of("line1")).move(150, 120).key("Alt+o", "s", "j", "Right")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 120, y + 70)
+    d.click_on("line1").key("Enter", "Enter").type("So count them.").key("Esc")
+    d.click_on("line1").move(150, 120).key("Alt+o", "s", "j", "Right")
+    return d.move_in_box(120, 70)
 
 
 @golden("pick_recolor")
@@ -206,13 +195,10 @@ def _():
     # The GIF playback box of a GIF: ping-pong, two steps faster, the Speed
     # row has the keys (Object > Image > GIF playback...). It opens by the pointer,
     # clear of the GIF, which plays on under it.
-    d = Driver().open_sample(6, modified=True)
-    d.click(*d.pixel_of("slime2")).move(150, 60)
+    d = Driver().open_sample(6, modified=True).click_on("slime2").move(150, 60)
     d.key("Alt+o", "i", "p", "p", "Right", "Right", "+", "+")
     d.at(GIF_TIME)
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 130, y + 40)
+    return d.move_in_box(130, 40)
 
 
 @golden("menu_object_next")
@@ -237,8 +223,7 @@ def _():
 
 @golden("context_line")
 def _():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("arrow"))
+    d = Driver().open_sample(4).click_on("arrow")
     return d.right_click(92, 58).point_at("Line...")     # on its end's pixel: a line is grabbed by its own pixels
 
 
@@ -250,8 +235,7 @@ def _():
 
 @golden("context_gif")
 def _():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime1"))
+    d = Driver().open_sample(6).click_on("slime1")
     d.at(GIF_TIME)
     return d.right_click(43, 126).open_at("Image").open_at("Interpolation").point_at("Linear")
 
@@ -289,8 +273,7 @@ def _():
 def _():
     d = Driver().open_sample(0, modified=True)
     d.key("Alt+t")
-    for _ in range(8):                  # the keys reach a gray entry too: Floodfill, nothing selected
-        d.key("Down")
+    d.key("Down", times=8)              # the keys reach a gray entry too: Floodfill, nothing selected
     return d.key("?").leave()
 
 
@@ -302,10 +285,9 @@ def _():
 
 @golden("help_selected_object")
 def _():
-    d = Driver().open_sample(0, modified=True)
-    d.click(*d.pixel_of("deck"))
+    d = Driver().open_sample(0, modified=True).click_on("deck")
     d.move(104 + 188 - 8, 56 - 28).key("?")                    # ? is the help pointer, a selection or not
-    return d.click(*d.pixel_of("deck")).leave()                # it explains what it clicks; no pointer shown
+    return d.click_on("deck").leave()                # it explains what it clicks; no pointer shown
 
 
 @golden("help_pointer")
@@ -360,8 +342,7 @@ def _():
 
 @golden("resize_circle")
 def _():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle"))
+    d = Driver().open_sample(4).click_on("circle")
     return d.drag((241, 81), (253, 77), release=False)      # the corner handle, on the outline
 
 
@@ -384,10 +365,7 @@ def _():
     d.session.style = Style(ink=GOLD)
     d.session.tip = 3
     pts = squiggle(200, 280, 20, 4, 6.0, 1.5)
-    d.key("p").down(*pts[0])
-    for p in pts[1:]:
-        d.move(*p)
-    return d
+    return d.key("p").stroke(pts)
 
 
 @golden("drawing_aids")
@@ -401,10 +379,9 @@ def _():
     d.key("Alt+t", "m", "h", "v", "Esc", "e", "Alt")       # the letters leave the menus open: Alt closes them
     d.wheel(112, 72, -1, 2)
     d.session.style = Style(ink=CORAL)
-    d.down(*d.app.editor.view.pt(103, 70))
-    for p in ((104, 66), (106, 63), (109, 62), (111, 61)):
-        d.move(*d.app.editor.view.pt(*p))
-    return d.up(*d.app.editor.view.pt(111, 61)).at(3000).move(300, 20)
+    view = d.app.editor.view
+    d.stroke([view.pt(*p) for p in ((103, 70), (104, 66), (106, 63), (109, 62), (111, 61))], release=True)
+    return d.at(3000).move(300, 20)
 
 
 @golden("mirror_line_grab")
@@ -434,10 +411,7 @@ def _():
     d.session.style = Style(ink=GOLD)
     d.session.tip = 2
     pts = squiggle(250, 306, 168, 3, 5.0, 1.0)
-    d.key("p").down(*pts[0])
-    for p in pts[1:]:
-        d.move(*p)
-    return d
+    return d.key("p").stroke(pts)
 
 
 @golden("status_above_a_hint")
@@ -454,8 +428,7 @@ def _():
 @golden("editing_1_to_1")
 def _():
     # A copy of the circle as a bitmap, rotated a quarter and stretched, with the pencil chosen.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v", "Ctrl+r")
+    d = Driver().open_sample(4).click_on("circle").key("Ctrl+b", "Ctrl+v", "Ctrl+r")
     x, y, w, h = d.session.selected()[0].box()
     d.drag((x + w - 1, y + h // 2), (x + w + 30, y + h // 2))
     return d.key("p").move(150, 96)
@@ -497,15 +470,13 @@ def _():
 
 @golden("select_in_text")
 def _():
-    d = Driver().open_sample(1)
-    d.click(*d.pixel_of("line1")).key("Enter", "Home")
+    d = Driver().open_sample(1).click_on("line1").key("Enter", "Home")
     return d.key(*["Right"] * 2, *["Shift+Right"] * 6)       # "Blocky", after the arrow and its space
 
 
 @golden("typing_next_line")
 def _():
-    d = Driver().open_sample(1, without=["line2", "line3"])
-    d.click(*d.pixel_of("line1"))
+    d = Driver().open_sample(1, without=["line2", "line3"]).click_on("line1")
     return d.key("Enter", "Enter").type(WHY_LINES[2][:13])
 
 
@@ -525,23 +496,20 @@ def _():
 def _():
     d = Driver().open_sample(3)
     obj = d.obj("console")
-    d.click(*d.pixel_of("console")).key("Enter")
+    d.click_on("console").key("Enter")
     d.key(*["Backspace"] * (len(obj.text) - obj.text.index("╦")))
     d.move(20, 76).key("F2")
     layer = d.app.stack.top
     while layer.current != "╦":
         d.key("Right")
-    x, y = layer.box[:2] if layer.box[2] else (20, 76)
-    d.app.frame()
-    x, y = layer.box[:2]
-    return d.move(x + 226, y + 84)
+    return d.move_in_box(226, 84)
 
 
 @golden("edit_text")
 def _():
     d = Driver().open_sample(5)
     obj = d.obj("tail")
-    d.click(*d.pixel_of("tail")).key("Enter")
+    d.click_on("tail").key("Enter")
     return d.key(*["Left"] * (len(obj.text) - obj.text.index("ribbon")))
 
 
@@ -553,14 +521,10 @@ def _():
 
 
 def font_picker(page: int) -> Driver:
-    d = Driver().open_sample(3)
-    d.click(*d.pixel_of("big")).move(138, 13)
+    d = Driver().open_sample(3).click_on("big").move(138, 13)
     d.key("Alt+o", "s", "f")
-    for _ in range(page):
-        d.key("PgDn")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 120, y + (82 if page == 0 else 40))
+    d.key("PgDn", times=page)
+    return d.move_in_box(120, 82 if page == 0 else 40)
 
 
 @golden("pick_font")
@@ -584,8 +548,7 @@ def _():
     # The same chooser, a hex code being typed in its heading (#, then
     # digits): six typed, the fill already that color on the slide, the
     # cursor waiting for the alpha.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).move(162, 66)
+    d = Driver().open_sample(4).click_on("rect").move(162, 66)
     d.key("Alt+o", "n", "c", "#")
     return d.type("FF6B2C").move(60, 160)
 
@@ -594,12 +557,10 @@ def _():
 def _():
     # The same chooser, G's value clicked and being typed: a field, blue,
     # "12" in it with the cursor after, the fill already that green.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).move(162, 66)
+    d = Driver().open_sample(4).click_on("rect").move(162, 66)
     d.key("Alt+o", "n", "c")
-    d.app.frame()
     from pixeldeck.editor.pickers.color import value_field
-    fx, fy, fw, _fh = value_field(*d.app.stack.top.box[:2], 1)
+    fx, fy, fw, _fh = value_field(*d.box()[:2], 1)
     d.click(fx + fw // 2, fy + 4).type("12")
     return d.move(60, 160)
 
@@ -634,8 +595,7 @@ def _():
     # color swatch (ringed yellow, Space:none) and Space pressed: no
     # color, hex 000000 00, the rectangle and the strips grayed out where
     # they were.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).move(162, 66)
+    d = Driver().open_sample(4).click_on("rect").move(162, 66)
     d.key("c")
     d.app.frame()
     d.key("Tab", "Tab", "Tab", "Right", "Right", "Right", "Right", "Space")
@@ -647,25 +607,21 @@ def _():
     # The circle's Outline box dragged by its heading past the left edge of
     # the screen: most of it off, the right end of its heading (the grip)
     # still there to take hold of.
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("circle")).move(250, 60)
+    d = Driver().open_sample(4, modified=True).click_on("circle").move(250, 60)
     d.key("Alt+o", "l")
-    d.app.frame()
-    x, y, w, _h = d.app.stack.top.box
+    x, y, w, _h = d.box()
     d.drag((x + w - 5, y + 5), (40, 60))
     return d.move(42, 61)
 
 
 @golden("pick_color")
 def _():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).move(162, 66)
+    d = Driver().open_sample(4).click_on("rect").move(162, 66)
     d.key("Alt+o", "n", "c")
-    picker = d.app.stack.top
-    d.app.frame()
+    picker = d.opened()
     n = picker.colors()[0].index(SKY)
     bx, by = picker.box[:2]
-    from pixeldeck.editor.pickers.color import level_row, strip_box, swatch_spot
+    from pixeldeck.editor.pickers.color import level_row, strip_box
     sx, sy = swatch_spot(bx, by, 0, n)
     d.click(sx + 3, sy + 3, button=3)                 # the SKY swatch of MOST RECENT, right button: the interior
     d.key(*["Tab"] * 3)                               # round to the alpha strip
@@ -686,24 +642,21 @@ def _():
 def _():
     # Zoomed in at the top-left, the selected text out of view: its Enter
     # mark stays on the screen, and the readout keeps clear of it.
-    d = Driver().open_sample(3, modified=True)
-    d.click(*d.pixel_of("wide"))
+    d = Driver().open_sample(3, modified=True).click_on("wide")
     return d.wheel(0, 0, -1).move(150, 60)
 
 
 @golden("pick_line_color")
 def _():
     # A line's color: one square, no fill, no "none".
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("arrow")).move(60, 100)
+    d = Driver().open_sample(4).click_on("arrow").move(60, 100)
     return d.key("Alt+o", "l", "c")
 
 
 @golden("pick_circle_outline")
 def _():
     # A circle's outline and fill in one chooser, the ring chosen by O.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).move(20, 30)
+    d = Driver().open_sample(4).click_on("circle").move(20, 30)
     return d.key("Alt+o", "n", "c", "o")
 
 
@@ -719,21 +672,16 @@ def _():
 
 @golden("pick_dither")
 def _():
-    d = Driver().open_sample(2)
-    d.click(*d.pixel_of("bar2")).move(8, 30)
+    d = Driver().open_sample(2).click_on("bar2").move(8, 30)
     d.key("Alt+o", "n", "d")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 54, y + 52)
+    return d.move_in_box(54, 52)
 
 
 @golden("pick_gradient")
 def _():
     d = Driver().open_sample(0)
     d.move(182, 22).key("Alt+s", "b", "g", "Down", "Down")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 84, y + 37)
+    return d.move_in_box(84, 37)
 
 
 @golden("pick_gradient_interior")
@@ -741,8 +689,7 @@ def _():
     # Object > Interior > Gradient... for a rectangle: Dither and Smooth
     # both checked (Floyd-Steinberg), pointing down and to the right (300
     # degrees), the Angle row has the keys.
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("rect")).move(150, 120)
+    d = Driver().open_sample(4, modified=True).click_on("rect").move(150, 120)
     d.key("Alt+o", "n", "g", "End", "Right", "Space", "Up", "Right", "Right")
     return d.move(300, 20)
 
@@ -806,7 +753,6 @@ def _():
     # shown in the colors it was drawn in, found from its pixels (here the
     # landscape in flat fields, with a JPEG's noise made up). The bits and
     # Dither are gray: nothing is dithered at auto.
-    import random
     from pixeldeck.pixels.palette import reduced
     flat = reduced(landscape(), 5, False, False)
     rnd = random.Random(9)
@@ -870,7 +816,6 @@ def _():
     # the rows says what was trimmed. (The landscape made larger smoothly,
     # with a photograph's grain made up.) No palette is found in it, so it
     # is in every color.
-    import random
     from pixeldeck.pixels.resample import LINEAR, resample
     rnd = random.Random(5)
     img = resample(landscape(), 480, 360, LINEAR)
@@ -919,8 +864,7 @@ def _():
 def distorted_slime() -> Driver:
     """Slide 7's 4x GIF with Distort on (Object > Transform > Distort) and its
     two top corners dragged inward and down, so that it leans back."""
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime4")).key("Alt+o", "r", "d")
+    d = Driver().open_sample(6).click_on("slime4").key("Alt+o", "r", "d")
     return d.drag((124, 76), (138, 94)).drag((187, 76), (176, 90))
 
 
@@ -940,8 +884,7 @@ def _():
     # open with the pointer on Distort. The GIF is selected as any object
     # is: its walls are the box that holds its four corners, and the status
     # readout gives that box's size.
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).key("Alt+o", "r", "d")
+    d = Driver().open_sample(6).click_on("slime2").key("Alt+o", "r", "d")
     d.drag((66, 108), (73, 115)).drag((97, 108), (92, 113)).key("Esc")
     d.at(GIF_TIME)
     return d.key("Alt+o").open_at("Transform").point_at("Distort")
@@ -987,15 +930,12 @@ def _():
 def _():
     d = Driver().open_sample(2)
     d.key("Alt+s", "t", "Backspace", "Backspace")
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 150, y + 24)
+    return d.move_in_box(150, 24)
 
 
 @golden("open_deck")
 def _():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs)
+    d = F.driver()
     return d.key("Ctrl+o").type("d").key("Enter").type("pitch")
 
 
@@ -1037,8 +977,7 @@ def _():
 
 @golden("marquee_hint")
 def _():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))                    # a bitmap, as drawn: Del can clear in it
+    d = Driver().open_sample(4).click_on("pen2")                    # a bitmap, as drawn: Del can clear in it
     # Dragged from inside it: a press above its box would be on the stroke
     # over it, and take that one in hand.
     return d.key("q").drag((90, 150), (40, 136)).move(150, 60)
@@ -1048,8 +987,7 @@ def _():
 def _():
     # The same rectangle over slide 5's pen stroke, its pixels lifted by a
     # drag from inside it and moved up and right, the hole left see-through.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))
+    d = Driver().open_sample(4).click_on("pen2")
     d.key("q").drag((90, 150), (40, 136))
     return d.drag((60, 143), (72, 133)).move(150, 60)
 
@@ -1058,8 +996,7 @@ def _():
 def _():
     # Tools > Select pixels, its shapes, Invert selection and Fill with color in the submenu, the Marquee
     # chosen in the selected bitmap.
-    d = Driver().open_sample(4, modified=True)
-    d.click(*d.pixel_of("pen2")).key("q")
+    d = Driver().open_sample(4, modified=True).click_on("pen2").key("q")
     return d.key("Alt+t").open_at("Select pixels").point_at("By color, contiguous")
 
 
@@ -1067,12 +1004,8 @@ def _():
 def _():
     # A lasso being drawn round the left end of slide 5's coral pen stroke,
     # closed straight back to its start as it goes.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))
-    d.key("o").down(16, 138)
-    for p in ((40, 134), (64, 140), (70, 156), (44, 162), (20, 158)):
-        d.move(*p)
-    return d
+    d = Driver().open_sample(4).click_on("pen2")
+    return d.key("o").stroke([(16, 138), (40, 134), (64, 140), (70, 156), (44, 162), (20, 158)])
 
 
 @golden("pixels_by_color")
@@ -1110,10 +1043,7 @@ def _():
     x, y = d.pixel_of("slime2")
     d.click(x, y).key("a").wheel(x, y, -1, 3)
     v = d.app.editor.view
-    d.down(*v.block(x - 3, y))
-    for dx in range(-2, 4):
-        d.move(*v.block(x + dx, y))
-    return d
+    return d.stroke([v.block(x + dx, y) for dx in range(-3, 4)])
 
 
 @golden("ask_unsaved")
@@ -1145,8 +1075,7 @@ def _():
     d = with_files().open_sample(4)
     d.platform.put_clipboard_text("Every pixel is a decision. " * 60)
     d.key("Ctrl+v")
-    for _ in range(3):
-        d.key("Ctrl+Shift+Right", "Ctrl+Shift+Up")
+    d.key("Ctrl+Shift+Right", "Ctrl+Shift+Up", times=3)
     return d.key("Ctrl+s")
 
 
@@ -1196,7 +1125,7 @@ def _():
 def _():
     # The middle slime of slide 7, written out at 4x into the export folder.
     d = with_files(export=True).open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(GIF_TIME)
+    d.click_on("slime2").at(GIF_TIME)
     d.key("Alt+f", "e", "g")
     d.key("Tab").type("e").key("Enter", "Tab")              # into export/, then the scale
     return d.key("Right", "Right", "Right").leave()         # 4x; the screen shows no pointer
@@ -1234,8 +1163,7 @@ def _():
 def gif_being_edited() -> Driver:
     """The middle slime of slide 7 with its frames edited: on its third
     frame, zoomed in, a stroke across it."""
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).at(GIF_TIME)
+    d = Driver().open_sample(6).click_on("slime2").at(GIF_TIME)
     d.key("Enter", ".")
     d.wheel(80, 124, -1, 3)
     d.session.style = Style(ink=GOLD)
@@ -1298,8 +1226,7 @@ def _():
 def _():
     # The GIF playback box of a GIF with four frames, Hold stepped to its
     # third frame: the GIF on the slide stands on it at once.
-    d = Driver().open_sample(6, modified=True)
-    d.click(*d.pixel_of("slime2")).move(150, 60)
+    d = Driver().open_sample(6, modified=True).click_on("slime2").move(150, 60)
     d.key("Alt+o", "i", "p", "h", "Right", "Right", "Right")
     d.at(GIF_TIME)
     return d
@@ -1309,8 +1236,8 @@ def click_gifs(d: Driver) -> Driver:
     """Slide 7 with its 1x GIF set to start on the first click and its wide
     GIF on the second, each through the GIF PLAYBACK box (Start: Right
     steps along to the click)."""
-    d.click(*d.pixel_of("slime1")).key("Alt+o", "i", "p", "t", "Right", "Enter")
-    d.click(*d.pixel_of("slimewide")).key("Alt+o", "i", "p", "t", "Right", "Right", "Enter")
+    d.click_on("slime1").key("Alt+o", "i", "p", "t", "Right", "Enter")
+    d.click_on("slimewide").key("Alt+o", "i", "p", "t", "Right", "Right", "Enter")
     return d
 
 
@@ -1321,12 +1248,10 @@ def _():
     # GIF to Click 3. Each GIF that starts on a click shows its number, the
     # one being changed in the selection color.
     d = click_gifs(Driver().open_sample(6, modified=True))
-    d.click(*d.pixel_of("slime4")).move(150, 60)
+    d.click_on("slime4").move(150, 60)
     d.key("Alt+o", "i", "p", "t", "Right")
     d.at(GIF_TIME)
-    d.app.frame()
-    x, y = d.app.stack.top.box[:2]
-    return d.move(x + 130, y + 40)
+    return d.move_in_box(130, 40)
 
 
 @golden("present_gif_waiting")
@@ -1364,7 +1289,7 @@ def _():
     # File > Export, with the star and the circle of slide 5 selected, so
     # Image is live and GIF is gray.
     d = recent_driver().open_sample(4)
-    d.click(*d.pixel_of("star")).click(*d.pixel_of("circle"), shift=True)
+    d.click_on("star").click_on("circle", shift=True)
     return d.key("Alt+f").open_at("Export").point_at("Selection as image...")
 
 
@@ -1372,7 +1297,7 @@ def _():
 def _():
     # The same two, written out at 3x as a JPEG into the export folder.
     d = with_files(export=True).open_sample(4)
-    d.click(*d.pixel_of("star")).click(*d.pixel_of("circle"), shift=True)
+    d.click_on("star").click_on("circle", shift=True)
     d.key("Alt+f", "e", "i")
     d.key("Tab").type("e").key("Enter", "Tab")              # into export/, then the scale
     return d.key("Right", "Right", "Tab", "Down").leave()   # 3x, and the format: JPEG
@@ -1481,7 +1406,7 @@ def _():
     # Select pixels just chosen (the Lasso) in the selected bitmap, nothing
     # chosen yet: the hint line says what Shift and Ctrl do with every shape.
     d = Driver().open_sample(4)
-    return d.click(*d.pixel_of("pen2")).key("o").move(120, 100)
+    return d.click_on("pen2").key("o").move(120, 100)
 
 
 @golden("hover_strobe")
@@ -1583,13 +1508,11 @@ def colors_kept_open() -> Driver:
     with C, its Keep open ticked with a click: the keys are the slide's. A
     stroke in coral, then a dip into gold on MOST RECENT and a stroke that
     runs on under the chooser."""
-    from pixeldeck.editor.pickers.color import swatch_spot
     d = Driver().open_sample(4)
     d.session.style = Style(ink=CORAL)
     d.session.tip = 3
     d.key("p").move(250, 30).key("c")
-    d.app.frame()
-    picker = d.app.stack.top
+    picker = d.opened()
     x, y = picker.keep_box()[:2]
     d.click(x + 3, y + 3)
     d.app.frame()
@@ -1597,10 +1520,7 @@ def colors_kept_open() -> Driver:
         if n:
             sx, sy = swatch_spot(*picker.box[:2], 0, picker.colors()[0].index(GOLD))
             d.click(sx + 3, sy + 3)
-        d.down(*pts[0])
-        for p in pts[1:]:
-            d.move(*p)
-        d.up(*pts[-1])
+        d.stroke(pts, release=True)
     return d.at(6000)
 
 
@@ -1635,8 +1555,7 @@ def _():
 def _():
     # C on a text object, opened directly on the slide: one square, the
     # Keep open check box with E and # beside it, and no N:none line.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("title")).move(100, 30)
+    d = Driver().open_sample(4).click_on("title").move(100, 30)
     return d.key("c").move(60, 170)
 
 

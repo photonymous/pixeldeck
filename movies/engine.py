@@ -85,7 +85,6 @@ from pixeldeck.pixels.surface import Surface  # noqa: E402
 from pixeldeck.present import transitions  # noqa: E402
 from pixeldeck.ui import theme as T  # noqa: E402
 from pixeldeck.ui import widgets  # noqa: E402
-from pixeldeck.ui.menu import park_point  # noqa: E402
 from devtools.driver import Driver  # noqa: E402
 from devtools.runs import runs  # noqa: E402
 
@@ -803,13 +802,7 @@ class Recorder:
     # -- where things are -----------------------------------------------------------
     def row(self, label: str) -> Tuple[int, int]:
         """Where the pointer rests on the open menu row with this label."""
-        self.d.app.frame()
-        chain = self.d.app.stack.top
-        for level in reversed(chain.levels):
-            for n, item in enumerate(level.items):
-                if item is not None and item.plain == label and n in level.rows:
-                    return park_point(level.rows, level.items, n)
-        raise AssertionError(f"no open menu row {label!r}")
+        return self.d.row_point(label)
 
     def choose(self, label: str, across: bool = False) -> "Recorder":
         """Glide to the open menu row with this label and click it. `across`:
@@ -822,8 +815,7 @@ class Recorder:
 
     def box(self) -> Tuple[int, int, int, int]:
         """The open box's (x, y, w, h)."""
-        self.d.app.frame()
-        return self.d.app.stack.top.box
+        return self.d.box()
 
 
 def area(a, b) -> int:

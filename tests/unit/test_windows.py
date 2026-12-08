@@ -17,6 +17,7 @@ from pixeldeck.doc.deck import Deck, Slide
 from pixeldeck.pixels import png
 from pixeldeck.pixels.surface import Image
 from pixeldeck.platform import base, windows
+from tests.decks import with_deck_json
 
 pytestmark = pytest.mark.commit
 on_windows = pytest.mark.skipif(sys.platform != "win32", reason="reaches into Windows itself")
@@ -171,15 +172,8 @@ def test_a_background_pictures_file_is_named_only_inside_the_decks_folder(source
 def test_a_background_file_outside_the_decks_folder_is_never_followed(said):
     tile = Asset(png.write_rgba(Image(2, 2, bytes((1, 2, 3, 255)) * 4)), "sky.png")
     data = pdeck.dumps(Deck([Slide(background=ImageBg(tile, "C:/talks/sky.png"))]), "C:/talks")
-    raw = pdeck._open(data)[1]
-    raw["slides"][0]["background"]["file"] = said
-    import io, json, zipfile
-    out = io.BytesIO()
-    src = zipfile.ZipFile(io.BytesIO(data))
-    with zipfile.ZipFile(out, "w") as z:
-        for info in src.infolist():
-            z.writestr(info.filename, json.dumps(raw) if info.filename == "deck.json" else src.read(info))
-    assert pdeck.loads(out.getvalue(), "C:/talks").slides[0].background.source_file() == ""
+    elsewhere = with_deck_json(data, lambda raw: raw["slides"][0]["background"].update(file=said))
+    assert pdeck.loads(elsewhere, "C:/talks").slides[0].background.source_file() == ""
 
 
 def test_a_taskbar_pin_starts_the_installed_copy_through_pythonw_and_its_launch_script(tmp_path):

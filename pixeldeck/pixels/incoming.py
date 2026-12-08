@@ -53,6 +53,7 @@ from . import autopal, fewcolors
 from .geom import clamp
 from .resample import LINEAR, resample
 from .surface import H, W, Image
+from .transform import cleared
 
 FEW, MANY, CLEAR = "few", "many", "clear"
 NONE, HARD, SOFT = "none", "hard", "soft"
@@ -81,18 +82,6 @@ def see_through(img: Image) -> str:
     if alpha.count(255) == len(alpha):
         return NONE
     return HARD if not alpha.translate(None, b"\x00\xff") else SOFT
-
-
-def cleared(img: Image) -> Image:
-    """A picture see-through only fully, with every clear pixel (0, 0, 0, 0),
-    so that clear pixels of different colors count as one."""
-    alpha = img.data[3::4]
-    mask = bytearray(len(img.data))
-    for ch in range(4):
-        mask[ch::4] = alpha
-    n = len(img.data)
-    kept = int.from_bytes(img.data, "little") & int.from_bytes(mask, "little")
-    return Image(img.w, img.h, kept.to_bytes(n, "little"))
 
 
 def few_colors(img: Image, report: Report = _quiet) -> Optional[int]:
@@ -183,9 +172,7 @@ def trimmed(img: Image, w: int, h: int) -> Image:
     """The middle w x h of a picture, what is over cut off evenly."""
     if (img.w, img.h) == (w, h):
         return img
-    left, top = (img.w - w) // 2, (img.h - h) // 2
-    rows = [img.data[4 * (img.w * y + left):4 * (img.w * y + left + w)] for y in range(top, top + h)]
-    return Image(w, h, b"".join(rows))
+    return img.cut((img.w - w) // 2, (img.h - h) // 2, w, h)
 
 
 def trim_text(w: int, h: int) -> str:

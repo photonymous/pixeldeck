@@ -263,7 +263,7 @@ class HelpPointer(Layer):
         return isinstance(ev, MouseUp)           # the wheel goes on, to a menu or the slide
 
     def draw(self, c, ctx=None) -> None:
-        """Nothing of its own: its hint line is the editor's (Editor.hint),
+        """Nothing of its own: its hint line is the editor's (Readout.hint),
         which puts it where it is in nothing's way."""
 
 

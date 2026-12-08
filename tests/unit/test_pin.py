@@ -17,6 +17,7 @@ from pixeldeck.doc.objects.rotatable import upright_at
 from pixeldeck.editor.tools.pencil import shown_as_before
 from pixeldeck.pixels.resample import taps_at
 from pixeldeck.pixels.surface import Image, Surface, nearest_indices
+from tests.decks import with_deck_json
 
 pytestmark = pytest.mark.commit
 
@@ -119,18 +120,9 @@ def test_a_pin_is_saved_and_read_back_exactly_fractions_too():
 def test_a_damaged_pin_is_a_damaged_deck(pin):
     deck = Deck((Slide((grown(picture(2, 2, angle=90), "left"),)),))
     data = pdeck.dumps(deck, "/tmp")
-    import io
-    import json
-    import zipfile
-    src = zipfile.ZipFile(io.BytesIO(data))
-    doc = json.loads(src.read("deck.json"))
-    doc["slides"][0]["objects"][0]["pin"] = pin
-    out = io.BytesIO()
-    with zipfile.ZipFile(out, "w") as z:
-        for n in src.namelist():
-            z.writestr(n, json.dumps(doc) if n == "deck.json" else src.read(n))
+    damaged = with_deck_json(data, lambda raw: raw["slides"][0]["objects"][0].update(pin=pin))
     with pytest.raises(pdeck.DeckError):
-        pdeck.loads(out.getvalue(), "/tmp")
+        pdeck.loads(damaged, "/tmp")
 
 
 @pytest.mark.parametrize("k,angle,flip", [((2, 2), 90, True), ((2.5, 2.5), 0, False), ((3, 2), 30, False)])

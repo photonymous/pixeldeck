@@ -94,11 +94,8 @@ class FillTool(DragsFold, Tool):
                 return
             s.select({obj.id})
             return                             # worked in from now on; the next click floods
-        sk = ed.sketching
-        if sk is None or sk.id != target.id:
-            ed.work_in(target)
+        ed.work_in(target)
         base = s.selected()[0]
-        new = base
         clip = ed.drawing_clip()               # pixels chosen: the flood stays in them
         new = base.flooded(x, y, color, wrap=s.tiled, within=clip)
         if new is not base and any(ed.mirrors(base)):

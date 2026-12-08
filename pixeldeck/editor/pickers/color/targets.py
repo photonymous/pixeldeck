@@ -27,13 +27,10 @@ from typing import Callable, Optional
 
 from ....doc.style import rgba
 from ....ui import theme as T
+from ..base import _nothing
 
 SHAPE_TITLES = ("OUTLINE COLOR", "INTERIOR COLOR")
 QR_TITLES = ("DARK COLOR", "LIGHT COLOR")          # a QR code's modules, and its quiet zone with the light ones
-
-
-def _nothing(*_chosen) -> None:
-    pass
 
 
 @dataclass

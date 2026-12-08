@@ -3,8 +3,7 @@
 went wrong whatever it was, an error in drawing closes what failed and
 says so, and the screen never stops changing."""
 
-import io
-import zipfile
+import json
 from dataclasses import replace
 
 from devtools.driver import DECKS, Driver
@@ -17,6 +16,7 @@ from pixeldeck.pixels.font import mended
 from pixeldeck.platform.base import ERROR_LOG, DiskFiles
 from pixeldeck.platform.tk_backend import key_from
 from pixeldeck.ui.layers import Layer
+from tests.decks import with_deck_json
 
 HALF, PAIR = "\ud83d", "😀"
 
@@ -27,16 +27,6 @@ def deck_with(text: str):
     slide = deck.slides[0]
     slide = replace(slide, objects=slide.objects + (Text(10, 10, text, id=9999),))
     return d, deck.with_slide(0, slide)
-
-
-def rewritten(data: bytes, change) -> bytes:
-    """The deck with its deck.json changed by `change` (bytes to bytes)."""
-    src, out = zipfile.ZipFile(io.BytesIO(data)), io.BytesIO()
-    with zipfile.ZipFile(out, "w") as z:
-        for info in src.infolist():
-            body = src.read(info)
-            z.writestr(info, change(body) if info.filename == "deck.json" else body)
-    return out.getvalue()
 
 
 def test_mended_joins_a_pair_and_drops_a_half():
@@ -54,7 +44,8 @@ def test_a_deck_holding_any_string_can_be_saved_and_read_back():
 
 def test_half_a_character_in_a_file_is_mended_on_reading():
     _d, deck = deck_with("@")
-    back = pdeck.loads(rewritten(pdeck.dumps(deck), lambda j: j.replace(b'"text": "@"', b'"text": "\\ud83d!"')))
+    data = with_deck_json(pdeck.dumps(deck), lambda raw: json.dumps(raw).replace('"text": "@"', '"text": "\\ud83d!"'))
+    back = pdeck.loads(data)
     assert [o.text for o in back.slides[0].objects if o.id == 9999] == ["!"]
 
 
@@ -73,6 +64,7 @@ def test_save_that_fails_for_any_reason_says_cannot_save_and_logs_it(monkeypatch
     top = d.app.stack.top
     assert isinstance(top, MessageBox) and top.title == "CANNOT SAVE"
     assert d.app.session.saved is None and any("not the disk" in e for e in d.platform.errors)
+    assert d.app.session.path == DECKS + "/pitch.pdeck"
 
 
 class Breaks(Layer):
@@ -125,9 +117,3 @@ def test_the_error_log_is_kept_in_the_config_folder(tmp_path):
     text = (tmp_path / "cfg" / ERROR_LOG).read_text(encoding="utf-8")
     assert where.endswith(ERROR_LOG) and "first" in text and "second" in text and "Pixel Deck" in text
 
-
-def test_a_deck_saved_with_a_path_still_opens_after_a_failed_save(monkeypatch):
-    d = Driver().open_sample(0, modified=True)
-    monkeypatch.setattr(pdeck, "dumps", lambda *_a, **_k: (_ for _ in ()).throw(MemoryError()))
-    d.key("Ctrl+s")
-    assert d.app.session.path == DECKS + "/pitch.pdeck" and d.app.session.saved is None

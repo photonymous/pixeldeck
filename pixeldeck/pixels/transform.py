@@ -80,17 +80,23 @@ def _sampled(img: Image, back: "Back", mode: str) -> Tuple[Image, int, int]:
     return Image(tw, th, b"".join(rows)), tx, ty
 
 
+OPAQUE_MASK = bytes([0] + [255] * 255)    # an alpha value of 0 stays 0, and every other value becomes 255
+
+
 def cleared(img: Image) -> Image:
-    """`img` with no color left in its clear pixels: a clear pixel is nothing."""
+    """`img` with no color left in its transparent pixels. Every transparent
+    pixel becomes (0, 0, 0, 0), so transparent pixels of different colors
+    count as one. The result is `img` itself when no pixel is transparent."""
     data = img.data
-    alphas = data[3::4]
-    if 0 not in alphas:
+    alpha = data[3::4]
+    if 0 not in alpha:
         return img
-    out = bytearray(data)
-    for i, a in enumerate(alphas):
-        if not a:
-            out[4 * i:4 * i + 3] = b"\0\0\0"
-    return Image(img.w, img.h, bytes(out))
+    mask = bytearray(len(data))
+    alpha = alpha.translate(OPAQUE_MASK)
+    for ch in range(4):
+        mask[ch::4] = alpha
+    kept = int.from_bytes(data, "little") & int.from_bytes(mask, "little")
+    return Image(img.w, img.h, kept.to_bytes(len(data), "little"))
 
 
 class Back:
@@ -110,12 +116,8 @@ class Back:
                  cy: Optional[float] = None, fx: float = 0, fy: float = 0):
         self.w, self.h = w, h
         self.cx, self.cy = cx, cy = (w / 2 if cx is None else cx), (h / 2 if cy is None else cy)
-        if fx or fy:
-            self.box = tx, ty, tw, th = rotated_box((fx, fy, w, h), angle, fx + cx, fy + cy, flip)
-            gx, gy = fx + cx, fy + cy               # the point it rotates about, on the pixels drawn on
-        else:
-            self.box = tx, ty, tw, th = rotated_box((0, 0, w, h), angle, cx, cy, flip)
-            gx, gy = cx, cy
+        gx, gy = fx + cx, fy + cy                   # the point it rotates about, on the pixels drawn on
+        self.box = tx, ty, tw, th = rotated_box((fx, fy, w, h), angle, gx, gy, flip)
         self.c, self.s = c, s = cos_sin(angle)
         self.sign = sign = -1 if flip else 1
         xs = [i + 0.5 - gx for i in range(tx, tx + tw)]

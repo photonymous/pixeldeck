@@ -24,7 +24,7 @@ from typing import Callable, Optional
 from ..pixels.events import Key
 from ..pixels.incoming import Canceled
 from ..ui import theme as T
-from ..ui.boxtext import PAD, ROW_H, box_foot, box_panel, fit_moved, font, foot_h, shortened, text_w, BODY
+from ..ui.boxtext import PAD, ROW_H, box_foot, box_panel, font, foot_h, shortened, text_w, BODY
 from .pickers.base import Picker
 
 SHOW_AFTER = 333             # ms of work before the box appears
@@ -120,9 +120,7 @@ class Working(Picker):
             return
         super().draw(c, ctx)
 
-    def paint(self, c, x: int, y: int):
-        w, h = self.size()
-        x, y = fit_moved(x, y, w, h)
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         box_panel(c, x, y, w, h, self.title)
         f = font()
         c.text(x + PAD, y + BODY + 1, shortened(self.text, w - 2 * PAD), f, T.DIM)
@@ -134,7 +132,6 @@ class Working(Picker):
         c.fill_rect(x + PAD + 2, by + 2, (bw - 4) * done // 100, BAR_H - 4, T.HOT)
         c.text(x + PAD + bw + 4, by + 1, percent, f, T.TEXT)
         box_foot(c, x, y, w, h, self.keys)
-        return (x, y, w, h)
 
 
 def run(ed, title: str, text: str, work: Callable, then: Callable, failed: Callable) -> None:

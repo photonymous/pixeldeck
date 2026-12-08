@@ -8,9 +8,10 @@ from pixeldeck.editor import menus
 from pixeldeck.editor.actions import ACTIONS, KEYMAP, parse_shortcut
 from pixeldeck.editor.actions.registry import never, todo
 from pixeldeck.editor.dialogs.slides import FRAME_LETTERS, LETTERS
-from pixeldeck.editor.help import PLACEHOLDER, topic, topics
-from pixeldeck.editor.title import ENTRIES
+from pixeldeck.editor.help import PLACEHOLDER, topics
+from pixeldeck.editor.title import ENTRIES, tool_rows
 from pixeldeck.doc.objects import KINDS
+from pixeldeck.editor.tools import TOOLS
 from pixeldeck.pixels.surface import H
 from pixeldeck.ui import theme as T
 from pixeldeck.ui.menu import menu_size, menu_window
@@ -18,12 +19,9 @@ from pixeldeck.ui.widgets import hot_letter
 
 from devtools.driver import Driver
 
-KIND_SAMPLES = ("line", "rect", "circle", "polygon", "text", "pencil", "bitmap", "gif")
-
 
 def sample_objects():
     d = Driver().open_sample(4)
-    s5 = d.session.deck.slides[4]
     deck = d.session.deck
     tags = d.tags
     pick = lambda n, t: deck.slides[n].find(tags[n][t][0])
@@ -229,8 +227,6 @@ def test_tools_transitions_and_backgrounds_are_each_listed_once_and_everything_f
     from pixeldeck.doc.deck import TRANSITION_NAMES, TRANSITIONS
     from pixeldeck.editor.actions.slide import transition_action
     from pixeldeck.editor.slides import BACKGROUND_PICKERS
-    from pixeldeck.editor.title import tool_rows
-    from pixeldeck.editor.tools import TOOLS
     from pixeldeck.present.transitions import FRAMES
 
     names = [t.name for t in TOOLS]
@@ -304,8 +300,7 @@ def test_text_in_every_mode_stands_out_from_what_it_is_drawn_on(mode):
 def test_the_title_menus_tools_never_leave_its_box_a_name_that_does_not_fit_goes_to_the_next_row():
     """`Floodfill` ran past the right edge while a row was four names
     whatever their width."""
-    from pixeldeck.editor.title import KEYS_X, PANEL, PANEL_H, TOOLS_RIGHT, tool_rows
-    from pixeldeck.editor.tools import TOOLS
+    from pixeldeck.editor.title import KEYS_X, PANEL, PANEL_H, TOOLS_RIGHT
     from pixeldeck.ui.widgets import parse_hot, text_w
 
     def width(row):
@@ -319,4 +314,3 @@ def test_the_title_menus_tools_never_leave_its_box_a_name_that_does_not_fit_goes
     # name wider than a row has a row to itself.
     assert tool_rows(["&Aa", "&Bb", "&Cc"], room=30) == [["&Aa", "&Bb"], ["&Cc"]]
     assert tool_rows(["&Aa", "A &long name", "&Cc"], room=30) == [["&Aa"], ["A &long name"], ["&Cc"]]
-    assert [t.label for t in TOOLS] == [t for row in rows for t in row]

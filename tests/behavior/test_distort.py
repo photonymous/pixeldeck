@@ -60,7 +60,7 @@ def distorting(*objs) -> Driver:
     """The picture at INSIDE selected, and Distort chosen from the Object menu."""
     d = Driver().open(Deck((Slide(tuple(objs or (bitmap(),))),)))
     d.click(*INSIDE).key("Alt+o", "r", "d")
-    assert d.app.editor.readout() == "DISTORT"
+    assert d.app.editor.status.text() == "DISTORT"
     return d
 
 
@@ -90,7 +90,7 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     d.click(300, 20).click(*INSIDE)
     assert names(menus.submenu(ed, "transform"))[-1] == "obj.distort" and "obj.distort" not in names(menus.submenu(ed, "image"))
     d.right_click(*INSIDE).key("r", "d")
-    assert ed.readout() == "DISTORT" and d.session.tool == "select"
+    assert ed.status.text() == "DISTORT" and d.session.tool == "select"
 
     # A ring on each corner, its sides between them, its rotation handle, and no walls.
     assert corners(d) == [TL, TR, BR, BL]
@@ -98,7 +98,7 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
         ["point", "point", "side", "side", "move", "arrow"]
     handle = outline_of(sel(d), ed.view).handle_at()
     assert ed.pointer(*handle) == "rotate" and ed.enter_mark() is None
-    assert ed.hint() == [("Esc", "done"), ("?", "help")]
+    assert ed.status.hint() == [("Esc", "done"), ("?", "help")]
 
     # A corner moves alone, a side with both of its corners, and the inside moves it all: one undo step each.
     undos = len(d.session.history.undo_stack)
@@ -108,7 +108,7 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     assert corners(d) == [(110, 70), (150, 60), (150, 99), BL]
     d.drag(INSIDE, (140, 85))
     assert corners(d) == [(120, 75), (160, 65), (160, 104), (110, 104)]
-    assert len(d.session.history.undo_stack) == undos + 3 and ed.readout() == "DISTORT"
+    assert len(d.session.history.undo_stack) == undos + 3 and ed.status.text() == "DISTORT"
 
     # A corner dragged past the line between its neighbors stays where the drag last left it.
     d.drag((120, 75), (130, 80), release=False).move(158, 102)
@@ -116,13 +116,13 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     d.up(158, 102)
     assert corners(d) == [(130, 80), (160, 65), (160, 104), (110, 104)]
     d.key("Ctrl+z")
-    assert corners(d)[0] == (120, 75) and ed.readout() == "DISTORT"            # undo, and Distort is still on
+    assert corners(d)[0] == (120, 75) and ed.status.text() == "DISTORT"            # undo, and Distort is still on
 
     # The handle rotates it with Distort on, and a corner of the rotated picture goes where it is dragged.
     hx, hy = outline_of(sel(d), ed.view).handle_at()
     d.drag((hx, hy), (hx + 30, hy + 12))
     quad, rotated = sel(d).quad, corners(d)
-    assert sel(d).angle % 90 and ed.readout() == "DISTORT" and rotated != [(120, 75), (160, 65), (160, 104), (110, 104)]
+    assert sel(d).angle % 90 and ed.status.text() == "DISTORT" and rotated != [(120, 75), (160, 65), (160, 104), (110, 104)]
     x, y = rotated[2]
     d.drag((x, y), (x + 6, y + 5))
     assert corners(d) == rotated[:2] + [(x + 6, y + 5)] + rotated[3:] and sel(d).quad[:4] == quad[:4]
@@ -133,7 +133,7 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     while d.app.stack.top is not ed:
         d.key("Esc")
     d.key("Esc")
-    assert ed.readout().startswith("BITMAP") and d.session.selection == {7} and ed.hint() is None
+    assert ed.status.text().startswith("BITMAP") and d.session.selection == {7} and ed.status.hint() is None
     assert ed.enter_mark() is not None and sel(d).quad is not None
     d.key("Esc")
     assert not d.session.selection
@@ -144,25 +144,25 @@ def test_another_tool_another_selection_and_the_50_percent_view_end_distort():
     d = distorting(bitmap(), other)
     ed = d.app.editor
     d.key("r", "s")                                               # another tool, and back
-    assert d.session.selection == {7} and ed.readout() == "BITMAP 60x40"
+    assert d.session.selection == {7} and ed.status.text() == "BITMAP 60x40"
     d.key("Alt+o", "r", "d").click(15, 15).click(*INSIDE)         # another object, and back
-    assert d.session.selection == {7} and ed.readout() == "BITMAP 60x40"
+    assert d.session.selection == {7} and ed.status.text() == "BITMAP 60x40"
     d.key("Alt+o", "r", "d").wheel(160, 90, 1, times=2)           # the 50% view
     assert ed.view.half and ed.tool.editing is None
     d.wheel(160, 90, -1, times=2)
-    assert not ed.view.half and ed.readout() == "BITMAP 60x40"
+    assert not ed.view.half and ed.status.text() == "BITMAP 60x40"
 
 
 def test_a_distorted_picture_is_resized_rotated_mirrored_and_untransformed():
     d = distorted(bitmap(interp="linear"), Rect(10, 10, 30, 20, Style(), 3))
     ed = d.app.editor
     quad = sel(d).quad
-    assert ed.readout() == "BITMAP 71x49" and ed.pointer(135, 60) == "wall_n"
+    assert ed.status.text() == "BITMAP 71x49" and ed.pointer(135, 60) == "wall_n"
 
     # Its walls resize it freely, within a pixel of the pointer, and the opposite wall stays.
     d.drag((170, 85), (183, 85))
     x, y, w, h = sel(d).box()
-    assert (x, y, h) == (100, 60, 49) and abs(w - 84) <= 1 and sel(d).quad == quad and ed.readout() == f"BITMAP {w}x49"
+    assert (x, y, h) == (100, 60, 49) and abs(w - 84) <= 1 and sel(d).quad == quad and ed.status.text() == f"BITMAP {w}x49"
     d.drag((x + w - 1, 85), (60, 85))                             # past the left wall: mirrored
     x, _y, w, _h = sel(d).box()
     assert sel(d).flip and sel(d).quad == quad and x + w == 100
@@ -205,7 +205,7 @@ def test_a_stroke_that_grows_a_distorted_bitmap_leaves_every_pixel_where_it_was(
     d.key("Enter")
     ed = d.app.editor
     up = sel(d)
-    assert d.session.tool == "pencil" and ed.note() == "EDITING 1:1" and up.quad is None and up.as_drawn
+    assert d.session.tool == "pencil" and ed.status.note() == "EDITING 1:1" and up.quad is None and up.as_drawn
     d.drag((up.x + up.w - 3, up.y + up.h - 3), (up.x + up.w + 14, up.y + up.h + 9)).key("Esc")
     assert (sel(d).src_w, sel(d).src_h) != (W, H) and sel(d).quad not in (None, quad) and d.session.tool == "select"
     after = render_slide(d.session.slide, 0).to_bytes()
@@ -220,7 +220,7 @@ def test_a_gif_and_a_photo_are_distorted_as_a_bitmap_is():
     cels = tuple(noisy(W, H, seed).data for seed in (5, 6, 7))
     d = distorted(Gif(*AT, W, H, edited=Frames(W, H, cels, (100, 100, 100)), id=7))
     gif = sel(d)
-    assert d.app.editor.readout().startswith("GIF 71x49 FRAME")
+    assert d.app.editor.status.text().startswith("GIF 71x49 FRAME")
     frames = [raster_of(gif, k) for k in range(3)]
     assert len({r.to_image(gif.box()).data for r in frames}) == 3                  # three pictures in one outline
     assert [[r.covers(*p) for p in ((101, 61), (112, 72), (168, 105))] for r in frames] == [[False, True, True]] * 3

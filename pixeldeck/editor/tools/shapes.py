@@ -54,9 +54,6 @@ class ShapeDrag(Drag):
         ed.session.finish_preview({self.obj.id})
         ed.set_tool("select")
 
-    def cancel(self, ed):
-        ed.session.cancel_preview()
-
     def tag(self, ed, c):
         if self.last == self.anchor:
             return None

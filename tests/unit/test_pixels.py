@@ -1,10 +1,14 @@
 """The pixel layer: surface semantics, fonts, scaling, PNG and GIF."""
 
+import random
+
 import pytest
 
 from pixeldeck.pixels import font, gif, png, scale
 from pixeldeck.pixels.patterns import PATTERNS, Paint
+from pixeldeck.pixels.resample import LINEAR, resample
 from pixeldeck.pixels.surface import Image, Raster, Surface, nearest_indices
+from pixeldeck.ui import pointers
 
 
 def test_alpha_blends_to_the_nearest_whole_value_and_never_softens_edges():
@@ -154,7 +158,6 @@ def _png(ctype, depth, pixels, interlace, plte=b"", trns=None):
 @pytest.mark.parametrize("ctype,depth", [(0, 1), (0, 2), (0, 4), (0, 8), (0, 16), (2, 8), (2, 16),
                                          (3, 1), (3, 2), (3, 4), (3, 8), (4, 8), (4, 16), (6, 8), (6, 16)])
 def test_png_from_other_programs_reads_as_the_standard_says(ctype, depth, interlace):
-    import random
     rng = random.Random(ctype * 100 + depth)
     top = (1 << depth) - 1
     # Random rows, then a gradient (x - y) for the last two: the last row is
@@ -201,7 +204,6 @@ def test_a_filled_polygon_never_spills_outside_its_drawn_edge():
     """Bug: pixel centers just inside the true edge were filled although the
     drawn edge passed a row further in, leaving stray pixels outside it."""
     import math
-    import random
     from pixeldeck.pixels import shapes
     rng = random.Random(2)
     for _ in range(40):
@@ -227,8 +229,6 @@ def test_a_filled_polygon_never_spills_outside_its_drawn_edge():
 
 def test_the_pencil_pointer_looks_the_same_wherever_it_is():
     """It must not change as the mouse moves."""
-    from pixeldeck.pixels.surface import Surface
-    from pixeldeck.ui import pointers
     for size in (1, 2, 3, 5, 7, 9):
         for zoom in (1, 3):
             looks = set()
@@ -242,8 +242,6 @@ def test_the_pencil_pointer_has_an_outline_without_corners():
     """The 3x3 tip from the request: a one-pixel ring, corners left out, the
     color under it, lightened or darkened, whatever the pencil's color. The
     2x2 tip has no middle pixel: the pixel pointed at is its lower-right one."""
-    from pixeldeck.pixels.surface import Surface
-    from pixeldeck.ui import pointers
     for color, under in (((127, 127, 127), (9, 9, 9)), ((128, 128, 128), (9, 9, 9)),
                          ((0, 0, 255), (200, 100, 140)), ((255, 255, 0), (200, 100, 140))):
         art = {"#": pointers.contrasting(under), "0": color, " ": under}
@@ -289,7 +287,6 @@ def test_a_drawing_on_its_own_is_exactly_as_see_through_as_what_was_drawn():
 
 # -- Resampling: nearest and linear -------------------------------------------------------------
 def test_linear_made_smaller_averages_the_pixels_each_new_pixel_covers():
-    from pixeldeck.pixels.resample import LINEAR, resample
     checker = Image(2, 2, bytes([0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 0, 255]))
     assert resample(checker, 1, 1, LINEAR).data == bytes([128, 128, 128, 255])
     half_clear = Image(2, 1, bytes([255, 0, 0, 255, 0, 0, 0, 0]))     # a clear pixel gives no color
@@ -297,7 +294,6 @@ def test_linear_made_smaller_averages_the_pixels_each_new_pixel_covers():
 
 
 def test_linear_made_bigger_interpolates_between_pixel_centers():
-    from pixeldeck.pixels.resample import LINEAR, resample
     ramp = Image(2, 1, bytes([0, 0, 0, 255, 255, 255, 255, 255]))
     got = resample(ramp, 4, 1, LINEAR).data
     assert [got[i] for i in range(0, 16, 4)] == [0, 64, 191, 255]
@@ -305,7 +301,7 @@ def test_linear_made_bigger_interpolates_between_pixel_centers():
 
 
 def test_nearest_is_the_plain_resize_and_linear_taps_always_add_up_to_one():
-    from pixeldeck.pixels.resample import LINEAR, NEAREST, resample, taps
+    from pixeldeck.pixels.resample import NEAREST, taps
     img = Image(3, 2, bytes(range(24)))
     assert resample(img, 7, 5, NEAREST) == img.resize(7, 5)
     assert resample(img, 3, 2, LINEAR) is img

@@ -7,7 +7,6 @@ reads them.
 
 from __future__ import annotations
 
-import zlib
 from functools import lru_cache
 from typing import Dict
 
@@ -17,7 +16,7 @@ from pixeldeck.doc.render import render_slide
 from pixeldeck.pixels import png
 
 from . import gifwrite
-from .driver import DECKS, HOME, sample_bytes, sample_deck
+from .driver import DECKS, HOME, Driver, sample_bytes, sample_deck
 
 SPRITES = HOME + "/art/sprites"
 BACKGROUNDS = HOME + "/art/backgrounds"
@@ -39,17 +38,6 @@ RECENT_PATHS = [f"{DECKS}/{n}" for n in RECENT]
 @lru_cache(maxsize=None)
 def png_of_size(w: int, h: int, rgb=(40, 60, 90)) -> bytes:
     return png.write_rgb(w, h, bytes(rgb) * (w * h), level=1)
-
-
-@lru_cache(maxsize=None)
-def big_blank_png(w: int, h: int) -> bytes:
-    """A large PNG, cheaply: the list only reads its header."""
-    raw = zlib.compress(b"\0" * ((3 * w + 1) * h), 1)
-    import struct
-    def chunk(kind, body):
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
-    return (png.SIGNATURE + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", raw) + chunk(b"IEND", b""))
 
 
 @lru_cache(maxsize=None)
@@ -113,7 +101,7 @@ def deck_dirs():
 
 
 def export_tree() -> Dict[str, bytes]:
-    out = {f"{DECKS}/export/pitch-0{n}.png": big_blank_png(1920, 1080) for n in (1, 2, 3)}
+    out = {f"{DECKS}/export/pitch-0{n}.png": png_of_size(1920, 1080, (0, 0, 0)) for n in (1, 2, 3)}
     out[f"{DECKS}/export/intro.gif"] = gif_of_size(64, 64)
     return out
 
@@ -137,3 +125,19 @@ def everything(damaged: str = "", export: bool = False):
         files.update(export_tree())
         dirs += export_dirs()
     return files, dirs
+
+
+def driver(damaged: str = "", export: bool = False, **kw):
+    """A driver whose platform holds the files and folders of `everything`."""
+    files, dirs = everything(damaged, export)
+    return Driver(files=files, dirs=dirs, **kw)
+
+
+def with_a_file(data: bytes):
+    """A driver on slide 5 of the sample deck, with `data` as photo.jpg in
+    the sprites folder, where Import... starts."""
+    files, dirs = everything()
+    files[SPRITES + "/photo.jpg"] = data
+    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d.app.editor.files.import_folder = SPRITES
+    return d

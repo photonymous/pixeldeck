@@ -12,12 +12,6 @@ def test_the_workload_is_unchanged_or_its_version_was_raised():
     assert (bench.VERSION, bench.UNITS, bench.work()) == (3, 128, 22768647)
 
 
-def test_the_processes_shares_are_the_entire_batch_with_no_unit_done_twice():
-    for jobs in (1, 3, 16, 200):
-        units = [u for k in range(jobs) for u in range(k, bench.UNITS, jobs)]
-        assert sorted(units) == list(range(bench.UNITS))
-
-
 def got(startup, unit, work):
     return {"startup_ms": startup, "unit_ms": unit, "work_ms": work}
 

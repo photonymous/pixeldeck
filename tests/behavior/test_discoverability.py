@@ -39,8 +39,7 @@ def test_3_a_right_click_menu_with_no_row_explains_menus_under_its_own_heading()
 def test_3_fill_by_the_keys_alone_explained_while_gray_then_used_once_a_bitmap_is_selected():
     d = Driver()
     d.key("Alt+t")
-    for _ in range(8):
-        d.key("Down")
+    d.key("Down", times=8)
     assert highlighted(d) == "Floodfill"
     d.key("Enter")                                     # gray: nothing happens
     assert highlighted(d) == "Floodfill" and d.session.tool == "select"
@@ -49,8 +48,7 @@ def test_3_fill_by_the_keys_alone_explained_while_gray_then_used_once_a_bitmap_i
     d.key("Esc", "Esc")                                # the help, then the menu
     d.key("p").drag((100, 80), (120, 90))              # a sketch, selected
     d.key("Alt+t")
-    for _ in range(8):
-        d.key("Down")
+    d.key("Down", times=8)
     d.key("Enter")
     assert d.session.tool == "fill"
 
@@ -88,18 +86,6 @@ def test_3_the_pointer_gives_help_focus_in_a_parent_menu_and_the_next_key_takes_
     assert box(d).title == "DECK AS PDF"
 
 
-def test_3_a_gray_row_is_drawn_dim_on_its_highlight():
-    from pixeldeck.ui import theme as T
-    d = Driver()
-    d.key("Alt+t").point_at("Floodfill")
-    frame = d.app.frame()
-    level = d.app.stack.top.top
-    x, y, w, h = level.rows[level.selected]
-    colors = {frame.get(px, py)[:3] for px in range(x + 1, x + w - 1) for py in range(y, y + h)}
-    assert tuple(T.SEL) in colors and tuple(T.SEL_GRAYED) in colors
-    assert tuple(T.SEL_TEXT) not in colors and tuple(T.HOT) not in colors
-
-
 def test_3_every_entry_that_can_be_gray_says_what_it_needs():
     from pixeldeck.editor import menus
     from pixeldeck.editor.actions import ACTIONS
@@ -116,34 +102,14 @@ def test_3_every_entry_that_can_be_gray_says_what_it_needs():
     assert not missing, missing
 
 
-# -- 5. The drawing model the hints are for ----------------------------------------------------
-def test_5_a_row_of_rectangles_each_its_own_object_the_fill_changed_for_the_next_one():
-    d = Driver().key("r")
-    d.drag((20, 40), (50, 70)).key("r").drag((60, 40), (90, 70))
-    assert len(d.session.slide.objects) == 2               # two gestures, two objects
-    d.key("Esc", "r", "Alt+o", "n", "c", "Right", "Enter")  # nothing selected: the next one's fill
-    d.drag((100, 40), (130, 70))
-    objs = d.session.slide.objects
-    assert len(objs) == 3 and d.session.tool == "select"  # each finished shape: the Select tool
-    assert objs[2].style.fill != objs[1].style.fill and objs[0].style == objs[1].style
-
-
-def test_5_pencil_strokes_build_one_sketch_and_esc_esc_p_starts_another():
-    d = Driver().key("p")
-    d.drag((20, 100), (40, 110)).drag((50, 100), (70, 120))
-    assert len(d.session.slide.objects) == 1
-    d.key("Esc", "Esc", "p").drag((200, 100), (220, 110))
-    assert len(d.session.slide.objects) == 2
-
-
 # -- 10. File > Export says what each entry writes out -------------------------------------------
 @pytest.mark.parametrize("select", ["nothing", "several", "gif"])
 def test_10_the_export_labels_fit_beside_the_file_menu_with_their_letters(select):
     d = Driver().open_sample(4 if select == "several" else 6)
     if select == "several":
-        d.click(*d.pixel_of("star")).click(*d.pixel_of("circle"), shift=True)
+        d.click_on("star").click_on("circle", shift=True)
     elif select == "gif":
-        d.click(*d.pixel_of("slime1"))
+        d.click_on("slime1")
     d.key("Alt+f").open_at("Export")
     d.app.frame()
     file, export = d.app.stack.top.levels
@@ -156,14 +122,6 @@ def test_10_the_export_labels_fit_beside_the_file_menu_with_their_letters(select
     gray = {i.plain: i.disabled for i in export.items}
     assert gray["Selected GIF..."] == (select != "gif")
     assert gray["Selection as image..."] == (select == "nothing")
-
-
-def test_10_alt_f_e_and_the_letters_still_reach_each_export():
-    d = Driver().open_sample(4)
-    d.key("Alt+f", "e", "p")
-    assert type(d.app.stack.top).__name__ == "FileDialog"
-    d.key("Esc", "Alt+f", "e", "d")
-    assert type(d.app.stack.top).__name__ == "FileDialog"
 
 
 # -- 11. Presentation controls on demand ----------------------------------------------------------
@@ -219,7 +177,7 @@ def test_11_present_and_present_here_say_how_to_see_the_keys():
 
 # -- 6. One gesture hint where it fits ---------------------------------------------------------------
 from pixeldeck.editor import placing                       # noqa: E402
-from pixeldeck.editor.editor import PENCIL_HINT_MS          # noqa: E402
+from pixeldeck.editor.readout import PENCIL_HINT_MS         # noqa: E402
 from pixeldeck.ui.widgets import hint_line_box              # noqa: E402
 
 HELP = ("?", "help")
@@ -227,13 +185,13 @@ HELP = ("?", "help")
 
 def hint(d):
     d.app.frame()
-    return d.app.editor.hint()
+    return d.app.editor.status.hint()
 
 
 def hint_box(d):
     ed = d.app.editor
-    corner, top = ed.hint_corner()
-    return hint_line_box(ed.hint(), corner=corner, top=top)
+    corner, top = ed.status.hint_corner()
+    return hint_line_box(ed.status.hint(), corner=corner, top=top)
 
 
 def test_6_dragging_a_rectangle_says_shift_makes_it_square_until_it_is_let_go():
@@ -253,8 +211,7 @@ def test_6_resizing_a_bitmap_or_a_hard_text_that_snaps_says_ctrl_frees_it_and_a_
     d.up(x + w + 20, y + h + 20)
     assert hint(d) is None
     for smooth, said in ((False, [("Ctrl", "free resize"), HELP]), (True, None)):
-        d = Driver().open_sample(3)
-        d.click(*d.pixel_of("wide"))
+        d = Driver().open_sample(3).click_on("wide")
         if smooth:
             d.key("Alt+o", "s", "p", "Left", "Enter")             # Text style: Pixels, Soft
         assert d.obj("wide").smooth == smooth
@@ -276,7 +233,7 @@ def test_6_choosing_the_pencil_says_what_its_right_button_draws_for_a_moment():
 def test_6_a_marquee_says_how_to_move_its_outline_and_that_c_fills():
     d = Driver().open_sample(4)
     x, y, w, h = d.app.editor.view.box(d.obj("pen0").box())
-    d.click(*d.pixel_of("pen0"))                                # the bitmap, as drawn
+    d.click_on("pen0")                                # the bitmap, as drawn
     d.key("q").drag((x + 2, y + 2), (x + 10, y + 10))
     assert hint(d) == [("Ctrl+Shift+drag", "move outline"), ("C", "color"), HELP]
     d.drag((20, 20), (40, 30))                                  # off the bitmap: nothing chosen
@@ -291,24 +248,22 @@ def test_6_a_marquee_says_how_to_move_its_outline_and_that_c_fills():
 def test_6_the_secondary_hint_goes_first_when_space_is_tight():
     d = Driver().open_sample(4)
     x, y, w, h = d.app.editor.view.box(d.obj("pen0").box())
-    d.click(*d.pixel_of("pen0")).key("q").drag((x + 2, y + 2), (x + 10, y + 10))
+    d.click_on("pen0").key("q").drag((x + 2, y + 2), (x + 10, y + 10))
     ed = d.app.editor
-    ed.hint_fits = lambda line, edited=True: len(line) < 3   # as if the long line fitted nowhere
-    assert ed.hint() == [("C", "color"), HELP]
-    ed.hint_fits = lambda line, edited=True: False           # nor the short one
-    assert ed.hint() is None
+    ed.status.hint_fits = lambda line, edited=True: len(line) < 3   # as if the long line fitted nowhere
+    assert ed.status.hint() == [("C", "color"), HELP]
+    ed.status.hint_fits = lambda line, edited=True: False           # nor the short one
+    assert ed.status.hint() is None
 
 
 def test_6_the_hint_covers_what_is_drawn_in_when_no_corner_is_clear_of_it():
     # What is on the slide never hides a hint: zoomed in until the bitmap
     # fills the screen, the Pencil still says what its right button draws,
     # in a corner clear of the pointer.
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("pen2"))                                # 17 px tall: 272 at 16x
-    for _ in range(20):
-        d.wheel(*d.pixel_of("pen2"), -1)                        # zoomed in: the bitmap fills the screen
+    d = Driver().open_sample(4).click_on("pen2")                                # 17 px tall: 272 at 16x
+    d.wheel(*d.pixel_of("pen2"), -1, times=20)              # zoomed in: the bitmap fills the screen
     d.at(5000).key("p")
-    assert d.app.editor.pencil_hint_until > d.app.now
+    assert d.app.editor.status.pencil_hint_until > d.app.now
     assert hint(d) == [("Rt.clk.", "erase"), HELP]
     for at in ((40, 175), (40, 4)):                             # the pointer by either corner
         d.move(*at)
@@ -321,10 +276,9 @@ def test_6_selected_pixels_keep_their_hint_over_a_picture_that_fills_the_screen(
     d = Driver().open_sample(4)
     x, y = d.pixel_of("pen2")
     d.click(x, y).key("a").click(x, y)
-    for _ in range(20):
-        d.wheel(x, y, -1)
+    d.wheel(x, y, -1, times=20)
     d.move(160, 90)
-    assert d.app.editor.tool.region is not None
+    assert d.app.editor.pixels.region is not None
     assert hint(d) == [("Ctrl+Shift+drag", "move outline"), ("C", "color"), HELP]
 
 
@@ -332,8 +286,7 @@ def test_6_selected_pixels_keep_their_hint_over_a_picture_that_fills_the_screen(
 @pytest.mark.parametrize("to", [(4, 4), (316, 4), (4, 176), (316, 176)])
 def test_6_a_rectangle_dragged_to_any_corner_keeps_its_hint_on_screen_and_clear(zoom, to):
     d = Driver().open_sample(2)
-    for _ in range(zoom):
-        d.wheel(160, 90, -1)
+    d.wheel(160, 90, -1, times=zoom)
     assert d.app.editor.view.k == zoom + 1
     d.key("r").down(160, 90)
     for step in range(1, 5):
@@ -346,7 +299,7 @@ def test_6_a_rectangle_dragged_to_any_corner_keeps_its_hint_on_screen_and_clear(
     for tag in ed.measure_boxes():
         assert not placing.reaches(box, tag)
     assert placing.gap(box, d.app.pointer_pos) > placing.FLEES
-    for part in ed.status_boxes(*ed.status_corner()):
+    for part in ed.status.boxes(*ed.status.corner()):
         assert not placing.reaches(box, part)
     before = hint_box(d)
     d.move(*d.app.pointer_pos)                                  # the pointer rests: it settles
@@ -356,30 +309,29 @@ def test_6_a_rectangle_dragged_to_any_corner_keeps_its_hint_on_screen_and_clear(
 def test_6_with_the_readout_faded_the_hint_still_leaves_its_corner_for_the_pointer():
     d = Driver().open_sample(4)
     x, y, w, h = d.app.editor.view.box(d.obj("pen0").box())
-    d.click(*d.pixel_of("pen0")).key("q").drag((x + 2, y + 2), (x + 10, y + 10))
+    d.click_on("pen0").key("q").drag((x + 2, y + 2), (x + 10, y + 10))
     d.at(10000).move(200, 60)
-    assert not d.app.editor.status_shown()                      # the readout has faded
-    assert d.app.editor.hint_corner()[0] == "sw"
+    assert not d.app.editor.status.shown()                      # the readout has faded
+    assert d.app.editor.status.hint_corner()[0] == "sw"
     d.move(20, 174)                                             # the pointer goes to the hint
-    assert d.app.editor.hint_corner()[0] == "nw"
+    assert d.app.editor.status.hint_corner()[0] == "nw"
     assert placing.gap(hint_box(d), d.app.pointer_pos) > placing.FLEES
 
 
 def test_6_with_the_menu_bar_up_the_hint_keeps_below_it_and_clear_of_the_readout():
     d = Driver().open_sample(4)
     x, y, w, h = d.app.editor.view.box(d.obj("pen0").box())
-    d.click(*d.pixel_of("pen0")).key("q").drag((x + 2, y + 2), (x + 10, y + 10))
+    d.click_on("pen0").key("q").drag((x + 2, y + 2), (x + 10, y + 10))
     d.move(20, 174).hold("Alt")
     ed = d.app.editor
     box = hint_box(d)
     assert hint(d) is not None and box[1] > 10                  # below the bar
-    for part in ed.status_boxes(*ed.status_corner()):
+    for part in ed.status.boxes(*ed.status.corner()):
         assert not placing.reaches(box, part)
 
 
 def test_6_while_a_gifs_frames_are_edited_its_own_hint_comes_first():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime4")).key("Enter").at(3000).key("p")
+    d = Driver().open_sample(6).click_on("slime4").key("Enter").at(3000).key("p")
     assert d.app.editor.gif_editing is not None
     assert ("Rt.clk.", "erase") not in (hint(d) or [])
 
@@ -396,7 +348,7 @@ def searching(d) -> HelpSearch:
 
 def test_12_the_help_pointer_and_every_box_of_help_say_slash_searches():
     d = Driver().move(200, 60).key("?")
-    assert d.app.editor.hint() == POINTER_HINT and SEARCH in POINTER_HINT
+    assert d.app.editor.status.hint() == POINTER_HINT and SEARCH in POINTER_HINT
     assert hint_line_box(POINTER_HINT)[2] <= 320
     d.key("Esc", "Alt+f", "?")
     assert SEARCH in box(d).keys
@@ -420,8 +372,7 @@ def test_12_from_a_blank_slide_eraser_finds_how_to_erase_by_the_keys_alone():
 def test_12_from_a_gray_fill_row_make_a_gif_finds_add_frame_and_backs_out_to_the_fill_row():
     d = Driver()
     d.key("Alt+t")
-    for _ in range(8):
-        d.key("Down")
+    d.key("Down", times=8)
     d.key("?", "/").type("make a GIF")
     assert [e.topic for e in searching(d).found[:2]] == ["frame.add", "obj.edit_frames"]
     d.key("Enter")

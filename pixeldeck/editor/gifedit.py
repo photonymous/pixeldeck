@@ -292,9 +292,6 @@ class GifEditing(PictureEditing):
     def hint(self, pointer) -> list:
         return self.frame_bar.hint(pointer)
 
-    def count_text(self) -> str:
-        return self.frame_bar.count_text()
-
 
 # The frame bar's pictures (`draw_picture`), each centered on its part.
 ICONS = {

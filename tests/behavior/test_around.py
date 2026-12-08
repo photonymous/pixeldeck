@@ -30,8 +30,7 @@ def steps(d):
 # -- the limit: half a slide past the slide -------------------------------------------------------
 def test_the_arrow_keys_stop_half_a_slide_past_each_edge():
     d = rect(Driver(), (2, 60, 40, 30))
-    for _ in range(170):
-        d.key("Left")
+    d.key("Left", times=170)
     assert box(d) == (-160, 60, 40, 30)
     count = steps(d)
     d.key("Left", "Left")
@@ -39,12 +38,10 @@ def test_the_arrow_keys_stop_half_a_slide_past_each_edge():
     d.key("Right")
     assert box(d) == (-159, 60, 40, 30)                          # and back it comes
     d = rect(Driver(), (100, 2, 40, 30))
-    for _ in range(100):
-        d.key("Up")
+    d.key("Up", times=100)
     assert box(d) == (100, -90, 40, 30)
     d = rect(Driver(), (275, 145, 40, 30))
-    for _ in range(170):
-        d.key("Right", "Down")
+    d.key("Right", "Down", times=170)
     assert box(d) == (440, 240, 40, 30)                          # its far corner on 480, 270
     assert box(d)[0] + 40 == AROUND[0] + AROUND[2] and box(d)[1] + 30 == AROUND[1] + AROUND[3]
 
@@ -66,8 +63,7 @@ def test_a_drag_stops_there_too_and_comes_back_with_the_pointer():
 def test_several_objects_stop_together_and_keep_their_places():
     d = rect(Driver(), (20, 60, 40, 30))
     rect(d, (200, 60, 40, 30)).key("Ctrl+a")
-    for _ in range(200):
-        d.key("Left")
+    d.key("Left", times=200)
     assert [box(d, 0), box(d, 1)] == [(-160, 60, 40, 30), (20, 60, 40, 30)]
     d.at(1000).down(30, 70).move(900, 70).up(900, 70)            # dragged right: the right one stops them
     assert [box(d, 0), box(d, 1)] == [(260, 60, 40, 30), (440, 60, 40, 30)]
@@ -75,8 +71,7 @@ def test_several_objects_stop_together_and_keep_their_places():
 
 def test_a_copy_lands_no_further_out_than_the_limit():
     d = rect(Driver(), (275, 145, 40, 30))
-    for _ in range(170):
-        d.key("Right", "Down")
+    d.key("Right", "Down", times=170)
     d.key("Ctrl+d")                                              # Duplicate: it would be 4 px down and right
     assert [box(d, 0), box(d, 1)] == [(440, 240, 40, 30)] * 2
     d.key("Ctrl+c", "Ctrl+v")
@@ -118,18 +113,12 @@ from pixeldeck.ui import theme as T  # noqa: E402
 WHITE, BLACK = T.WHITE, T.BLACK
 
 
-def off_to(d, key: str, presses: int) -> Driver:
-    for _ in range(presses):
-        d.key(key)
-    return d
-
-
 def column(f, x, ys):
     return [f.get(x, y) for y in ys]
 
 
 def test_an_object_wholly_off_the_slide_shows_as_a_line_on_the_edge_on_its_side_as_long_as_it_is():
-    d = off_to(rect(Driver(), (2, 60, 40, 30)), "Left", 41)      # one pixel of it still on the slide
+    d = rect(Driver(), (2, 60, 40, 30)).key("Left", times=41)      # one pixel of it still on the slide
     assert box(d) == (-39, 60, 40, 30) and d.app.editor.off_slide() == []
     d.key("Left", "Esc").at(1000)                                # wholly off, and nothing selected
     assert d.app.editor.off_slide() == [(-40, 60, 40, 30)]
@@ -139,7 +128,7 @@ def test_an_object_wholly_off_the_slide_shows_as_a_line_on_the_edge_on_its_side_
 
 
 def test_the_shadow_blinks_white_and_black_and_wakes_the_program():
-    d = off_to(rect(Driver(), (2, 60, 40, 30)), "Left", 42).key("Esc")
+    d = rect(Driver(), (2, 60, 40, 30)).key("Left", times=42).key("Esc")
     assert d.at(1000).app.frame().get(0, 70) == WHITE and d.app.next_wake() == 500
     assert d.at(1499).app.frame().get(0, 70) == WHITE and d.app.next_wake() == 1
     assert d.at(1500).app.frame().get(0, 70) == BLACK            # on a black slide: gone, as good as
@@ -178,7 +167,7 @@ def test_zoomed_in_the_shadow_is_on_the_screens_edge_where_the_view_shows_the_ob
 
 
 def test_no_shadow_in_the_preview_or_while_presenting_and_a_click_on_one_takes_nothing():
-    d = off_to(rect(Driver(), (2, 60, 40, 30)), "Left", 42).key("Esc").at(1000)
+    d = rect(Driver(), (2, 60, 40, 30)).key("Left", times=42).key("Esc").at(1000)
     assert d.app.frame().get(0, 70) == WHITE
     d.hold("Space")
     assert d.app.previewing and d.app.frame().get(0, 70) == BLACK
@@ -210,7 +199,7 @@ def in2(d, at=(150, 100)) -> Driver:
 
 
 def hint(d):
-    return d.app.editor.hint()
+    return d.app.editor.status.hint()
 
 
 def test_one_tick_out_from_1x_only_says_what_a_second_does_and_the_second_shows_the_whole_area():
@@ -221,7 +210,7 @@ def test_one_tick_out_from_1x_only_says_what_a_second_does_and_the_second_shows_
     d.at(5300).wheel(150, 100, 1)
     assert half(d) and d.app.editor.view.k == 1
     assert hint(d) == [("Drag", "move"), ("Wheel", "normal size"), ("?", "help")]
-    assert d.app.editor.status_parts() == ("RECT 40x30 AT 100,60", "50%", "1/1")
+    assert d.app.editor.status.parts() == ("RECT 40x30 AT 100,60", "50%", "1/1")
     d.at(6000).wheel(150, 100, 1).wheel(150, 100, 1)             # nothing further out
     assert half(d)
 
@@ -238,8 +227,7 @@ def test_a_first_tick_left_alone_is_forgotten():
 
 def test_a_roll_out_from_a_zoom_stops_at_1x_until_the_wheel_has_rested():
     d = rect(Driver()).at(5000)
-    for _ in range(3):
-        d.wheel(150, 100, -1)
+    d.wheel(150, 100, -1, times=3)
     assert d.app.editor.view.k == 4
     d.at(6000)
     for n in range(12):                                          # one long roll out, a tick every 30 ms
@@ -292,7 +280,7 @@ def test_the_wheel_does_not_leave_1x_in_the_middle_of_a_drag_and_zooms_behind_a_
 
 def test_the_50_percent_view_is_the_slide_at_half_size_in_the_middle_of_all_there_is():
     d = rect(Driver(), (100, 60, 40, 30))
-    off_to(d, "Left", 250).key("Esc")
+    d.key("Left", times=250).key("Esc")
     assert box(d) == (-150, 60, 40, 30)
     out2(d).move(300, 170)
     f, v = d.app.frame(), d.app.editor.view
@@ -319,7 +307,7 @@ def state(d) -> tuple:
     """What is going on in the editor, as going to the 50% view and back
     must leave it."""
     ed, s = d.app.editor, d.session
-    mq = ed.tools["marquee"]
+    mq = ed.pixels
     return (s.tool, s.pixel_shape, s.selection, s.deck, s.working, ed.sketching, ed.typing,
             ed.typing.caret if ed.typing is not None else None, mq.sel,
             mq.lifted.box if mq.lifted is not None else None,
@@ -348,7 +336,7 @@ def test_going_to_the_50_percent_view_and_back_changes_nothing_at_all(what):
         d.key("t").at(1000).click(60, 60).type("hello").key("Left", "Left")
         assert d.app.editor.typing.caret == 3
     elif what == "gif":
-        d.open_sample(6).at(1000).click(*d.pixel_of("slime2")).key("Enter", ".")
+        d.open_sample(6).at(1000).click_on("slime2").key("Enter", ".")
         assert d.app.editor.gif_editing is not None and d.app.editor.gif_editing.working.frame > 0
     else:
         rect(rect(d), (10, 10, 20, 20)).key("Ctrl+a")
@@ -357,7 +345,7 @@ def test_going_to_the_50_percent_view_and_back_changes_nothing_at_all(what):
     d.move(200, 100).move(30, 30)                                # looking about
     if what != "typing":                                         # (while a text is typed, a key goes back to it)
         d.key("z", "F7")                                         # keys of nothing
-    assert d.app.editor.resume is None
+    assert d.app.editor.halfview.resume is None
     in2(d)
     assert state(d) == before
     out2(d).key("Esc")                                           # Esc comes back too
@@ -402,7 +390,7 @@ def on(d, n=0):
 
 
 def test_what_is_off_the_slide_is_selected_dragged_and_nudged_there_with_the_select_tool():
-    d = off_to(rect(Driver(), (100, 60, 40, 30)), "Left", 250).key("Esc")
+    d = rect(Driver(), (100, 60, 40, 30)).key("Left", times=250).key("Esc")
     out2(d)
     cx, cy = on(d)
     d.move(cx, cy)
@@ -410,7 +398,7 @@ def test_what_is_off_the_slide_is_selected_dragged_and_nudged_there_with_the_sel
     d.move(*at_half(d, -130, 75))                                # inside it: hollow, so nothing to take
     assert d.app.pointer_kind() == "arrow"
     d.move(cx, cy)
-    assert d.app.editor.status_parts()[0] == "RECT 40x30 AT -150,60"
+    assert d.app.editor.status.parts()[0] == "RECT 40x30 AT -150,60"
     d.at(d.app.now + 1000).click(cx, cy)
     assert d.session.selected() and d.session.tool == "select" and half(d)
     d.key("Right", "Down")                                       # the arrow keys: one slide pixel, as ever
@@ -429,8 +417,8 @@ def test_what_is_off_the_slide_is_selected_dragged_and_nudged_there_with_the_sel
 
 
 def test_a_box_dragged_there_selects_what_it_encloses_and_shift_click_adds():
-    d = off_to(rect(Driver(), (100, 60, 40, 30)), "Left", 250)
-    off_to(rect(d, (100, 110, 40, 30)), "Left", 250).key("Esc")
+    d = rect(Driver(), (100, 60, 40, 30)).key("Left", times=250)
+    rect(d, (100, 110, 40, 30)).key("Left", times=250).key("Esc")
     out2(d)
     a, b = at_half(d, -158, 50), at_half(d, -100, 150)
     d.at(d.app.now + 1000).down(*a).move(*b).up(*b)
@@ -469,11 +457,11 @@ def test_the_menus_work_there_and_another_slide_keeps_the_view():
     d.key("Ctrl+m", "PgUp")
     out2(d)
     d.key("Alt+o")
-    assert type(d.app.stack.top).__name__ == "BarMenu" and half(d)
+    assert d.top_name == "BarMenu" and half(d)
     d.key("Esc", "Esc", "PgDn")
     assert half(d) and d.session.slide_no == 1
     d.right_click(40, 40)
-    assert type(d.app.stack.top).__name__ == "ContextMenu" and half(d)
+    assert d.top_name == "ContextMenu" and half(d)
     d.key("Esc")
     d.hold("Space")                                              # the preview: the slide at normal size
     assert d.app.previewing and d.app.frame().get(40, 40) == (0, 0, 0)
@@ -531,7 +519,7 @@ def test_a_text_is_typed_in_again_with_its_cursor_and_a_gif_is_on_its_frame():
     assert t is not None and t.obj.text == "hello" and t.caret == 3 and d.session.tool == "text"
     assert t.obj.box()[0] == 60 + 40
     d = Driver().open_sample(6).at(1000)
-    d.click(*d.pixel_of("slime2")).key("Enter", ".")
+    d.click_on("slime2").key("Enter", ".")
     frame = d.app.editor.gif_editing.working.frame
     out2(d).key("Right")                                         # nudged there
     assert d.app.editor.gif_editing is None and half(d)

@@ -13,7 +13,7 @@ pytestmark = pytest.mark.commit
 BUDGET_MS = 16
 
 
-def worst(name, d, step):
+def worst(d, step):
     times = []
     for n in range(12):
         step(d, n)
@@ -43,7 +43,7 @@ CASES = {
 @pytest.mark.parametrize("case", list(CASES))
 def test_frame_time(case):
     make, step = CASES[case]
-    median, slowest = worst(case, make(), step)
+    median, slowest = worst(make(), step)
     print(f"{case}: median {median:.1f} ms, slowest {slowest:.1f} ms")
     if median > BUDGET_MS:
         warnings.warn(f"{case}: median frame {median:.1f} ms is over the {BUDGET_MS} ms budget")

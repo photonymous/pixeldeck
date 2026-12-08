@@ -5,6 +5,9 @@ ui/boxtext.py)."""
 
 import pytest
 
+from pixeldeck.editor.pickers.charmap import CharMap
+from pixeldeck.editor.pickers.font import FONT_PICKER, FontPicker
+from pixeldeck.pixels import font as fonts
 from pixeldeck.ui.boxtext import DOUBLE_MS
 
 from devtools.driver import Driver
@@ -16,8 +19,7 @@ pytestmark = pytest.mark.commit
 def file_list(d):
     """Open... in the decks folder, drawn once."""
     d.key("Ctrl+o").type("d").key("Enter")
-    d.app.frame()
-    return d.app.stack.top
+    return d.opened()
 
 
 def row_of(p, name):
@@ -25,13 +27,8 @@ def row_of(p, name):
     return n, p.rows[n]
 
 
-def with_decks():
-    files, dirs = F.everything()
-    return Driver(files=files, dirs=dirs)
-
-
 def test_a_click_chooses_a_folder_and_only_a_double_click_opens_it():
-    d = with_decks()
+    d = F.driver()
     p = file_list(d)
     folder = p.folder
     n, (x, y, w, h) = row_of(p, "talks/")
@@ -44,7 +41,7 @@ def test_a_click_chooses_a_folder_and_only_a_double_click_opens_it():
 
 
 def test_enter_opens_the_folder_a_click_chose():
-    d = with_decks()
+    d = F.driver()
     p = file_list(d)
     _n, (x, y, w, h) = row_of(p, "talks/")
     d.at(1000).click(x + 10, y + 3).key("Enter")
@@ -52,7 +49,7 @@ def test_enter_opens_the_folder_a_click_chose():
 
 
 def test_the_wheel_scrolls_the_file_list_without_changing_what_is_chosen():
-    d = with_decks()
+    d = F.driver()
     p = file_list(d)
     chosen = p.selected
     first = p.bar.first
@@ -68,7 +65,7 @@ def test_the_wheel_scrolls_the_file_list_without_changing_what_is_chosen():
 
 
 def test_the_file_lists_scroll_bar_is_dragged():
-    d = with_decks()
+    d = F.driver()
     p = file_list(d)
     tx, ty, tw, th = p.bar.track
     d.down(tx + 4, ty + th - 1)                                # the foot of the bar: the end of the list
@@ -84,8 +81,7 @@ def test_the_file_lists_scroll_bar_is_dragged():
 def long_deck_list():
     from tests.golden.scenarios import long_deck
     d = Driver().open(long_deck(), 16).key("Tab")
-    d.app.frame()
-    return d, d.app.stack.top
+    return d, d.opened()
 
 
 def test_the_slide_list_goes_to_a_slide_on_a_double_click_and_scrolls_by_the_wheel():
@@ -126,7 +122,6 @@ def test_search_help_chooses_a_topic_on_a_click_and_reads_it_on_a_double_click()
 def test_the_character_map_types_a_character_on_a_double_click():
     d = Driver().open_sample(5)
     typed = []
-    from pixeldeck.editor.pickers.charmap import CharMap
     m = CharMap(d.app.editor, "calculator", "A", None, typed.append)
     d.app.stack.push(m)
     d.app.frame()
@@ -143,7 +138,6 @@ def test_the_character_map_types_a_character_on_a_double_click():
 
 def test_the_font_picker_scrolls_by_the_wheel_and_a_double_click_is_ok():
     d = Driver().open_sample(5)
-    from pixeldeck.editor.pickers.font import FontPicker
     chosen = []
     p = FontPicker(d.app.editor, "calculator", 1, 1, None, done=lambda *c: chosen.append(c))
     d.app.stack.push(p)
@@ -162,7 +156,6 @@ def test_the_font_picker_dragged_partly_off_the_screen_draws_nothing_at_the_othe
     """A font picker dragged as far as it goes to the left or to the right
     leaves the rest of the screen untouched: its list's pixels past the
     screen's edge do not appear at the other side of the screen."""
-    from pixeldeck.editor.pickers.font import FONT_PICKER, FontPicker
     from pixeldeck.pixels.surface import H, W, Surface
     from pixeldeck.ui.boxtext import GRAB_KEPT
     d = Driver().open_sample(5)
@@ -170,7 +163,8 @@ def test_the_font_picker_dragged_partly_off_the_screen_draws_nothing_at_the_othe
     w = FONT_PICKER[0]
     for x, outside in ((GRAB_KEPT - w, range(GRAB_KEPT, W)), (W - GRAB_KEPT, range(0, W - GRAB_KEPT))):
         c = Surface(W, H)
-        p.paint(c, x, 0)
+        p.spot = (x, 0)
+        p.draw(c)
         drawn = [(qx, qy) for qy in range(H) for qx in outside if c.get(qx, qy) != (0, 0, 0)]
         assert not drawn, (x, drawn[:5])
 
@@ -212,7 +206,7 @@ def test_undo_works_in_the_slide_list_and_the_slide_comes_back_highlighted():
 
 
 def test_enter_in_a_file_list_shows_the_chosen_row_first_if_it_was_scrolled_away():
-    d = with_decks()
+    d = F.driver()
     p = file_list(d)
     folder = p.folder
     d.key("Home")                                              # ../, the first row
@@ -231,16 +225,14 @@ def test_enter_in_a_file_list_shows_the_chosen_row_first_if_it_was_scrolled_away
 def save_as(d):
     d.open_sample(4)
     d.key("Alt+f", "a")
-    d.app.frame()
-    return d.app.stack.top
+    return d.opened()
 
 
 def test_a_name_typed_in_save_as_is_kept_while_the_keys_pass_over_files():
-    d = with_decks()
+    d = F.driver()
     p = save_as(d)
     d.key("End")
-    for _ in range(len(p.name)):
-        d.key("Backspace")
+    d.key("Backspace", times=len(p.name))
     d.type("my-new-talk").key("Tab", "Up", "Up", "Up", "Up")     # over holiday and demo, to a folder
     assert p.current().endswith("/") and p.name == "my-new-talk"
     d.key("Enter", "Tab", "Enter")                               # into the folder, and saved under that name
@@ -248,7 +240,7 @@ def test_a_name_typed_in_save_as_is_kept_while_the_keys_pass_over_files():
 
 
 def test_a_click_or_enter_on_a_file_takes_its_name_whatever_was_typed():
-    d = with_decks()
+    d = F.driver()
     p = save_as(d)
     d.type("x")
     n, (x, y, w, h) = row_of(p, "demo.pdeck")
@@ -260,7 +252,7 @@ def test_a_click_or_enter_on_a_file_takes_its_name_whatever_was_typed():
 
 
 def test_letters_typed_to_jump_start_over_after_a_pause_or_when_nothing_matches():
-    d = with_decks()
+    d = F.driver()
     p = file_list(d)
     d.at(1000).type("d")
     assert p.current() == "demo.pdeck"
@@ -304,8 +296,6 @@ def test_shift_tab_in_a_question_goes_back():
 
 
 def test_the_character_map_of_a_wide_font_fits_the_screen():
-    from pixeldeck.editor.pickers.charmap import CharMap
-    from pixeldeck.pixels import font as fonts
     d = Driver().open_sample(5)
     for key in fonts.keys():
         m = CharMap(d.app.editor, key, "A", None, lambda ch: None)
@@ -316,14 +306,13 @@ def test_the_character_map_of_a_wide_font_fits_the_screen():
 
 
 def test_the_eyedropper_takes_nothing_beside_the_screen():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c", "e")
+    d = Driver().open_sample(4).click_on("rect").key("Alt+o", "n", "c", "e")
     eye = d.app.stack.top
     for spot in ((400, 90), (160, 250), (-5, 90), (160, -3)):   # the black bars of a display that is not 16:9
         d.click(*spot)
         assert d.app.stack.top is eye
     d.app.frame()
-    d.click(*d.pixel_of("star"))
+    d.click_on("star")
     assert d.app.stack.top is not eye
 
 
@@ -343,7 +332,7 @@ def test_pgdn_and_pgup_move_the_slide_list_by_the_rows_shown_less_one():
 
 
 def test_pgdn_in_a_file_list_moves_by_its_rows_shown_less_one():
-    d = with_decks()
+    d = F.driver()
     p = save_as(d)                                             # a name line: 8 rows show, of 11
     d.key("Tab", "Home")                                       # the keys to the folder list, its first row
     d.app.frame()
@@ -357,8 +346,7 @@ def test_pgdn_in_a_file_list_moves_by_its_rows_shown_less_one():
 def test_search_help_has_home_and_end_and_pages_by_its_rows_less_one():
     d = Driver().open_sample(0)
     d.key("?", "/")
-    d.app.frame()
-    s = d.app.stack.top
+    s = d.opened()
     d.key("PgDn")
     assert s.selected == s.ROWS - 1
     d.key("End")
@@ -368,7 +356,7 @@ def test_search_help_has_home_and_end_and_pages_by_its_rows_less_one():
 
 
 def test_the_character_map_pages_by_its_rows_shown_less_one():
-    from pixeldeck.editor.pickers.charmap import ROWS, CharMap
+    from pixeldeck.editor.pickers.charmap import ROWS
     d = Driver().open_sample(5)
     m = CharMap(d.app.editor, "calculator", "A", None, lambda ch: None)
     d.app.stack.push(m)
@@ -379,8 +367,7 @@ def test_the_character_map_pages_by_its_rows_shown_less_one():
 
 
 def test_the_font_picker_has_home_and_end_and_its_pages_overlap_by_a_font():
-    from pixeldeck.editor.pickers.font import FONT_LIST_H, FontPicker, font_pages
-    from pixeldeck.pixels import font as fonts
+    from pixeldeck.editor.pickers.font import FONT_LIST_H, font_pages
     heights = [f.line_h + 3 for f in fonts.infos()]
     pages = font_pages()
     for first, nxt in zip(pages, pages[1:]):
@@ -403,8 +390,7 @@ def test_every_font_name_fits_the_font_box_one_too_wide_showing_its_size_small()
     is wider than NAME_MAX (Display 19x16): then its words in it and its
     size after them in the box's letters, so no font widens the box. No
     row runs into the cell or height note at its right."""
-    from pixeldeck.editor.pickers.font import FONT_PICKER, NAME_MAX, cell_note, name_parts, note_columns
-    from pixeldeck.pixels import font as fonts
+    from pixeldeck.editor.pickers.font import NAME_MAX, cell_note, name_parts, note_columns
     from pixeldeck.ui import theme as T
     from pixeldeck.ui.boxtext import font, text_w
     colon_end = FONT_PICKER[0] - 10 - note_columns()[1] - 1          # as paint() places it

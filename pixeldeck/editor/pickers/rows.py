@@ -16,7 +16,7 @@ from typing import Callable, Dict, Optional
 from ...pixels.events import Key, MouseDown
 from ...pixels.geom import inside
 from ...ui import theme as T
-from ...ui.boxtext import BODY, FIELD_H, PAD, TEXT_DY, box_foot, box_panel, fit_moved, font, foot_h, label, swatch, text_w
+from ...ui.boxtext import BODY, FIELD_H, PAD, TEXT_DY, box_foot, box_panel, font, foot_h, label, swatch, text_w
 from ...ui.widgets import index_by_hot_letter
 from .base import Picker
 from .color import type_hex_over
@@ -37,6 +37,7 @@ class RowsBox(Picker):
     labels: Dict[str, str] = {}
     keys: list = []           # the key hints at its foot, a list per line
     title = ""
+    above = 0                 # pixels over the rows, under the heading
     below = 0                 # pixels under the rows, above the key hints
 
     def __init__(self, ed, at, rows, values, row: int = 0, apply: Optional[Callable] = None,
@@ -51,7 +52,7 @@ class RowsBox(Picker):
 
     def bottom(self) -> int:
         """The rule above the key hints, down from the box's top."""
-        return TOP + len(self.rows) * ROW_STEP - 1 + self.below
+        return TOP + self.above + len(self.rows) * ROW_STEP - 1 + self.below
 
     def height(self) -> int:
         return self.bottom() + foot_h(self.keys)
@@ -61,11 +62,11 @@ class RowsBox(Picker):
 
     def row_y(self, i: int) -> int:
         """Row i's top, down from the box's."""
-        return TOP + i * ROW_STEP
+        return TOP + self.above + i * ROW_STEP
 
     def row_at(self, y: int) -> int:
         """The row at canvas row y (a number off the rows, past either end)."""
-        return (y - self.box[1] - TOP) // ROW_STEP
+        return (y - self.box[1] - TOP - self.above) // ROW_STEP
 
     # -- what is chosen ----------------------------------------------------------------------
     def chosen(self) -> tuple:
@@ -178,9 +179,7 @@ class RowsBox(Picker):
         self.cells[(row, 0)] = (cx, ry, 11, CELL_H)
         self.cells[(row, HEX)] = (cx + 11, ry, 1 + text_w(text), CELL_H)
 
-    def paint(self, c, x: int, y: int):
-        w, h = self.size()
-        x, y = fit_moved(x, y, w, h)
+    def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         box_panel(c, x, y, w, h, self.title)
         self.cells = {}
         for i, row in enumerate(self.rows):
@@ -197,4 +196,3 @@ class RowsBox(Picker):
             self.paint_row(c, row, x + self.cells_x, ry, lit)
         self.paint_below(c, x, y)
         box_foot(c, x, y, w, h, self.keys)
-        return (x, y, w, h)

@@ -5,22 +5,19 @@ specification lists it (section 19)."""
 
 import pytest
 
+from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
+from pixeldeck.edit import ops
 
 from devtools.driver import Driver, noise_over
 
 pytestmark = pytest.mark.commit
 
 
-def top(d):
-    return type(d.app.stack.top).__name__
-
-
 def rotated_bitmap():
     """The sample circle copied as a bitmap, rotated a quarter, saved, with
     the pencil chosen: shown upright and 1:1 for editing."""
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("circle")).key("Ctrl+b", "Ctrl+v", "Ctrl+r")
+    d = Driver().open_sample(4).click_on("circle").key("Ctrl+b", "Ctrl+v", "Ctrl+r")
     rotated = d.session.selected()[0]
     d.session.mark_saved(d.session.path)
     d.key("p")
@@ -48,15 +45,20 @@ def kept(d, obj_id):
 # -- the pencil in a rotated bitmap ------------------------------------------------------
 def test_the_star_follows_the_strokes_not_the_upright_view():
     d, rotated = rotated_bitmap()
-    assert d.app.editor.sketching.one_to_one and not d.session.modified
+    ed = d.app.editor
+    assert ed.sketching.one_to_one and not d.session.modified and ed.status.note_keys() == [("Esc", "done")]
     shown = working(d, rotated.id)
-    assert shown.angle == 0 and kept(d, rotated.id) == rotated
-    d.click(shown.x + 2, shown.y + 1)
+    assert shown.angle == 0 and kept(d, rotated.id) == rotated and (shown.w, shown.h) == (rotated.src_w, rotated.src_h)
+    d.session.style = Style(ink=(255, 0, 0))
+    d.click(shown.x + 2, shown.y + 1)                          # lands exactly where aimed
+    assert render_slide(base_deck(d).slides[4]).get(shown.x + 2, shown.y + 1) == (255, 0, 0)
     assert d.session.modified and kept(d, rotated.id).angle == 90
     d.key("Esc")                                               # done: the stroke is kept
     assert d.session.modified and kept(d, rotated.id) != rotated and kept(d, rotated.id).angle == 90
-    assert d.app.editor.sketching is None and d.session.selection == {rotated.id}
+    assert ed.sketching is None and d.session.selection == {rotated.id}
     assert d.session.tool == "select"                          # out to the object, to stretch or rotate
+    d.key("Enter")                                             # back in, with the Pencil
+    assert d.session.tool == "pencil" and ed.sketching.one_to_one
 
 
 def test_undo_and_redo_while_drawing_in_a_rotated_bitmap_go_a_stroke_at_a_time():
@@ -100,9 +102,9 @@ def test_c_changes_the_drawing_colors_and_the_drawing_goes_on():
     d.session.style = Style(ink=(255, 0, 0, 255))
     d.click(shown.x + 2, shown.y + 1)
     d.key("c")
-    assert top(d) == "ColorPicker" and d.app.stack.top.form == "pair" and d.app.editor.sketching.one_to_one
+    assert d.top_name == "ColorPicker" and d.app.stack.top.form == "pair" and d.app.editor.sketching.one_to_one
     d.key(*["Tab"] * 4, "Down", "Enter")                       # the row of values: a little less red
-    assert top(d) == "Editor" and d.session.style.ink == (254, 0, 0, 255)
+    assert d.top_name == "Editor" and d.session.style.ink == (254, 0, 0, 255)
     assert d.app.editor.sketching.one_to_one and working(d, rotated.id).angle == 0
     d.click(shown.x + 4, shown.y + 1)
     assert d.app.frame().get(shown.x + 2, shown.y + 1) == (255, 0, 0)
@@ -125,7 +127,7 @@ def test_c_with_nothing_selected_opens_what_the_tool_colors_next_and_types_a_c_i
         d.key("Esc")
     assert shown == [("pair", "COLORS"), ("shape", "OUTLINE COLOR"), ("one", "LINE COLOR"), ("one", "TEXT COLOR")]
     d.key("t").click(200, 150).key("c", "i")
-    assert top(d) == "Editor" and d.app.editor.typing.obj.text == "ci"
+    assert d.top_name == "Editor" and d.app.editor.typing.obj.text == "ci"
 
 
 def test_another_slide_or_tool_ends_the_drawing_keeps_the_strokes_and_returning_draws_again():
@@ -181,6 +183,8 @@ def test_redo_while_typing_in_a_rotated_text_keeps_it_rotated():
     assert kept(d, tid) == rotated
     d.key("Ctrl+y", "Ctrl+y", "Ctrl+y", "Esc")
     assert d.obj("title").angle == 90 and d.obj("title").text == rotated.text + " ONE TWO"
+    d.key("Ctrl+z")                                            # each undo step is rotated too
+    assert d.obj("title").angle == 90 and d.obj("title").text == rotated.text + " ONE "
 
 
 def test_alt_opens_the_menu_bar_while_typing_and_the_typing_carries_on():
@@ -190,11 +194,11 @@ def test_alt_opens_the_menu_bar_while_typing_and_the_typing_carries_on():
     n = len(d.session.deck.slides[4].objects)
     d.key("t").click(120, 160).type("HELLO BIG")
     d.key("Alt+e")
-    assert top(d) == "BarMenu" and d.app.editor.typing is not None
+    assert d.top_name == "BarMenu" and d.app.editor.typing is not None
     d.key("u")                                                 # Edit > Undo: a word goes
-    assert top(d) == "Editor" and d.app.editor.typing.obj.text == "HELLO "
+    assert d.top_name == "Editor" and d.app.editor.typing.obj.text == "HELLO "
     d.type("X").key("Alt+o", "m")                              # Object > Character map
-    assert top(d) == "CharMap" and d.app.editor.typing is not None
+    assert d.top_name == "CharMap" and d.app.editor.typing is not None
     d.key("Esc").type("Y")
     assert d.app.editor.typing.obj.text == "HELLO XY"
     d.key("Alt+e", "a")                                        # Select all: on the characters
@@ -211,7 +215,7 @@ def test_the_text_scale_keys_and_the_character_map_work_while_typing():
     t = d.app.editor.typing.obj
     assert (t.sx, t.sy, t.text) == (2, 3, "HI") and (d.session.sx, d.session.sy) == (2, 3)
     d.key("F2")
-    assert top(d) == "CharMap" and d.app.editor.typing is not None
+    assert d.top_name == "CharMap" and d.app.editor.typing is not None
     d.app.stack.top.current = "♥"
     d.key("Enter", "Esc").type("!").key("Esc")
     last = d.session.deck.slides[4].objects[-1]
@@ -239,6 +243,7 @@ def test_a_new_text_is_not_in_the_deck_as_kept_until_it_is_typed_in():
     assert base_deck(d).slides[4].objects[-1].text == "A" and len(kept_deck(d).slides[4].objects) == n
     d.key("Backspace", "Esc")
     assert len(d.session.deck.slides[4].objects) == n and not d.session.modified
+    assert d.session.selection == set()
 
 
 def test_the_star_while_typing_follows_the_text_as_it_would_be_kept():
@@ -280,7 +285,7 @@ def mixed_group(without=()):
 def test_a_mixed_group_is_grabbed_restyled_and_rotated_as_one():
     d, group, (line, text, gif) = mixed_group()
     assert list(group.members) == [line, gif, text]              # in drawing order
-    assert d.session.selection == {group.id} and d.app.editor.readout().startswith("GROUP")
+    assert d.session.selection == {group.id} and d.app.editor.status.text().startswith("GROUP")
     d.session.select(())
     gx, gy, gw, gh = gif.box()
     px, py = next((x, y) for y in range(gy, gy + gh) for x in range(gx, gx + gw)
@@ -288,7 +293,8 @@ def test_a_mixed_group_is_grabbed_restyled_and_rotated_as_one():
     assert d.app.editor.hit(px, py).id == group.id              # grabbed by any member
     d.click(px, py)
     assert d.session.selection == {group.id}
-    d.app.editor.objects.restyle(width=3)                                # only the line has a width
+    restyled, _last = ops.restyle(d.session.current, d.session.selection, "width", width=3)
+    d.session.commit_slide(restyled)                                     # only the line has a width
     g = d.session.selected()[0]
     assert g.members[0].style.width == 3 and g.members[1:] == (gif, text)
     before = g

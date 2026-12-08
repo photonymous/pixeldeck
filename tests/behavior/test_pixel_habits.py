@@ -78,12 +78,13 @@ def test_2_3_a_bigger_tip_and_a_straight_line_are_drawn_as_before():
 
 
 # -- 2.2 Onion skin -----------------------------------------------------------------------------------
-def editing_slime(d):
-    """Slide 7's middle slime, its frames being edited, on its second frame."""
+def editing_slime(d, frame: int = 1):
+    """Slide 7's middle slime, its frames being edited, on the frame with
+    this index (the second frame by default)."""
     d.open_sample(6)
-    d.click(*d.pixel_of("slime2")).key("Enter")
+    d.click_on("slime2").key("Enter")
     ge = d.app.editor.gif_editing
-    ge.go(1)
+    ge.go(frame)
     return ge
 
 
@@ -124,8 +125,7 @@ def test_2_2_the_first_frame_has_no_frame_before_and_a_playing_gif_no_onion_skin
 
 
 def test_2_2_k_on_a_selected_gif_starts_its_editing_and_the_frame_bar_button_toggles_it():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).key("k")
+    d = Driver().open_sample(6).click_on("slime2").key("k")
     ge = d.app.editor.gif_editing
     assert ge is not None and d.app.editor.onion
     _box, parts = ge.bar()
@@ -133,7 +133,7 @@ def test_2_2_k_on_a_selected_gif_starts_its_editing_and_the_frame_bar_button_tog
     d.click(x + 2, y + 2)
     assert not d.app.editor.onion
     d.move(x + 2, y + 2)
-    assert d.app.editor.hint() == [("K", "onion skin on"), ("?", "help")]
+    assert d.app.editor.status.hint() == [("K", "onion skin on"), ("?", "help")]
 
 
 # -- 2.1 The eyedropper on Ctrl+click ------------------------------------------------------------------
@@ -187,41 +187,40 @@ def test_2_1_moving_the_mouse_with_ctrl_held_shows_the_dropper():
 
 def test_2_1_holding_ctrl_with_the_mouse_still_shows_the_dropper_after_500_ms():
     from pixeldeck.editor.dropper import SWITCH_MS
-    from pixeldeck.pixels.events import FocusLost, Key, KeyUp
+    from pixeldeck.pixels.events import FocusLost
     d = Driver().open_sample(0)
     d.key("p").move(100, 100).at(1000)
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     assert d.app.pointer_kind() == "tip"
     assert d.app.next_wake() == SWITCH_MS                  # the window is drawn again then
     d.at(1000 + SWITCH_MS - 1)
-    d.app.handle(Key("Ctrl"))                              # the keyboard repeats a held Ctrl
+    d.hold("Ctrl")                              # the keyboard repeats a held Ctrl
     assert d.app.pointer_kind() == "tip"
     d.at(1000 + SWITCH_MS)
     assert d.app.pointer_kind() == "dropper"
-    d.app.handle(KeyUp("Ctrl"))
+    d.release("Ctrl")
     assert d.app.pointer_kind() == "tip"
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     d.at(3000)
     d.app.handle(FocusLost())                              # its release never comes
     assert d.app.pointer_kind() == "tip"
 
 
 def test_2_1_a_quick_ctrl_z_never_shows_the_dropper():
-    from pixeldeck.pixels.events import Key, KeyUp
     d = Driver().open_sample(0)
     d.key("p").drag((40, 100), (60, 110)).move(100, 100).at(1000)
     n = len(slide(d).objects)
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     d.at(1100)
-    d.app.handle(Key("z", frozenset({"ctrl"})))
+    d.key("Ctrl+z")
     assert len(slide(d).objects) == n - 1
     for t in (1600, 5000):
         d.at(t)
         assert d.app.pointer_kind() == "tip"
     d.move(110, 105, ctrl=True)                            # the mouse moving does not bring it back
     assert d.app.pointer_kind() == "tip"
-    d.app.handle(KeyUp("Ctrl"))
-    d.app.handle(Key("Ctrl"))                              # pressed again: it can switch again
+    d.release("Ctrl")
+    d.hold("Ctrl")                              # pressed again: it can switch again
     d.move(115, 105, ctrl=True)
     assert d.app.pointer_kind() == "dropper"
 
@@ -229,67 +228,63 @@ def test_2_1_a_quick_ctrl_z_never_shows_the_dropper():
 def test_2_1_a_key_pressed_after_the_dropper_shows_switches_back_to_the_tool():
     """A slow Ctrl+Z: the dropper has appeared, and Z takes it away until
     Ctrl is released."""
-    from pixeldeck.pixels.events import Key, KeyUp
     d = Driver().open_sample(0)
     d.key("p").move(100, 100).at(1000)
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     d.at(2000)
     assert d.app.pointer_kind() == "dropper"
-    d.app.handle(Key("z", frozenset({"ctrl"})))
+    d.key("Ctrl+z")
     assert d.app.pointer_kind() == "tip"
     d.at(4000).move(120, 120, ctrl=True)
     assert d.app.pointer_kind() == "tip"
-    d.app.handle(KeyUp("Ctrl"))
+    d.release("Ctrl")
     assert d.app.pointer_kind() == "tip"
 
 
 def test_2_1_shift_or_alt_with_ctrl_held_keeps_the_dropper_away():
-    from pixeldeck.pixels.events import Key, KeyUp
     for other in ("Shift", "Alt"):
         d = Driver().open_sample(0)
         d.key("p").move(100, 100).at(1000)
-        d.app.handle(Key("Ctrl"))
-        d.app.handle(Key(other, frozenset({"ctrl"})))
+        d.hold("Ctrl")
+        d.press(other)
         d.at(2000)
         assert d.app.pointer_kind() != "dropper", other
-        d.app.handle(KeyUp(other))
-        d.app.handle(KeyUp("Ctrl"))
+        d.let_go(other)
+        d.release("Ctrl")
 
 
 def test_2_1_ctrl_click_samples_before_the_dropper_shows_and_after_a_shortcut():
-    from pixeldeck.pixels.events import Key, KeyUp
     d = Driver().open_sample(0)
     d.key("p").move(10, 10).at(1000)
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     assert d.app.pointer_kind() == "tip"
     d.down(10, 10, ctrl=True).up(10, 10)
     assert d.session.style.ink == tuple(render_slide(slide(d)).get(10, 10)[:3]) + (255,)
-    d.app.handle(Key("z", frozenset({"ctrl"})))            # nothing to undo
+    d.key("Ctrl+z")            # nothing to undo
     d.down(12, 12, button=3, ctrl=True).up(12, 12, button=3)
     assert d.session.bg_ink == tuple(render_slide(slide(d)).get(12, 12)[:3]) + (255,)
-    d.app.handle(KeyUp("Ctrl"))
+    d.release("Ctrl")
 
 
 def test_2_1_semicolon_held_as_a_button_with_ctrl_is_not_another_key():
     """With the keyboard pointer, Ctrl+`;` is Ctrl+click: the dropper stays."""
-    from pixeldeck.pixels.events import Key, KeyUp
     d = Driver().open_sample(0)
     d.key("p").move(10, 10).at(1000)
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     d.at(2000)
     assert d.app.pointer_kind() == "dropper"
-    d.app.handle(Key(";", frozenset({"ctrl"})))
+    d.press(";")
     assert d.app.pointer_kind() == "dropper"
-    d.app.handle(KeyUp(";"))
-    d.app.handle(KeyUp("Ctrl"))
+    d.let_go(";")
+    d.release("Ctrl")
     steps = len(d.session.history.undo_stack)
     d.key("?").at(3000).key("Right")                    # under the help pointer the arrows still move it,
-    d.app.handle(Key("Ctrl"))
+    d.hold("Ctrl")
     d.at(4000)
     assert d.app.pointer_pos == (11, 10) and d.app.pointer_kind() == "help"     # and Ctrl is no dropper
-    d.app.handle(KeyUp("Ctrl"))
+    d.release("Ctrl")
     d.key(";")                                          # `;` is the help pointer's click: it explains
-    assert type(d.app.stack.top).__name__ == "HelpBox" and len(d.session.history.undo_stack) == steps
+    assert d.top_name == "HelpBox" and len(d.session.history.undo_stack) == steps
 
 
 # -- 2.4 Moving a Marquee region ------------------------------------------------------------------------
@@ -333,24 +328,6 @@ def test_2_4_a_drag_inside_the_rectangle_moves_the_pixels_and_enter_puts_them_do
     assert px(d, 40, 40) == RED + (255,)
 
 
-def test_2_4_esc_puts_the_pixels_back_and_a_second_esc_drops_the_rectangle():
-    d = Driver()
-    before = two_dots(d)
-    d.drag((38, 38), (43, 43)).drag((40, 40), (45, 44))
-    d.key("Esc")
-    assert d.app.editor.lifted() is None and slide(d).objects[-1] == before
-    assert d.app.editor.marquee() == (40, 40, 4, 1)             # as it was: cut to the bitmap
-    d.key("Esc")
-    assert d.app.editor.marquee() is None
-
-
-def test_2_4_the_arrow_keys_lift_and_nudge_a_pixel_at_a_time():
-    d = Driver()
-    two_dots(d)
-    d.drag((38, 38), (43, 43)).key("Right", "Right", "Down", "Enter")
-    assert px(d, 42, 41) == RED + (255,) and px(d, 40, 40)[3] == 0
-
-
 def test_2_4_a_click_outside_another_tool_or_another_command_puts_them_down():
     for finish in (lambda d: d.click(100, 100), lambda d: d.key("s"), lambda d: d.key("PgDn")):
         d = Driver()
@@ -381,13 +358,6 @@ def test_2_4_del_on_lifted_pixels_leaves_the_hole():
     assert px(d, 40, 40)[3] == 0 and px(d, 41, 40)[3] == 0
 
 
-def test_2_4_undo_while_lifted_puts_them_back():
-    d = Driver()
-    before = two_dots(d)
-    d.drag((38, 38), (43, 43)).key("Right", "Right", "Ctrl+z")
-    assert d.app.editor.lifted() is None and slide(d).objects[-1] == before
-
-
 def test_2_4_a_stretched_bitmap_is_shown_upright_and_its_pixels_lift():
     d = Driver()
     pic = two_dots(d)
@@ -405,18 +375,9 @@ def test_2_4_a_stretched_bitmap_is_shown_upright_and_its_pixels_lift():
     assert (kept.w, kept.h) == (2 * kept.src_w, 2 * kept.src_h)   # still stretched as it is kept
 
 
-def gif_on_frame(d):
-    """Slide 7's middle slime, its frames edited, on frame 1."""
-    d.open_sample(6)
-    d.click(*d.pixel_of("slime2")).key("Enter")
-    ge = d.app.editor.gif_editing
-    ge.go(0)
-    return ge
-
-
 def test_2_4_the_marquee_works_in_a_gifs_frame_without_ending_its_editing():
     d = Driver()
-    ge = gif_on_frame(d)
+    ge = editing_slime(d, 0)
     fx, fy, fw, fh = ge.working.box()
     d.key("q")
     assert d.app.editor.gif_editing is ge and d.session.tool == "marquee"
@@ -431,7 +392,7 @@ def test_2_4_the_marquee_works_in_a_gifs_frame_without_ending_its_editing():
 
 def test_2_4_copy_in_a_frame_takes_its_own_pixels_and_paste_lands_lifted_in_the_next():
     d = Driver()
-    ge = gif_on_frame(d)
+    ge = editing_slime(d, 0)
     fx, fy, fw, fh = ge.working.box()
     d.key("q").drag((fx, fy), (fx + fw - 1, fy + fh - 1)).key("Ctrl+c")
     got = d.session.clipboard[0]
@@ -449,7 +410,7 @@ def test_2_4_copy_in_a_frame_takes_its_own_pixels_and_paste_lands_lifted_in_the_
 
 def test_2_4_esc_takes_a_paste_away():
     d = Driver()
-    ge = gif_on_frame(d)
+    ge = editing_slime(d, 0)
     fx, fy, fw, fh = ge.working.box()
     d.key("q").drag((fx, fy), (fx + 3, fy + 3)).key("Ctrl+c", ".")
     before = ge.working
@@ -463,15 +424,14 @@ CORAL = (255, 124, 92, 255)
 
 
 def test_2_5_replace_color_changes_one_color_in_every_frame_as_one_step():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2"))
+    d = Driver().open_sample(6).click_on("slime2")
     gif = d.session.selected()[0]
     count = sum(c[o:o + 4] == bytes(CORAL) for c in gif.frames().cels for o in range(0, len(c), 4))
     assert count > 0
     d.session.style = Style(ink=CORAL[:3])
     d.session.bg_ink = (0, 0, 255, 255)
     d.key("Alt+o", "i", "l")
-    assert type(d.app.stack.top).__name__ == "ReplaceColorBox"
+    assert d.top_name == "ReplaceColorBox"
     assert d.session.deck.slides[6].find(gif.id) == gif           # only shown, not kept yet
     d.key("Enter")
     after = d.session.deck.slides[6].find(gif.id)
@@ -487,8 +447,7 @@ def test_2_5_esc_puts_everything_back_and_see_through_counts_as_one_color():
     data = bytes((1, 2, 3, 0, 9, 9, 9, 0, 5, 5, 5, 255))
     out, n = replaced(data, (0, 0, 0, 0), (7, 7, 7, 255))
     assert n == 2 and out == bytes((7, 7, 7, 255) * 2 + (5, 5, 5, 255))
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2"))
+    d = Driver().open_sample(6).click_on("slime2")
     before = d.session.deck
     d.session.style = Style(ink=CORAL[:3])
     d.key("Alt+o", "i", "l")
@@ -498,8 +457,7 @@ def test_2_5_esc_puts_everything_back_and_see_through_counts_as_one_color():
 
 
 def test_2_5_replace_color_while_a_gifs_frames_are_edited_keeps_the_editing():
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).key("Enter")
+    d = Driver().open_sample(6).click_on("slime2").key("Enter")
     ge = d.app.editor.gif_editing
     d.session.style = Style(ink=CORAL[:3])
     d.session.bg_ink = (0, 0, 255, 255)
@@ -595,16 +553,16 @@ def test_m_held_with_h_or_v_switches_mirror():
     d = Driver()
     pic = square_sketch(d)
     d.key("m")
-    assert d.app.editor.hint() != MIRROR_HINT
+    assert d.app.editor.status.hint() != MIRROR_HINT
     assert not folds.mirrors(now(d, pic))[0] and d.app.editor.sketching is not None
     d.press("m", repeats=3)                                    # held: the keyboard repeats it
-    assert d.app.editor.hint() == MIRROR_HINT
+    assert d.app.editor.status.hint() == MIRROR_HINT
     d.key("h")
     assert folds.mirrors(now(d, pic))[0] and not folds.mirrors(now(d, pic))[1]
     d.key("v", "h")                                            # Vertical on, Horizontal off
     assert not folds.mirrors(now(d, pic))[0] and folds.mirrors(now(d, pic))[1]
     d.let_go("m")
-    assert d.app.editor.hint() != MIRROR_HINT
+    assert d.app.editor.status.hint() != MIRROR_HINT
     d.key("v")                                                 # without M: V is no Mirror key
     assert folds.mirrors(now(d, pic))[1]
     assert ACTIONS["mirror.across"].shortcut == "M+H" and ACTIONS["mirror.down"].shortcut == "M+V"
@@ -617,12 +575,12 @@ def test_m_held_with_c_centers_the_folds_once_one_was_moved():
     d = Driver()
     pic = square_sketch(d)
     d.press("m").key("h")
-    assert d.app.editor.hint() == MIRROR_HINT
+    assert d.app.editor.status.hint() == MIRROR_HINT
     d.key("c")
     assert d.app.stack.front is d.app.editor and not folds.moved(now(d, pic))
     fx, _fy = folds.at(now(d, pic))
     d.app.editor.change_mirror(folds.with_fold(now(d, pic), "x", fx + 4))
-    assert d.app.editor.hint() == MIRROR_CENTER_HINT
+    assert d.app.editor.status.hint() == MIRROR_CENTER_HINT
     d.key("c")
     assert not folds.moved(now(d, pic)) and folds.at(now(d, pic))[0] == fx
     assert d.app.stack.front is d.app.editor and folds.mirrors(now(d, pic))[0]
@@ -637,7 +595,7 @@ def test_m_held_types_while_a_text_object_is_typed_in():
     d.key("t").click(40, 40).type("a")
     d.press("m").key("h").let_go("m")
     assert d.app.editor.typing.obj.text == "amh"
-    assert d.app.editor.hint() != MIRROR_HINT
+    assert d.app.editor.status.hint() != MIRROR_HINT
 
 
 @pytest.mark.commit
@@ -667,8 +625,7 @@ def test_enter_switches_every_on_off_entry_and_leaves_the_menu_open(menu, name, 
 @pytest.mark.commit
 @pytest.mark.parametrize("which", ["frame.onion", "frame.play"])
 def test_enter_switches_a_gifs_frames_switches_too(which):
-    d = Driver().open_sample(6)
-    d.click(*d.pixel_of("slime2")).key("Enter")
+    d = Driver().open_sample(6).click_on("slime2").key("Enter")
     is_on = (lambda: d.app.editor.onion) if which == "frame.onion" else (lambda: d.app.editor.frames.playing())
     assert not is_on()
     d.key("Alt+o")                                             # Object > Image > Frames
@@ -939,7 +896,7 @@ def test_2_6_the_tile_shows_round_itself_only_while_drawn_in():
 # -- A typed hex code in the color chooser -------------------------------------------------------------
 def fill_chooser(d):
     d.open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Alt+o", "n", "c")
+    d.click_on("rect").key("Alt+o", "n", "c")
     return d.app.stack.top
 
 

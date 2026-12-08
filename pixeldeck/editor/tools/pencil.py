@@ -126,10 +126,7 @@ class Stroke(Drag):
         pic = ed.session.selected_one(PIXELS)
         self.base = None          # the bitmap this stroke goes into, if any
         if pic is not None:
-            sk = ed.sketching
-            if sk is None or sk.id != pic.id:
-                ed.finish_sketching()
-                ed.sketching = Sketching(ed, pic)
+            ed.work_in(pic)
             self.base = ed.session.selected()[0]       # its upright version
         self.points = [(x, y)]
         ended = tool.ended
@@ -186,9 +183,6 @@ class Stroke(Drag):
         # Selected, so the next stroke joins it.
         s.finish_preview(selection={obj.id} if obj is not None else None)
 
-    def cancel(self, ed):
-        ed.session.cancel_preview()
-
 
 class CanvasDrag(WallDrag):
     """The walls of the bitmap drawn in dragged: its canvas bigger or
@@ -213,9 +207,6 @@ class CanvasDrag(WallDrag):
             ed.sketching.stroke()              # one undo step, like a stroke
         else:
             s.cancel_preview()
-
-    def cancel(self, ed):
-        ed.session.cancel_preview()
 
     def tag(self, ed, c):
         _x, _y, w, h = ed.session.slide.find(self.base.id).box()
@@ -273,7 +264,7 @@ class PencilTool(DragsFold, DragsWalls, Tool):
     def gesture_hints(self, ed):
         """While Shift is held for a straight line (`line_start`): what the
         click does. For a moment after the Pencil is chosen or its background
-        color changes (`Editor.pencil_hint_until`): what the right button draws."""
+        color changes (`Readout.pencil_hint_until`): what the right button draws."""
         if self.line_start(ed) is not None:
             return [[("Click", "draw line"), HELP]]
         if not self.busy and ed.drawing_clip() is not None:

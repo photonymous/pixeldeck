@@ -3,9 +3,6 @@ GIF PLAYBACK box's Start row, the numbers that each slide keeps in order
 after any change, and present mode, where an advance starts the next
 waiting GIF before it changes slides."""
 
-import io
-import json
-import zipfile
 from dataclasses import replace
 
 import pytest
@@ -21,6 +18,7 @@ from pixeldeck.pixels.events import Key, MouseDown
 from pixeldeck.present.player import Player
 
 from devtools.driver import Driver
+from tests.decks import with_deck_json
 
 pytestmark = pytest.mark.commit
 
@@ -45,7 +43,7 @@ def box(d) -> PlaybackBox:
 
 def start_on_click(d, tag: str, steps: int) -> Driver:
     """The GIF `tag` set through the box: Start, Right `steps` times, Enter."""
-    d.click(*d.pixel_of(tag)).key("Alt+o", "i", "p", "t", *["Right"] * steps, "Enter")
+    d.click_on(tag).key("Alt+o", "i", "p", "t", *["Right"] * steps, "Enter")
     return d
 
 
@@ -60,22 +58,21 @@ def three(d=None) -> Driver:
 
 # -- the Start row ----------------------------------------------------------------------------
 def test_the_start_row_offers_immediately_through_one_past_the_highest_number():
-    d = Driver().open_sample(6, modified=True)
-    d.click(*d.pixel_of("slime1")).key("Alt+o", "i", "p")
+    d = Driver().open_sample(6, modified=True).click_on("slime1").key("Alt+o", "i", "p")
     assert box(d).options("start") == [0, 1]
     d.key("Esc")
     d = three()
-    d.click(*d.pixel_of("slimewide")).key("Alt+o", "i", "p")
+    d.click_on("slimewide").key("Alt+o", "i", "p")
     assert box(d).options("start") == [0, 1, 2, 3, 4]          # it can join the end of the order
     d.key("Esc")
-    d.click(*d.pixel_of("slime2")).key("Alt+o", "i", "p")
+    d.click_on("slime2").key("Alt+o", "i", "p")
     assert box(d).options("start") == [0, 1, 2, 3]             # it has a number: as far as the highest
     assert box(d).values["start"] == 2
 
 
 def test_the_start_row_is_gray_while_hold_is_on_and_a_held_gif_has_no_number():
     d = three()
-    d.click(*d.pixel_of("slime2")).key("Alt+o", "i", "p", "h", "Right")
+    d.click_on("slime2").key("Alt+o", "i", "p", "h", "Right")
     assert box(d).is_gray("start")
     d.key("t")
     assert box(d).rows[box(d).row] == "hold"                   # its hot letter passes over it
@@ -85,7 +82,7 @@ def test_the_start_row_is_gray_while_hold_is_on_and_a_held_gif_has_no_number():
 
 def test_with_two_gifs_selected_only_immediately_can_be_chosen():
     d = three()
-    d.click(*d.pixel_of("slime1")).click(*d.pixel_of("slimewide"), shift=True)
+    d.click_on("slime1").click_on("slimewide", shift=True)
     d.key("Alt+o", "i", "p")
     b = box(d)
     assert b.several and b.options("start") == [0, 1] and b.values["start"] == 1
@@ -98,7 +95,7 @@ def test_with_two_gifs_selected_only_immediately_can_be_chosen():
 # -- one number for each GIF --------------------------------------------------------------------
 def test_a_new_number_slides_the_others_along_and_enter_is_one_undo_step():
     d = three()
-    d.click(*d.pixel_of("slime4")).key("Alt+o", "i", "p", "t", "Left", "Left")
+    d.click_on("slime4").key("Alt+o", "i", "p", "t", "Left", "Left")
     assert {t: d.session.slide.find(d.ids(t)[0]).start for t in SLIMES} == \
         {"slime1": 2, "slime2": 3, "slime4": 1, "slimewide": 0}      # shown at once
     d.key("Enter")
@@ -109,20 +106,20 @@ def test_a_new_number_slides_the_others_along_and_enter_is_one_undo_step():
 
 def test_esc_restores_every_number():
     d = three()
-    d.click(*d.pixel_of("slime4")).key("Alt+o", "i", "p", "t", "Left", "Left", "Esc")
+    d.click_on("slime4").key("Alt+o", "i", "p", "t", "Left", "Left", "Esc")
     assert numbers(d) == {"slime1": 1, "slime2": 2, "slime4": 3, "slimewide": 0}
     assert d.session.slide == d.session.deck.slides[6]
 
 
 def test_immediately_closes_the_gap():
     d = three()
-    d.click(*d.pixel_of("slime1")).key("Alt+o", "i", "p", "t", "Left", "Enter")
+    d.click_on("slime1").key("Alt+o", "i", "p", "t", "Left", "Enter")
     assert numbers(d) == {"slime1": 0, "slime2": 1, "slime4": 2, "slimewide": 0}
 
 
 def test_a_click_on_click_n_joins_the_end_of_the_order():
     d = three()
-    d.click(*d.pixel_of("slimewide")).key("Alt+o", "i", "p")
+    d.click_on("slimewide").key("Alt+o", "i", "p")
     b = box(d)
     d.app.frame()
     x, y, w, h = b.cells[("start", "click")]
@@ -133,7 +130,7 @@ def test_a_click_on_click_n_joins_the_end_of_the_order():
 # -- keeping the numbers tidy after other edits -------------------------------------------------
 def test_deleting_a_gif_closes_its_gap_and_undo_brings_it_back():
     d = three()
-    d.click(*d.pixel_of("slime2")).key("Del")
+    d.click_on("slime2").key("Del")
     assert numbers(d) == {"slime1": 1, "slime4": 2, "slimewide": 0}
     d.key("Ctrl+Z")
     assert numbers(d) == {"slime1": 1, "slime2": 2, "slime4": 3, "slimewide": 0}
@@ -142,7 +139,7 @@ def test_deleting_a_gif_closes_its_gap_and_undo_brings_it_back():
 @pytest.mark.parametrize("how", ["duplicate", "copy and paste"])
 def test_a_copy_goes_to_the_end_of_the_order(how):
     d = three()
-    d.click(*d.pixel_of("slime1"))
+    d.click_on("slime1")
     d.key("Ctrl+D") if how == "duplicate" else d.key("Ctrl+C", "Ctrl+V")
     copy = d.session.selected()[0]
     assert copy.start == 4 and numbers(d) == {"slime1": 1, "slime2": 2, "slime4": 3, "slimewide": 0}
@@ -152,14 +149,14 @@ def test_a_copy_goes_to_the_end_of_the_order(how):
 
 def test_several_new_gifs_keep_their_own_order_at_the_end():
     d = three()
-    d.click(*d.pixel_of("slime2")).click(*d.pixel_of("slime1"), shift=True).key("Ctrl+D")
+    d.click_on("slime2").click_on("slime1", shift=True).key("Ctrl+D")
     copies = sorted(d.session.selected(), key=lambda o: o.x)
     assert [o.start for o in copies] == [4, 5]                 # slime1's copy, then slime2's
 
 
 def test_moving_a_gif_to_another_slide_closes_the_gap_and_puts_it_at_the_end_there():
     d = three()
-    d.click(*d.pixel_of("slime1")).key("Ctrl+X")
+    d.click_on("slime1").key("Ctrl+X")
     assert numbers(d) == {"slime2": 1, "slime4": 2, "slimewide": 0}
     start_on_click(d, "slimewide", 3)
     d.key("PgUp")                                              # slide 6, which has no click GIFs
@@ -171,7 +168,7 @@ def test_moving_a_gif_to_another_slide_closes_the_gap_and_puts_it_at_the_end_the
 
 def test_grouping_and_ungrouping_keep_the_numbers():
     d = three()
-    d.click(*d.pixel_of("slime1")).click(*d.pixel_of("slime4"), shift=True).key("Ctrl+G")
+    d.click_on("slime1").click_on("slime4", shift=True).key("Ctrl+G")
     assert all_numbers(d.session.current) == [2, 1, 3, 0]      # slime2, then the group of slime1 and slime4
     d.key("Ctrl+G")                                            # ungrouped: the members get new ids
     assert sorted(all_numbers(d.session.current)) == [0, 1, 2, 3]
@@ -196,18 +193,14 @@ def test_the_numbering_rules_on_slides():
 
 def test_a_deck_read_with_repeated_numbers_and_gaps_is_put_in_order():
     d = three()
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(pdeck.dumps(d.session.deck))).read("deck.json"))
-    objs = raw["slides"][6]["objects"]
-    by_id = {o["id"]: o for o in objs}
-    by_id[d.ids("slime1")[0]]["start"] = 5
-    by_id[d.ids("slime2")[0]]["start"] = 2
-    by_id[d.ids("slime4")[0]]["start"] = 2
-    by_id[d.ids("slimewide")[0]]["start"] = 2.7                # read as a whole number, as Hold is
-    buf = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(pdeck.dumps(d.session.deck))) as src, zipfile.ZipFile(buf, "w") as out:
-        for name in src.namelist():
-            out.writestr(name, json.dumps(raw) if name == "deck.json" else src.read(name))
-    slide = pdeck.loads(buf.getvalue()).slides[6]
+
+    def numbered(raw):
+        by_id = {o["id"]: o for o in raw["slides"][6]["objects"]}
+        by_id[d.ids("slime1")[0]]["start"] = 5
+        by_id[d.ids("slime2")[0]]["start"] = 2
+        by_id[d.ids("slime4")[0]]["start"] = 2
+        by_id[d.ids("slimewide")[0]]["start"] = 2.7                # read as a whole number, as Hold is
+    slide = pdeck.loads(with_deck_json(pdeck.dumps(d.session.deck), numbered)).slides[6]
     got = {tag: slide.find(d.ids(tag)[0]).start for tag in SLIMES}
     assert got == {"slime1": 4, "slime2": 1, "slime4": 2, "slimewide": 3}   # 2, 2, 2 in stacking order
 
@@ -292,7 +285,7 @@ def test_the_editor_plays_every_gif_whatever_its_start():
 # -- the numbers on the slide -------------------------------------------------------------------
 def test_the_numbers_show_on_the_slide_only_while_the_box_is_open():
     d = three()
-    d.click(*d.pixel_of("slimewide")).move(300, 20)
+    d.click_on("slimewide").move(300, 20)
 
     def corner(frame, tag):                    # the 5x5 pixels inside the top-left of the GIF's box
         x, y = d.app.editor.view.block(*d.obj(tag).box()[:2])

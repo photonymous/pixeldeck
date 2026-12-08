@@ -3,7 +3,7 @@ tried on their own: a slide and a selection in, a slide out."""
 
 from pixeldeck.doc.deck import Slide
 from pixeldeck.doc.objects import Line, Rect, Text
-from pixeldeck.edit import ops, rotation
+from pixeldeck.edit import ops, rotation, slides
 
 
 def slide():
@@ -97,12 +97,10 @@ def deck():
 
 
 def title_for(new_id):
-    from pixeldeck.edit import slides
     return slides.new_title(new_id, "lcd", 1, 1, (255, 0, 0, 255))
 
 
 def test_a_new_slide_takes_after_the_one_before_and_a_copy_gets_fresh_ids():
-    from pixeldeck.edit import slides
     d = deck()
     blank = slides.blank_after(d, 0, title_for)
     t = blank.title_obj
@@ -115,7 +113,6 @@ def test_a_new_slide_takes_after_the_one_before_and_a_copy_gets_fresh_ids():
 
 
 def test_slides_are_removed_and_moved_but_never_all_of_them_and_never_off_the_ends():
-    from pixeldeck.edit import slides
     d = deck()
     one = slides.remove(d, 0)
     assert len(one.slides) == 1 and slides.remove(one, 0) is one
@@ -126,7 +123,6 @@ def test_slides_are_removed_and_moved_but_never_all_of_them_and_never_off_the_en
 
 
 def test_titles_backgrounds_and_transitions():
-    from pixeldeck.edit import slides
     d = deck()
     assert slides.with_title(d, 0, title_for) is d
     titled = slides.with_title(d, 1, title_for)

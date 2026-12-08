@@ -4,7 +4,6 @@ findings decided against are in the specification, section 18."""
 
 import io
 import math
-import json
 import zipfile
 import zlib
 
@@ -12,34 +11,29 @@ import pytest
 
 from pixeldeck.pixels import font as fonts
 from pixeldeck.doc import pdeck
-from pixeldeck.doc.objects import Polygon, Rect
+from pixeldeck.doc.objects import Rect
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
 from pixeldeck.edit.clipboard import picture
 from pixeldeck.editor import marks, menus
 from pixeldeck.pixels import jpeg, png
 from pixeldeck.pixels.flood import flood
-from pixeldeck.pixels.rotate import rotate_index
 from pixeldeck.pixels.surface import Image
 from pixeldeck.editor.dialogs.files import FileDialog
 from pixeldeck.editor.dialogs.message import MessageBox
 
 from devtools import files as F
-from devtools.driver import DECKS, Driver, menu_names, sample_deck
+from devtools.driver import DECKS, Driver, sample_deck
+from tests.decks import deck_json
 
 
 # The Quick tier has little room left under its second; these run before a commit.
 pytestmark = pytest.mark.commit
 
 
-def top(d):
-    return type(d.app.stack.top).__name__
-
-
 # -- A4. Save as asks before replacing a file ---------------------------------------------------
 def test_a4_save_as_asks_before_replacing_another_file_and_cancel_is_what_enter_gives():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver().open_sample(4)
     other = DECKS + "/pitch-1.pdeck"
     before = d.platform.files[other]
     d.key("Alt+f", "a").type("-1").key("Enter")
@@ -50,16 +44,16 @@ def test_a4_save_as_asks_before_replacing_another_file_and_cancel_is_what_enter_
     assert d.session.path == DECKS + "/pitch.pdeck"
     d.key("Enter", "r")                              # asked again; R replaces
     assert pdeck.loads(d.platform.files[other]) == d.session.deck
-    assert d.session.path == other and top(d) == "Editor"
+    assert d.session.path == other and d.top_name == "Editor"
 
 
 def test_a4_save_as_under_the_decks_own_name_or_a_new_name_does_not_ask():
-    files, dirs = F.everything()
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver().open_sample(4)
     d.key("Alt+f", "a", "Enter")                     # its own file: what Save does
-    assert top(d) == "Editor"
+    assert d.top_name == "Editor"
     d.key("Alt+f", "a").type("-new").key("Enter")
-    assert top(d) == "Editor" and d.session.path == DECKS + "/pitch-new.pdeck"
+    assert d.top_name == "Editor" and d.session.path == DECKS + "/pitch-new.pdeck"
+    assert DECKS + "/pitch-new.pdeck" in d.platform.files
 
 
 # -- A1. Del and Ctrl+X with a marquee ----------------------------------------------------------
@@ -78,7 +72,7 @@ def test_a1_del_with_a_marquee_clears_its_pixels_in_the_selected_bitmap_and_dele
     assert pic.KIND == "BITMAP" and (pic.w, pic.h) == (21, 1)
     d.key("Del")
     after = d.session.selected()[0]                  # still there, still selected
-    assert after.id == pic.id and top(d) == "Editor"
+    assert after.id == pic.id and d.top_name == "Editor"
     assert [after.image().pixel(x, 0)[3] for x in (0, 9, 10, 20)] == [0, 0, 255, 255]
     d.key("Ctrl+z")                                  # one undo step
     assert d.session.selected()[0] == pic
@@ -98,7 +92,7 @@ def test_a1_with_no_bitmap_selected_there_is_no_marquee_for_del_to_meet():
     deck = d.session.deck
     d.key("q").drag((10, 10), (30, 30)).key("Del")   # nothing selected: Select pixels is not in hand
     assert d.session.tool == "select" and d.app.editor.marquee() is None
-    assert top(d) == "Editor" and d.session.deck == deck
+    assert d.top_name == "Editor" and d.session.deck == deck
 
 
 def test_a1_a_stretched_bitmap_is_cleared_in_its_own_pixels_shown_upright():
@@ -111,7 +105,7 @@ def test_a1_a_stretched_bitmap_is_cleared_in_its_own_pixels_shown_upright():
     shown = d.session.slide.find(stretched.id)       # pixel for pixel, round the same middle
     assert (shown.w, shown.h) == (stretched.src_w, stretched.src_h)
     d.drag((shown.x - 2, shown.y - 2), (shown.x + 4, shown.y + 9)).key("Del")
-    assert top(d) == "Editor"                        # no message: cleared
+    assert d.top_name == "Editor"                        # no message: cleared
     kept = d.session.deck.slides[0].find(stretched.id)
     assert (kept.w, kept.h) == (stretched.w, stretched.h) and kept.image().pixel(0, 1)[3] == 0
     assert kept.image().pixel(10, 1)[3] == 255
@@ -121,7 +115,7 @@ def test_a1_delete_and_cut_are_live_in_the_edit_menu_while_a_marquee_is_up():
     d = Driver().open_sample(4)
     gray = lambda: {i.name for i in menus.bar_menu_items(d.app.editor, "Edit") if i and i.disabled}
     assert {"edit.cut", "edit.delete"} <= gray()
-    d.click(*d.pixel_of("pen2"))
+    d.click_on("pen2")
     bx, by, _bw, _bh = d.obj("pen2").box()
     d.key("q").drag((bx, by), (bx + 20, by + 10))
     assert not {"edit.cut", "edit.copy", "edit.delete"} & gray()
@@ -184,7 +178,7 @@ def test_a3_a_rectangle_or_circle_is_selected_alone_with_the_select_tool(key):
     assert d.session.tool == "select"
     d.key(key).drag((60, 60), (90, 90))              # the tool again: a drag in the selected one draws another
     assert len(d.session.slide.objects) == 3 and d.session.selection == {d.session.slide.objects[-1].id}
-    assert d.session.slide.find(new.id) == new
+    assert d.session.slide.find(new.id) == new and d.session.slide.objects[-1].style == new.style
 
 
 def test_a3_a_polygon_is_selected_alone_too():
@@ -211,20 +205,20 @@ def readout_box(d):
 def test_a10_the_readout_names_the_tool_without_alt_and_is_gone_under_dialogs_and_when_presenting():
     d = Driver().open_sample(4).hold("Alt").move(100, 60)
     ed = d.app.editor
-    assert ed.status_shown() and ed.status_parts() == ("SELECT", "5/8")
+    assert ed.status.shown() and ed.status.parts() == ("SELECT", "5/8")
     assert readout_box(d) == (320 - 69, 170, 69, 10)          # at home, bottom-right
     d.release("Alt").key("l")
-    assert not d.app.overlay and ed.status_parts() == ("LINE", "5/8") and ed.status_shown()
+    assert not d.app.overlay and ed.status.parts() == ("LINE", "5/8") and ed.status.shown()
     for keys in (("Esc",), ("Tab",), ("c",), ("Ctrl+o",)):    # title menu, slide list, chooser, dialog
         d.key(*keys)
-        assert not ed.status_shown(), keys
+        assert not ed.status.shown(), keys
         d.key("Esc").hold("Alt")
-        assert ed.status_shown(), keys
+        assert ed.status.shown(), keys
         d.release("Alt").key("Esc")                           # a tap leaves the bar visible
     d.right_click(10, 100)
-    assert not ed.status_shown()                              # nor under a right-click menu
+    assert not ed.status.shown()                              # nor under a right-click menu
     d.key("Esc", "F5")
-    assert not ed.status_shown()                              # present mode has no interface at all
+    assert not ed.status.shown()                              # present mode has no interface at all
 
 
 def test_a10_the_readout_shows_only_while_it_says_something():
@@ -233,33 +227,33 @@ def test_a10_the_readout_shows_only_while_it_says_something():
     with the menu bar; and while the editor is in a mode of its own."""
     d = Driver().open_sample(4).move(100, 60)
     ed = d.app.editor
-    assert not ed.status_shown()                              # nothing to say
+    assert not ed.status.shown()                              # nothing to say
     d.key("l")
-    assert ed.status_shown() and d.app.next_wake() <= 1500
+    assert ed.status.shown() and d.app.next_wake() <= 1500
     d.at(1499)
-    assert ed.status_shown()
+    assert ed.status.shown()
     d.at(1500)
-    assert not ed.status_shown()
+    assert not ed.status.shown()
     d.down(40, 40).move(70, 50)
-    assert ed.status_shown()                                  # a line being drawn
+    assert ed.status.shown()                                  # a line being drawn
     d.up(70, 50)
-    assert ed.status_shown() and d.session.tool == "select"   # the tool changed: the Select tool is active
+    assert ed.status.shown() and d.session.tool == "select"   # the tool changed: the Select tool is active
     d.at(2999)
-    assert ed.status_shown()
+    assert ed.status.shown()
     d.at(3000)
-    assert not ed.status_shown()
+    assert not ed.status.shown()
     d.at(1500).key("PgDn")
-    assert ed.status_shown() and ed.status_parts()[-1] == "6/8"
+    assert ed.status.shown() and ed.status.parts()[-1] == "6/8"
     d.at(3100).wheel(160, 90, -1)
-    assert ed.status_shown() and "2x" in ed.status_parts()
+    assert ed.status.shown() and "2x" in ed.status.parts()
     d.at(4700)
-    assert not ed.status_shown()
+    assert not ed.status.shown()
     d.hold("Alt")
-    assert ed.status_shown()
+    assert ed.status.shown()
     d.release("Alt")
-    assert ed.status_shown()                                  # a tap leaves the bar visible
+    assert ed.status.shown()                                  # a tap leaves the bar visible
     d.key("Esc")
-    assert not ed.status_shown()
+    assert not ed.status.shown()
 
 
 def test_a10_the_readout_leaves_its_corner_at_8_px_and_comes_home_at_24():
@@ -286,11 +280,11 @@ def test_a10_with_a_hint_line_in_the_bottom_left_the_readout_goes_to_the_top_rig
     d.hold("Alt")                                             # below the menu bar when it shows
     assert readout_box(d)[1] == 12
     d.release("Alt").key("Esc", "Esc").move(150, 80)          # the bar hidden, the polygon dropped, the pointer away
-    assert not d.app.editor.status_shown()                    # nothing to say now
+    assert not d.app.editor.status.shown()                    # nothing to say now
     d.hold("Alt")
     assert readout_box(d)[1] == 170
     d = Driver().move(150, 80).key("l")                       # an empty slide: a short hint line
-    assert d.app.editor.hint() and readout_box(d)[1] == 170   # room for both along the bottom
+    assert d.app.editor.status.hint() and readout_box(d)[1] == 170   # room for both along the bottom
     d.move(300, 174)
     assert readout_box(d)[1] == 0                             # but out of the pointer's way it goes up
 
@@ -313,11 +307,11 @@ def hint_shown(d) -> bool:
 
 def test_d2_an_empty_black_slide_says_where_the_menu_bar_is_until_something_is_on_it():
     d = Driver().move(200, 60)
-    assert d.app.editor.hint() == [("Alt", "menu bar"), ("?", "help")] and hint_shown(d)
+    assert d.app.editor.status.hint() == [("Alt", "menu bar"), ("?", "help")] and hint_shown(d)
     d.hold("Alt")
     assert not hint_shown(d)                         # the bar is showing: found
     d.release("Alt").key("r").down(50, 50).move(60, 60)
-    assert d.app.editor.hint() == [("Shift", "square"), ("?", "help")]   # a tool is at work: its own hint
+    assert d.app.editor.status.hint() == [("Shift", "square"), ("?", "help")]   # a tool is at work: its own hint
     d.up(60, 60)
     assert not hint_shown(d)                         # something is on the slide
     d.key("Ctrl+z")
@@ -339,12 +333,12 @@ def test_b11_the_note_for_a_stretched_bitmap_under_the_pencil_reads_editing_1_to
     d.key("p", "+", "+").drag((20, 25), (40, 25)).key("s")   # 3 pixels tall, so its walls can be grabbed
     d.drag((41, 25), (51, 25), ctrl=True).key("p").move(100, 60)     # stretched, then the pencil
     ed = d.app.editor
-    assert ed.sketching.one_to_one and ed.note() == "EDITING 1:1"
+    assert ed.sketching.one_to_one and ed.status.note() == "EDITING 1:1"
     x, y, w, h = readout_box(d)
-    nx, ny, nw, nh = ed.status_boxes()[1]
+    nx, ny, nw, nh = ed.status.boxes()[1]
     assert ny + nh == y - 1 and nx + nw == 320               # just above the readout, in its corner
     d.key("Esc")
-    assert ed.note() is None
+    assert ed.status.note() is None
 
 
 # -- A9. The arrow keys move a zoomed view ------------------------------------------------------
@@ -367,8 +361,7 @@ def test_a9_shift_arrows_move_a_zoomed_view_by_32_canvas_pixels_and_stop_at_the_
 
 @pytest.mark.parametrize("tool", ["s", "l", "r", "i", "g", "t"])
 def test_a9_with_any_tool_that_works_on_objects_the_arrows_nudge_zoomed_in_too(tool):
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     box = d.obj("rect").box()
     d.key(tool).wheel(100, 60, -1, times=2)
     view = d.app.editor.view
@@ -394,6 +387,8 @@ def test_a9_with_the_pencil_the_arrows_move_the_pointer_and_shift_arrows_the_vie
     d = Driver()
     d.key("p").drag((20, 25), (40, 25))
     sketch = d.session.selected()[0]
+    d.key("Shift+Right")
+    assert d.app.editor.sketching is not None        # 1x: nothing happens, the drawing goes on
     d.wheel(0, 0, -1, times=3)
     d.key("Right", "Down")
     view = d.app.editor.view
@@ -404,8 +399,7 @@ def test_a9_with_the_pencil_the_arrows_move_the_pointer_and_shift_arrows_the_vie
 
 
 def test_a9_shift_arrows_move_a_zoomed_view_even_with_a_selection_and_do_nothing_at_1x():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect"))
+    d = Driver().open_sample(4).click_on("rect")
     box = d.obj("rect").box()
     d.key("Shift+Right")
     assert d.obj("rect").box() == box                # 1x: nothing to move, and nothing moves
@@ -432,16 +426,6 @@ def test_a9_shift_arrows_move_the_view_and_not_the_chosen_pixels_or_their_bitmap
     assert region(d) == chosen and d.session.selected()[0].box() == pic
 
 
-def test_a9_shift_arrows_keep_the_pencil_drawing():
-    d = Driver()
-    d.key("p").drag((20, 25), (40, 25))
-    d.key("Shift+Right")
-    assert d.app.editor.sketching is not None        # 1x: nothing happens, the drawing goes on
-    d.wheel(0, 0, -1, times=3)
-    d.key("Shift+Down")
-    assert d.app.editor.view.oy == 8 and d.app.editor.sketching is not None
-
-
 def test_a9_at_1x_nothing_changes_and_typing_keeps_its_arrows():
     d = Driver()
     d.key("r").drag((20, 25), (40, 35)).key("Right")
@@ -458,9 +442,9 @@ def test_d5_f11_switches_fullscreen_and_a_bare_f_does_not():
     d.key("f", "F")
     assert d.platform.fullscreen                     # a stray F no longer switches the window
     d.key("F11")
-    assert not d.platform.fullscreen
+    assert not d.platform.fullscreen and d.app.scale() == 3
     d.key("Alt+f", "f")                              # File > Fullscreen still does
-    assert d.platform.fullscreen
+    assert d.platform.fullscreen and d.app.scale() == 6
 
 
 # -- A6. Text from other programs ---------------------------------------------------------------
@@ -487,8 +471,7 @@ def test_a6_paste_here_puts_the_text_at_the_click():
 
 
 def test_a6_a_bitmap_from_elsewhere_comes_first_then_text_then_what_was_copied_here():
-    d = Driver().open_sample(4)
-    d.click(*d.pixel_of("rect")).key("Ctrl+c")
+    d = Driver().open_sample(4).click_on("rect").key("Ctrl+c")
     assert d.platform.clipboard_text is None         # copying here took the clipboard over
     d.key("Ctrl+v")
     assert d.session.selected()[0].KIND == "RECT"    # nothing from elsewhere: our own copy
@@ -497,7 +480,7 @@ def test_a6_a_bitmap_from_elsewhere_comes_first_then_text_then_what_was_copied_h
     assert d.session.selected()[0].KIND == "TEXT"
     d.platform.clipboard_png = png.write_rgba(Image(3, 2, bytes([255, 0, 0, 255] * 6)))
     d.key("Ctrl+v")                                  # a picture from elsewhere beats the text
-    assert d.session.selected()[0].KIND == "BITMAP"
+    assert d.session.selected()[0].KIND == "BITMAP" and d.session.selected()[0].box()[2:] == (3, 2)
     d.platform.clipboard_png, d.platform.clipboard_text = None, "   \n"
     d.key("Ctrl+v")                                  # nothing that can be typed: our own copy again
     assert d.session.selected()[0].KIND == "RECT"
@@ -618,6 +601,8 @@ def test_a7_ctrl_shift_arrows_scale_the_text_while_typing_and_when_selected():
     d.key("Ctrl+Shift+Left", "Ctrl+Shift+Down", "Ctrl+Right")       # plain Ctrl+arrow: not the scale
     obj = d.session.slide.objects[0]
     assert (obj.sx, obj.sy) == (1, 2)
+    d.key("Ctrl+Shift+Up", "Ctrl+Shift+Up")
+    assert d.session.slide.objects[0].sy == 4
 
 
 # -- C7. Double-click edits a text ----------------------------------------------------------------
@@ -703,7 +688,7 @@ def test_c2_alignment_is_saved_and_a_text_that_says_nothing_is_left_aligned():
     d.click(*lit(obj)).key("Alt+o", "s", "j", "Right", "Enter")
     data = pdeck.dumps(d.session.deck)
     assert pdeck.loads(data) == d.session.deck
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
+    raw = deck_json(data)
     assert raw["slides"][0]["objects"][0]["align"] == "center"
     texts = [o for s in sample_deck()[0].slides for o in s.objects if o.KIND == "TEXT"]
     assert texts and all(o.align == "left" for o in texts)      # the sample deck's texts say nothing
@@ -725,7 +710,7 @@ def test_b3_the_right_button_erases_from_the_first_stroke():
     d.down(25, 25, button=3).move(30, 25).up(30, 25, button=3)
     pic = d.session.selected()[0]
     assert [pic.image().pixel(x, 0)[3] for x in (4, 5, 10, 11)] == [255, 0, 0, 255]
-    assert pic.box() == (20, 25, 21, 1) and top(d) == "Editor"       # nothing grew; no menu opened
+    assert pic.box() == (20, 25, 21, 1) and d.top_name == "Editor"       # nothing grew; no menu opened
     d.key("Esc", "Esc", "p").down(60, 60, button=3).up(60, 60, button=3)
     assert len(d.session.slide.objects) == 1                         # erasing nothing makes nothing
 
@@ -888,7 +873,7 @@ def test_b4_with_no_stroke_before_it_in_this_sketch_shift_click_is_a_dot():
 def test_b4_fuse_into_bitmap_replaces_the_selection_with_one_bitmap_in_place_of_the_topmost():
     d = Driver().open_sample(4)
     before = render_slide(d.session.slide)
-    d.click(*d.pixel_of("circle")).click(*d.pixel_of("star"), shift=True)
+    d.click_on("circle").click_on("star", shift=True)
     ids = set(d.session.selection)
     order = [o.id for o in d.session.slide.objects]
     top_at = max(order.index(i) for i in ids)
@@ -949,7 +934,7 @@ def test_b1_the_right_button_floods_with_the_background_which_clears_and_opens_n
     d.click(50, 50)                                  # red, like the ring: now one solid square
     d.click(50, 50, button=3)                        # the background color is see-through
     pic = d.session.selected()[0]
-    assert set(pic.rgba) == {0} and top(d) == "Editor"
+    assert set(pic.rgba) == {0} and d.top_name == "Editor"
 
 
 def test_b1_fill_works_in_bitmaps_alone():
@@ -958,9 +943,9 @@ def test_b1_fill_works_in_bitmaps_alone():
     before = d.session.deck
     d.key("f")
     for tag in ("rect", "circle", "star", "arrow"):   # shapes keep their fill; a line, nothing
-        d.click(*d.pixel_of(tag)).click(*d.pixel_of(tag), button=3)
+        d.click_on(tag).click_on(tag, button=3)
     d.click(4, 4)                                     # empty slide
-    assert d.session.deck == before and top(d) == "Editor"
+    assert d.session.deck == before and d.top_name == "Editor"
 
 
 def test_b1_fill_is_gray_and_f_does_nothing_without_a_bitmap():
@@ -969,7 +954,7 @@ def test_b1_fill_is_gray_and_f_does_nothing_without_a_bitmap():
     assert fill().disabled
     d.key("f")
     assert d.session.tool == "select"
-    d.click(*d.pixel_of("rect")).key("f")                # a shape is no bitmap
+    d.click_on("rect").key("f")                # a shape is no bitmap
     assert d.session.tool == "select" and fill().disabled
     d = a_ring()                                         # a bitmap selected: it can be chosen
     assert not fill().disabled
@@ -1003,7 +988,7 @@ def test_b1_a_double_click_on_a_bitmap_draws_in_it_with_the_tool_that_drew_last(
 def test_b1_a_stretched_bitmap_is_shown_1_to_1_for_the_fill_as_for_the_pencil():
     d = a_ring()
     d.key("s").drag((60, 60), (80, 80)).key("f")     # twice the size, then the Floodfill tool again
-    assert d.app.editor.sketching.one_to_one and d.app.editor.note() == "EDITING 1:1"
+    assert d.app.editor.sketching.one_to_one and d.app.editor.status.note() == "EDITING 1:1"
     shown = d.session.selected()[0]
     assert (shown.w, shown.h) == (21, 21)
     d.click(shown.x + 10, shown.y + 10).key("Esc")
@@ -1122,10 +1107,10 @@ def test_c13_on_the_first_point_it_shows_that_a_click_closes():
     d = three_points()
     tool = d.app.editor.tool
     d.move(30, 30)
-    assert not tool.closing and d.app.editor.hint()[0] == ("Enter", "close")
+    assert not tool.closing and d.app.editor.status.hint()[0] == ("Enter", "close")
     away = d.app.frame()
     d.move(51, 49)                                   # within reach of the first point
-    assert tool.closing and d.app.editor.hint()[0] == ("Click", "close")
+    assert tool.closing and d.app.editor.status.hint()[0] == ("Click", "close")
     assert d.app.frame().to_bytes() != away.to_bytes()   # the side goes to the first point, which is marked larger
     d.move(30, 30)
     assert not tool.closing
@@ -1152,7 +1137,7 @@ def test_c13_shift_enter_ends_it_open_as_a_line_of_several_segments_with_no_fill
 
 def test_c13_a_long_hint_line_sends_the_readout_above_wherever_the_pointer_is():
     d = three_points().move(160, 60)
-    assert d.app.editor.hint()[1] == ("Shift+Enter", "open")
+    assert d.app.editor.status.hint()[1] == ("Shift+Enter", "open")
     x, y, w, h = readout_box(d)
     assert (x + w, y) == (320, 0)
 
@@ -1182,7 +1167,7 @@ def pixels_inside(shape, angle):
 def test_d6_a_shape_rotated_by_the_round_handle_keeps_its_kind_and_is_every_pixel_inside_it(tag):
     d = Driver().open_sample(4)
     before = d.obj(tag)
-    d.click(*d.pixel_of(tag))
+    d.click_on(tag)
     x, y, w, h = before.box()
     hx, hy = x + (w - 1) // 2, y - 8                 # the round handle, above the middle
     d.down(hx, hy).move(hx + 40, hy + 12)
@@ -1194,7 +1179,9 @@ def test_d6_a_shape_rotated_by_the_round_handle_keeps_its_kind_and_is_every_pixe
     inside, edge = pixels_inside(before, angle)      # worked out from the shape itself, never rounded twice
     drawn = rotated.raster().pixels()
     assert set(drawn) == (inside if before.style.fill is not None else edge)
-    assert d.app.editor.readout() == before.describe()        # still RECT 64x44, its own size
+    assert d.app.editor.status.text() == before.describe()        # still RECT 64x44, its own size
+    d.key("Ctrl+z")
+    assert d.obj(tag) == before
 
 
 def test_d6_rotating_adds_up_and_back_at_a_quarter_it_is_upright_again():
@@ -1225,17 +1212,16 @@ def test_d6_a_rotated_shape_resizes_and_restyles_as_what_it_is_and_is_saved():
     assert d.session.selected()[0].style.width == 3
     data = pdeck.dumps(d.session.deck)
     assert pdeck.loads(data) == d.session.deck
-    raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
+    raw = deck_json(data)
     assert raw["slides"][0]["objects"][0]["type"] == "rect" and raw["slides"][0]["objects"][0]["angle"] == 45
 
 
 # -- C4. Export as PDF ------------------------------------------------------------------------------
 def test_c4_export_pdf_writes_one_page_per_slide_each_a_bitmap_of_the_slide_at_the_chosen_scale():
-    files, dirs = F.everything(export=True)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver(export=True).open_sample(4)
     d.key("Alt+f", "e", "d").type("e").key("Enter", "Tab", *["Down"] * 4, "Enter")   # into export/, at 2x
     data = d.platform.files[DECKS + "/export/pitch.pdf"]
-    assert data.startswith(b"%PDF-1.4") and data.rstrip().endswith(b"%%EOF") and top(d) == "Editor"
+    assert data.startswith(b"%PDF-1.4") and data.rstrip().endswith(b"%%EOF") and d.top_name == "Editor"
     assert data.count(b"/Type /Page ") == 8 and b"/Count 8" in data
     assert data.count(b"/Width 640 /Height 360") == 8 and data.count(b"/Interpolate false") == 8
     start = data.index(b"stream\n", data.index(b"/Subtype /Image")) + 7      # the first page's picture
@@ -1255,12 +1241,11 @@ def test_c4_export_pdf_asks_before_replacing_a_file():
     assert d.platform.files[DECKS + "/export/pitch.pdf"] == b"an older one"
     assert isinstance(d.app.stack.top, FileDialog)   # back at the folder list
     d.key("Enter", "r")
-    assert d.platform.files[DECKS + "/export/pitch.pdf"].startswith(b"%PDF") and top(d) == "Editor"
+    assert d.platform.files[DECKS + "/export/pitch.pdf"].startswith(b"%PDF") and d.top_name == "Editor"
 
 
 def test_c4_a_folder_that_cannot_be_written_gives_an_error_and_writes_nothing():
-    files, dirs = F.everything(export=True)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
+    d = F.driver(export=True).open_sample(4)
     d.platform.read_only.add(DECKS + "/export")
     d.key("Alt+f", "e", "d").type("e").key("Enter", "Tab", *["Down"] * 5, "Enter")
     assert d.app.stack.top.title == "CANNOT EXPORT" and DECKS + "/export/pitch.pdf" not in d.platform.files
@@ -1269,9 +1254,8 @@ def test_c4_a_folder_that_cannot_be_written_gives_an_error_and_writes_nothing():
 # -- Export image -----------------------------------------------------------------------------------
 def star_and_circle():
     """Slide 5 with its star and circle selected, and the export folder."""
-    files, dirs = F.everything(export=True)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.click(*d.pixel_of("star")).click(*d.pixel_of("circle"), shift=True)
+    d = F.driver(export=True).open_sample(4)
+    d.click_on("star").click_on("circle", shift=True)
     assert len(d.session.selected()) == 2
     return d
 
@@ -1280,7 +1264,7 @@ def test_export_image_is_gray_until_something_is_selected():
     d = Driver().open_sample(4)
     gray = lambda: {i.plain: i.disabled for i in menus.submenu(d.app.editor, "export") if i}
     assert gray()["Selection as image..."] and not gray()["All slides as PNGs..."] and not gray()["Deck as PDF..."]
-    d.click(*d.pixel_of("arrow"))                    # a line will do: anything selected
+    d.click_on("arrow")                    # a line will do: anything selected
     assert not gray()["Selection as image..."]
 
 
@@ -1295,7 +1279,7 @@ def test_export_image_writes_the_selection_as_a_png_see_through_around_it():
     assert img.w == x1 - x0                           # the box around the two
     alphas = {img.data[i + 3] for i in range(0, len(img.data), 4)}
     assert 0 in alphas and 255 in alphas              # see-through between and around them
-    assert img.data == picture(objs).data and top(d) == "Editor"
+    assert img.data == picture(objs).data and d.top_name == "Editor"
 
 
 def test_export_image_as_a_jpeg_lies_on_the_slide_background_at_the_scale():
@@ -1335,24 +1319,16 @@ def a_jpeg(w=64, h=48, color=(200, 40, 40), shaded=False):
     return out.getvalue()
 
 
-def with_a_photo(**kw):
-    files, dirs = F.everything()
-    files[F.SPRITES + "/photo.jpg"] = a_jpeg(**kw)
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.app.editor.files.import_folder = F.SPRITES
-    return d
-
-
 def test_c5_a_jpeg_is_listed_and_imports_as_a_photo_that_is_saved_as_a_png():
-    d = with_a_photo(shaded=True)
+    d = F.with_a_file(a_jpeg(shaded=True))
     n = len(d.session.slide.objects)
     d.key("Ctrl+i")
     assert ("photo.jpg", "64x48") in d.app.stack.top.entries
     d.type("photo").key("Enter")
-    assert top(d) == "PhotoBox"                      # its colors are chosen first (test_photo.py)
+    assert d.top_name == "PhotoBox"                      # its colors are chosen first (test_photo.py)
     d.key("Enter")
     pic = d.session.selected()[0]
-    assert top(d) == "Editor" and len(d.session.slide.objects) == n + 1
+    assert d.top_name == "Editor" and len(d.session.slide.objects) == n + 1
     assert pic.KIND == "PHOTO" and (pic.w, pic.h) == (64, 48)
     px = [pic.shown_pixels().pixel(x, y) for x in range(25, 35) for y in range(15, 25)]
     r, g = (sum(c[i] for c in px) / len(px) for i in (0, 1))
@@ -1363,7 +1339,7 @@ def test_c5_a_jpeg_is_listed_and_imports_as_a_photo_that_is_saved_as_a_png():
 
 
 def test_c5_without_pillow_a_jpeg_says_what_is_missing_and_nothing_is_added(monkeypatch):
-    d = with_a_photo()
+    d = F.with_a_file(a_jpeg())
     deck = d.session.deck
 
     def missing(name):
@@ -1385,7 +1361,7 @@ def test_c5_without_pillow_a_jpeg_says_what_is_missing_and_nothing_is_added(monk
 
 
 def test_c5_a_jpeg_larger_than_the_slide_is_made_to_fit_and_can_be_a_background():
-    d = with_a_photo(w=1280, h=720)
+    d = F.with_a_file(a_jpeg(w=1280, h=720))
     d.right_click(4, 4).key("i")
     d.app.stack.top.cd(F.SPRITES)
     d.type("photo").key("Enter", "Enter")            # the file, then its colors
@@ -1395,10 +1371,7 @@ def test_c5_a_jpeg_larger_than_the_slide_is_made_to_fit_and_can_be_a_background(
 
 
 def test_c5_a_damaged_jpeg_gives_the_usual_error():
-    files, dirs = F.everything()
-    files[F.SPRITES + "/photo.jpg"] = b"\xff\xd8\xff\xe0 not really"
-    d = Driver(files=files, dirs=dirs).open_sample(4)
-    d.app.editor.files.import_folder = F.SPRITES
+    d = F.with_a_file(b"\xff\xd8\xff\xe0 not really")
     pytest.importorskip("PIL.Image")
     d.key("Ctrl+i").type("photo").key("Enter")
     assert "is not a PNG, GIF or JPEG file that Pixel Deck can read" in d.app.stack.top.text

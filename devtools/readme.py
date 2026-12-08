@@ -70,14 +70,7 @@ def find(d: Driver, kind, test=lambda o: True):
 
 def pixel_of(d: Driver, obj):
     """A pixel where a click selects this object, nearest the middle of its box."""
-    x, y, w, h = obj.box()
-    cx, cy = x + w // 2, y + h // 2
-    for px, py in sorted(((px, py) for py in range(y, y + h) for px in range(x, x + w)),
-                         key=lambda p: (abs(p[0] - cx) + abs(p[1] - cy), p)):
-        hit = d.app.editor.hit(px, py)
-        if hit is not None and hit.id == obj.id:
-            return px, py
-    raise SystemExit(f"no pixel of object {obj.id} can be clicked")
+    return d.pixel_on(obj)
 
 
 # ---------------------------------------------------------------------------
@@ -177,8 +170,7 @@ def menus_slide() -> Page:
     # the color chooser for the drawing colors
     def colors(d):
         d.move(250, 60).key("Alt+t", "c")
-        d.app.frame()
-        x, y = d.app.stack.top.box[:2]
+        x, y = d.box()[:2]
         d.click(x + 14, y + 16)                      # an orange in the spectrum
     img, box = capture(p, colors)
     p.piece(cut(img, box), W - 4 - box[2], bar_h + 3, shadow=False)

@@ -47,6 +47,7 @@ from pixeldeck.doc.deck import Deck, Slide  # noqa: E402
 from pixeldeck.doc.objects import Bitmap, Ellipse, Gif, Line, Polygon, Rect, Text  # noqa: E402
 from pixeldeck.doc.render import render_slide  # noqa: E402
 from pixeldeck.doc.style import Style  # noqa: E402
+from pixeldeck.editor.dialogs.files import surface_image  # noqa: E402
 from pixeldeck.pixels import font as fonts  # noqa: E402
 from pixeldeck.pixels import gif as gif_file  # noqa: E402
 from pixeldeck.pixels import png, shapes  # noqa: E402
@@ -103,14 +104,6 @@ class Canvas:
             for i in range(int(x), int(x + w)):
                 self.set(i, j, c)
 
-    def frame(self, x, y, w, h, c):
-        for i in range(w):
-            self.set(x + i, y, c)
-            self.set(x + i, y + h - 1, c)
-        for j in range(h):
-            self.set(x, y + j, c)
-            self.set(x + w - 1, y + j, c)
-
     def oval(self, cx, cy, rx, ry, c):
         """A filled ellipse about (cx, cy), which may be half pixels."""
         for j in range(int(cy - ry - 1), int(cy + ry + 2)):
@@ -119,24 +112,12 @@ class Canvas:
                 if dx * dx + dy * dy <= 1.0:
                     self.set(i, j, c)
 
-    def line(self, x0, y0, x1, y1, c):
-        for x, y in shapes.polyline_points([(int(x0), int(y0)), (int(x1), int(y1))]):
-            self.set(x, y, c)
-
     def outline(self, c):
         """Every clear pixel that touches a drawn one becomes c."""
         edge = [(x, y) for y in range(self.h) for x in range(self.w) if self.px[y][x] is None
                 and any(self.get(x + i, y + j) not in (None, c) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
         for x, y in edge:
             self.px[y][x] = c
-        return self
-
-    def art(self, rows: Sequence[str], colors: dict, x=0, y=0):
-        """Pixels from rows of letters; `.` and space are clear."""
-        for j, row in enumerate(rows):
-            for i, ch in enumerate(row):
-                if ch in colors:
-                    self.set(x + i, y + j, colors[ch])
         return self
 
     def image(self) -> Image:
@@ -316,10 +297,7 @@ def wrap(text: str, chars: int, indent: int = 0) -> str:
 # ---------------------------------------------------------------------------
 def frame(d: Driver) -> Image:
     """What the program shows now: its whole 320x180 frame."""
-    rgb = bytes(d.app.frame().buf)
-    out = bytearray(b"\xff" * (W * H * 4))
-    out[0::4], out[1::4], out[2::4] = rgb[0::3], rgb[1::3], rgb[2::3]
-    return Image(W, H, bytes(out))
+    return surface_image(d.app.frame())
 
 
 def cut(img: Image, box) -> Image:
@@ -328,14 +306,6 @@ def cut(img: Image, box) -> Image:
     x0, y0, x1, y1 = max(0, x), max(0, y), min(img.w, x + w), min(img.h, y + h)
     rows = [img.data[4 * (j * img.w + x0):4 * (j * img.w + x1)] for j in range(y0, y1)]
     return Image(x1 - x0, y1 - y0, b"".join(rows))
-
-
-def top_box(d: Driver, grow: int = 0):
-    """The box of what the program has open in front (a picker, a dialog, a
-    help box), `grow` pixels more on every side."""
-    d.app.frame()
-    x, y, w, h = d.app.stack.top.box
-    return (x - grow, y - grow, w + 2 * grow, h + 2 * grow)
 
 
 # ---------------------------------------------------------------------------
@@ -695,15 +665,7 @@ def demo(without: Sequence[str] = (), slides: int = 1, sketch: bool = False, bg=
 def spot(d: Driver, name: str) -> Tuple[int, int]:
     """A pixel of the demo slide's object `name` that a click hits, as
     near its middle as there is one."""
-    obj = d.session.deck.slides[d.session.slide_no].find(DEMO_IDS[name])
-    x, y, w, h = obj.box()
-    cx, cy = x + w // 2, y + h // 2
-    for px, py in sorted(((px, py) for py in range(y, y + h) for px in range(x, x + w)),
-                         key=lambda q: (abs(q[0] - cx) + abs(q[1] - cy), q)):
-        hit = d.app.editor.hit(px, py)
-        if hit is not None and hit.id == obj.id:
-            return px, py
-    raise ValueError(f"no pixel of {name} can be clicked")
+    return d.pixel_on(d.session.deck.slides[d.session.slide_no].find(DEMO_IDS[name]))
 
 
 def shot(d: Driver, at: Tuple[int, int], words: str, key: str = "", transition: str = "dissolve") -> Page:
@@ -895,22 +857,14 @@ def fonts_() -> Page:
 
 
 # -- pixels -------------------------------------------------------------------------------
-def squiggle(x0: int, x1: int, base: int, amp: float, period: float, wobble: float = 0.0):
-    """A hand-drawn looking stroke: one sine plus a slower, smaller one."""
-    return [(x, int(round(base + amp * math.sin((x - x0) / period)
-                          + wobble * math.sin((x - x0) / (period * 2.7) + 1.3))))
-            for x in range(x0, x1 + 1, 2)]
-
-
 @slide
 def pencil() -> Page:
+    from tests.golden.scenarios import squiggle
     d = demo(without=("moon", "slime"))
     d.session.style = Style(ink=GOLD)
     d.session.tip = 2
     pts = squiggle(196, 290, 70, 8, 7.0, 2.0)
-    d.key("p", "+").down(*pts[0])
-    for q in pts[1:]:
-        d.move(*q)
+    d.key("p", "+").stroke(pts)
     p = shot(d, (190, 14), "THE PENCIL", "P", "blinds")
     p.note(196, 100, "*+ -*: the tip's size")
     p.note(196, 118, "Right button: erase")
@@ -964,10 +918,8 @@ def mirror_tiled() -> Page:
     d.wheel(112, 72, -1, 2)
     d.session.style = Style(ink=CORAL)
     view = d.app.editor.view
-    d.down(*view.pt(103, 70))
-    for q in ((104, 66), (106, 63), (109, 62), (111, 61)):
-        d.move(*view.pt(*q))
-    d.up(*view.pt(111, 61)).at(3000).move(300, 12)
+    d.stroke([view.pt(*q) for q in ((103, 70), (104, 66), (106, 63), (109, 62), (111, 61))], release=True)
+    d.at(3000).move(300, 12)
     p = shot(d, (180, 150), "MIRROR AND TILED")
     p.note(180, 128, "Hold *M*, press *H* or *V*")
     return p
@@ -995,7 +947,7 @@ def gifs_play() -> Page:
     d = demo()
     d.click(*spot(d, "slime")).move(196, 40)
     d.key("Alt+o", "i", "p", "p", "Right", "Right").leave()
-    p.piece(cut(frame(d), top_box(d)), 184, 56)
+    p.piece(cut(frame(d), d.box()), 184, 56)
     return p
 
 

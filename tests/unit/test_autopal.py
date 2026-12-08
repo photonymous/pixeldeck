@@ -17,6 +17,8 @@ from pixeldeck.editor.pickers.photo import auto_text
 from pixeldeck.pixels.palette import MAX_BITS, in_auto, palette, reduced
 from pixeldeck.pixels.surface import Image
 
+from tests.golden.scenarios import landscape
+
 pytestmark = pytest.mark.commit
 
 W_, H_ = 160, 90
@@ -103,7 +105,6 @@ def test_the_noise_is_measured_in_brightness_and_the_two_color_differences():
 
 
 def test_a_photograph_has_no_palette():
-    from tests.golden.scenarios import landscape
     rnd = random.Random(2)
     smooth = [(x * 255 // (W_ - 1), y * 255 // (H_ - 1), (x + y) % 256) for y in range(H_) for x in range(W_)]
     grain = [tuple(rnd.randrange(256) for _ in range(3)) for _ in range(W_ * H_)]
@@ -181,7 +182,6 @@ def test_every_pixel_of_a_large_picture_is_counted_and_a_small_dot_in_it_is_foun
 
 # -- the picture in its palette -------------------------------------------------------------------------
 def test_at_auto_a_picture_is_in_its_palette_or_without_one_as_at_16_bits_undithered():
-    from tests.golden.scenarios import landscape
     pixels = noisy(fields(MID), 3)
     got = at_auto(picture(pixels), False)
     assert len(colors_in(got)) == 6 and all(any(near(c, p) for p in MID) for c in colors_in(got))
@@ -279,7 +279,7 @@ def test_a_large_jpeg_of_pixel_art_comes_in_as_the_art_was_drawn():
     assert got.size == (320, 180) and len(colors_in(got)) == 16
     right = sum(near(got.data[i:i + 3], art.data[i:i + 3], 4) for i in range(0, len(art.data), 4))
     assert right >= 0.999 * 320 * 180
-    averaged = jpeg.read_fitted(out.getvalue(), (320, 180))
+    averaged = jpeg.read_cover(out.getvalue(), (320, 180))
     assert len(colors_in(averaged)) > 100                # as it came in before: blended at every edge
 
 
@@ -327,5 +327,4 @@ def test_small_lamps_on_a_panel_saved_as_a_jpeg_come_back_in_their_colors():
 
 
 def test_a_jpeg_of_a_photograph_has_no_palette_to_recover():
-    from tests.golden.scenarios import landscape
     assert jpeg.recovered(saved(landscape(), 85, whole=False), (320, 180)) is None

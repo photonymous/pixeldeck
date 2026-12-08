@@ -43,19 +43,11 @@ def drawing(size: int) -> Image:
     return img
 
 
-def enlarged(img: Image, k: int) -> Image:
-    rows = []
-    for y in range(img.h):
-        row = b"".join(img.data[4 * (img.w * y + x):4 * (img.w * y + x + 1)] * k for x in range(img.w))
-        rows.append(row * k)
-    return Image(img.w * k, img.h * k, b"".join(rows))
-
-
 def files() -> dict:
     """{file name: its bytes}, everything this writes."""
     pngs = {size: png.write_rgba(drawing(size), 9) for size in DRAWN}
     for size, (base, k) in ENLARGED.items():
-        pngs[size] = png.write_rgba(enlarged(drawing(base), k), 9)
+        pngs[size] = png.write_rgba(drawing(base).resize(base * k, base * k), 9)
     out = {f"pixeldeck-{size}.png": data for size, data in pngs.items()}
     entries, offset = [], 6 + 16 * len(ICO)
     for size in ICO:

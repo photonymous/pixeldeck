@@ -43,10 +43,6 @@ class FoldDrag(Drag):
         self.move(ed, x, y)
         ed.session.finish_preview()              # one undo step, if the line moved
 
-    def cancel(self, ed):
-        """Esc while a line is dragged: it goes back where it was."""
-        ed.session.cancel_preview()
-
     def aim(self, ed, cx, cy):
         return fold_aim(ed, self.axis, cx, cy)
 
