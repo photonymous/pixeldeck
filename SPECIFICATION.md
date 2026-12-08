@@ -770,17 +770,15 @@ keys, in Object > Order, and in every object's right-click menu.
   side without moving the mouse does nothing). A rotated polygon's points
   move where they are drawn, and the point it rotates about stays fixed,
   so the other points stay exactly where they are. With the pointer on a
-  point (its grabber showing), `Del` or `Backspace` removes that point as
+  point's handle, `Del` or `Backspace` removes that point as
   one undo step, and the two sides that met there are joined into one
   side; a closed polygon keeps at least three points and an open polygon
   at least two, and a side cannot be removed. With the pointer on a side,
   `+` (or `=`) adds a point on that side, on the side's pixel nearest the
   pointer, so the polygon looks exactly as it did and the pointer is on
-  the new point, ready to drag or remove it; this is one undo step. Points
-  are grabbed as follows: a point by its own pixel and the outline pixel
-  next to it along each of its sides; an end point, which has only one
-  side (a line's end or an open polygon's end), by its own pixel and the
-  two pixels next to it along that side, so three pixels in either case.
+  the new point, ready to drag or remove it; this is one undo step. A
+  point is grabbed by its handle. A line's end is grabbed by its own
+  pixel and the two pixels next to it along the line.
   A polygon's side is grabbed by the rest of its outline: on the outline
   itself, across the full width of a thick outline ((width - 1) / 2 on
   either side of its center line), and never off it; to aim more
@@ -792,8 +790,8 @@ keys, in Object > Order, and in every object's right-click menu.
   place, and the tag shows how far it has moved (`+4,-2`); `Shift`
   constrains the drag to one axis, as it does for a move. A line is
   grabbed by its two ends only; grabbing it anywhere else moves it, as
-  with every object. Each drag is one undo step. Over a point or a side,
-  the pointer is a grabber (below): the grabbed pixels are highlighted,
+  with every object. Each drag is one undo step. Over a side or a line's
+  end, the pointer is a grabber (below): the grabbed pixels are highlighted,
   black on a light outline and white on a dark one (judged by the object's
   outline color, not by what is on the screen, so a dashed outline makes
   no difference), with the opposite color around them; for a side, up to
@@ -1038,14 +1036,12 @@ because `Shift` at the click adds to the selection.
     be adjusted together. When the status readout shows, it says
     `DISTORT`.
     - Dragging a corner handle moves that corner alone. The tag by the
-      pointer shows the corner's position (`176,90`). The grab area of a
-      corner is the corner's own pixel and the adjacent outline pixel
-      along each of its two sides.
+      pointer shows the corner's position (`176,90`).
     - Dragging a side moves both of its corners together. The tag shows
       the distance moved (`+4,-2`). `Shift` constrains the drag to one
       axis. The grab area of a side is the rest of the twinkling outline.
-    - Over a corner or a side, the pointer is a grabber, as on a
-      polygon's points and sides. The grabbed pixels are white with a
+    - Over a side, the pointer is a grabber, as on a polygon's
+      sides. The grabbed pixels are white with a
       black border.
     - A drag anywhere else inside the picture moves the entire picture.
       A drag of the rotation handle rotates the picture (above). Distort
@@ -1275,7 +1271,7 @@ all would reach it.
 | Line | `L` | Drag from one end to the other. | |
 | Rectangle | `R` | Drag from one corner to the opposite corner. | `drag_rectangle` |
 | Circle | `I` | Drag from one corner of its bounding box to the opposite corner. | |
-| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point (anywhere on its slide pixel, or within 2 px of its middle) or a double-click, which adds no point. While the pointer is on the first point, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed; the first point's ring is drawn one size larger (5x5, still open in the middle); and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
+| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
 | Pencil | `P` | Draws freehand into a bitmap (below), and can also drag that bitmap's walls. While Select pixels has pixels selected, the Pencil draws only in those pixels (section 6, Drawing only in the selected pixels). It has a square tip of 1x1, 2x2, 3x3, 5x5, 7x7 or 9x9 px; `+` and `-` change the tip size, and the readout shows it, for example `PENCIL 5x5`. With the 1x1 tip, a stroke has no doubled corners (below). The 2x2 tip has no center pixel, so it covers the pixel under the pointer and the pixels above and to the left of it. `Ctrl`+click picks up a color (below). The pointer shows the tip itself, in the left button's color, inside a ring (section 15). | `pencil_stroke`, `menu_draw_pencil_tip`, `drawing_aids` |
 | Floodfill | `F` | Click in a bitmap to flood it with the drawing color (below); if Select pixels has pixels selected, the flood stays within them (section 6). It works only in bitmaps, and it is gray unless a bitmap or GIF is selected. The pointer shows four pixels around the pixel a click would fill (section 15). | `fill_flooded` |
 | Text | `T` | Click, and a block cursor blinks; then type. Click an existing text object to type in it, with the cursor placed on the character clicked. | `typing_text` |
@@ -5095,7 +5091,7 @@ pointer pixel follows the pixel under it (`pixeldeck/ui/pointers.py`).
 | Select pixels with `Shift` or `Ctrl` held (adding or removing, section 6) | The crosshair with a small sign one pixel beyond the end of its lower-right arm: a 3x3 `+` for `Shift`, a 3-pixel `-` for `Ctrl`. Drawn like the crosshair. |
 | Moving: over a box's heading, over an object that a drag with the Select tool would move (selected or not), over the pixels selected with Select pixels where a drag moves the selection or its pixels, and while dragging any of these | The crosshair with an arrowhead on each arm: four thin arrows, 11x11, extending from a clear 3x3 middle, each with a 3-pixel shaft and a 3-pixel head, indicating that a drag moves what is under the pointer. Drawn like the crosshair. |
 | Resizing: over the twinkling outline where it grabs a wall or a corner (section 5.4), and while dragging it | A grabber, drawn on the twinkling outline of the grabbed box rather than at the pointer: a bar 15 pixels long along the wall, centered on the pointer's position along it, or, at a corner, the corner's two arms, each 9 pixels long. It is white with a black border, or black with a white border where most of what it lies on is light. Plain white and black, not blended, like the rotation handle. |
-| Over a point or side of the selected polygon, or an end of the selected line, and while dragging it (section 5.4) | A grabber on the outline: the grabbed slide pixels drawn white (when zoomed, the entire block each one covers), with a black border around them. For a side, up to 15 of its pixels are lit, centered under the pointer. |
+| Over a side of the selected polygon, or an end of the selected line, and while dragging it (section 5.4) | A grabber on the outline: the grabbed slide pixels drawn white (when zoomed, the entire block each one covers), with a black border around them. For a side, up to 15 of its pixels are lit, centered under the pointer. |
 | Over a mirror line where it can be grabbed, and while dragging it (section 6) | A grabber across the line on the twinkling outline, at the end nearer the pointer: a white bar 8 pixels long (9 across a dotted line), with a black border around it. |
 | Rotating: over the rotation handle, and while rotating | A curved line with an arrowhead at each end, 11x6: a half circle arched over the hot spot, so that it arches around the handle, whose clear middle shows through. Each end is a 3-pixel arrowhead pointing down. Drawn like the crosshair. |
 | Pencil | The tip itself, a square of its actual size and in its actual place (the 2x2 tip extends above and to the left of the pixel under the pointer), in the left button's color (always that color, whichever button was used last), inside a one-pixel ring that leaves out the corners, colored like the crosshair's lines. When zoomed, the ring stays one screen pixel thin. A fully transparent color (the eraser) is shown as a small light and dark gray checkerboard in the tip, so the tip never disappears. `X` (Tools > Swap colors) updates it immediately. |

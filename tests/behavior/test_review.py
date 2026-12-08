@@ -1090,14 +1090,18 @@ def test_c13_a_click_on_the_first_point_closes_the_polygon():
     assert not d.app.editor.tool.busy
 
 
-def test_c13_zoomed_far_in_a_click_anywhere_on_the_first_pixel_closes_it():
-    """At 8x a slide pixel is 8 canvas pixels: its corner is beyond the
-    2-pixel reach of its middle, and closes all the same."""
+def test_c13_zoomed_far_in_only_the_first_points_handle_closes_it():
+    """At 8x a slide pixel is 8 canvas pixels. The corner of the first slide
+    pixel is outside the 3x3 handle at its middle, so the pointer there does
+    not close the polygon. The handle does."""
     d = Driver().key("g")
     d.app.editor.view.zoom_at(0, 0, 8)
     d.at(0).click(80, 80).at(1000).click(160, 80).at(2000).click(120, 140)
-    first = d.app.editor.tool.points[0]
-    d.at(3000).click(80, 80)                         # the corner of the first slide pixel
+    tool = d.app.editor.tool
+    first = tool.points[0]
+    d.move(80, 80)                                   # the corner of the first slide pixel
+    assert not tool.closing
+    d.at(3000).click(83, 85)                         # on the handle's ring
     poly = d.session.slide.objects[0]
     assert poly.closed and len(poly.points) == 3 and poly.points[0] == first
     assert not d.app.editor.tool.busy
@@ -1109,9 +1113,11 @@ def test_c13_on_the_first_point_it_shows_that_a_click_closes():
     d.move(30, 30)
     assert not tool.closing and d.app.editor.status.hint()[0] == ("Enter", "close")
     away = d.app.frame()
-    d.move(51, 49)                                   # within reach of the first point
+    d.move(52, 50)                                   # the first point's keyline
+    assert not tool.closing
+    d.move(51, 49)                                   # the first point's handle
     assert tool.closing and d.app.editor.status.hint()[0] == ("Click", "close")
-    assert d.app.frame().to_bytes() != away.to_bytes()   # the side goes to the first point, which is marked larger
+    assert d.app.frame().to_bytes() != away.to_bytes()   # the side goes to the first point
     d.move(30, 30)
     assert not tool.closing
 

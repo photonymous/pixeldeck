@@ -139,6 +139,20 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     assert not d.session.selection
 
 
+def test_a_corner_handle_and_the_rotation_handle_grab_on_their_3x3_rings_and_never_on_their_keylines():
+    d = distorting()
+    ed = d.app.editor
+    ring = [(i, j) for j in (-1, 0, 1) for i in (-1, 0, 1)]
+    x, y = TL
+    assert {ed.pointer(x + i, y + j) for i, j in ring} == {"point"}
+    assert ed.pointer(x - 2, y - 2) == "arrow" and ed.pointer(x + 2, y + 2) == "move"     # the keyline
+    hx, hy = outline_of(sel(d), ed.view).handle_at()
+    assert {ed.pointer(hx + i, hy + j) for i, j in ring} == {"rotate"}
+    assert "rotate" not in {ed.pointer(hx + i, hy + j) for i, j in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2))}
+    d.drag((x - 1, y - 1), (x - 11, y - 1))          # from the ring's corner pixel
+    assert corners(d)[0] == (x - 10, y)
+
+
 def test_another_tool_another_selection_and_the_50_percent_view_end_distort():
     other = replace(bitmap(), id=8, x=10, y=10, w=20, h=20)
     d = distorting(bitmap(), other)

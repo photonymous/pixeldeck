@@ -871,8 +871,9 @@ def distorted_slime() -> Driver:
 @golden("distort")
 def _():
     # Distort on, with the pointer on the top-right corner: a ring on each
-    # corner, the twinkling outline from corner to corner, the corner's
-    # grabber, the rotation handle, and `Esc:done` in the hint line.
+    # corner, the twinkling outline from corner to corner, the crosshair
+    # around the corner's handle, the rotation handle, and `Esc:done` in the
+    # hint line.
     d = distorted_slime()
     d.at(GIF_TIME)
     return d.move(176, 90)

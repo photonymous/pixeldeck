@@ -204,8 +204,8 @@ class GrabsSelected(DragsWalls):
     def grab_part_at(self, ed, cx: int, cy: int) -> Optional[Part]:
         """The part of the one selected object at canvas pixel (cx, cy)
         that a press takes hold of: its walls (by their outline), a line's
-        ends, or a polygon's points and sides once it is gone into; else
-        None."""
+        ends, or a polygon's points (by their handles) and sides once it is
+        gone into; else None."""
         objs = ed.session.selected()
         if len(objs) != 1:
             return None
@@ -215,8 +215,15 @@ class GrabsSelected(DragsWalls):
         obj = objs[0]
         if (obj.EDITS_POINTS or obj.DISTORTS) and self.editing_points(ed) is not obj:
             return None                # a polygon not gone into, a picture without Distort on
-        got = points.part_at(obj, *ed.view.to_slide(cx, cy))
-        return Part(*got) if got else None
+        if self.editing_points(ed) is not obj:     # a line: its ends have no handles
+            got = points.part_at(obj, *ed.view.to_slide(cx, cy))
+            return Part(*got) if got else None
+        centers = [ed.view.pt(*p) for p in obj.vertices()[0]]
+        on = [i for i, (x, y) in enumerate(centers) if marks.on_handle(cx, cy, x, y)]
+        if on:
+            return Part("point", min(on, key=lambda i: max(abs(cx - centers[i][0]), abs(cy - centers[i][1]))))
+        n = points.side_at(obj, *ed.view.to_slide(cx, cy))
+        return Part("side", n) if n is not None else None
 
     def grab_down(self, ed, part: Part, x: int, y: int) -> None:
         """A press on `part` at slide pixel (x, y): its drag starts."""
@@ -238,11 +245,13 @@ class GrabsSelected(DragsWalls):
 
     def grab_aim(self, ed, part: Part, cx: int, cy: int) -> Aim:
         """The pointer over `part`, or dragging it, at canvas (cx, cy): a
-        grabber lying on the ants, or on the point or side, lit."""
+        grabber lying on the ants, or on a side or a line's end, lit."""
         if part.kind == "resize":
             return self.walls_aim(ed, part.which, cx, cy)
         objs = ed.session.selected()
-        lit = points.lit(objs[0], part, *ed.view.to_slide(cx, cy)) if len(objs) == 1 else None
+        if len(objs) != 1 or (part.kind == "point" and self.editing_points(ed) is objs[0]):
+            return Aim(part.kind)          # a point with a handle: the handle stays as it is
+        lit = points.lit(objs[0], part, *ed.view.to_slide(cx, cy))
         if not lit:
             return Aim(part.kind)
         view, color = ed.view, outline_color(objs[0])

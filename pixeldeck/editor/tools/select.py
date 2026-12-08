@@ -33,8 +33,6 @@ from .base import Tool
 from .drag import Drag
 from .grab import GrabsSelected, Part
 
-HANDLE_REACH = 2          # the rotation handle can be grabbed this far from its center
-
 
 class SelectDrag(Drag):
     """A drag of the Select tool's own, from slide pixel `start`: what is
@@ -240,8 +238,7 @@ class SelectTool(GrabsSelected, Tool):
         objs = ed.session.selected()
         if len(objs) != 1 or ed.view.half:       # the 50% view is for arranging: nothing is resized or rotated there
             return None
-        tx, ty = outline_of(objs[0], ed.view).handle_at()
-        if abs(x - tx) <= HANDLE_REACH and abs(y - ty) <= HANDLE_REACH:
+        if marks.on_handle(x, y, *outline_of(objs[0], ed.view).handle_at()):
             return Part("rotate")
         return self.grab_part_at(ed, x, y)       # a picture being distorted: its corners and sides, no walls
 

@@ -1,7 +1,6 @@
 """Polygon: click each point; the next side follows the mouse. Enter closes
 it, and so does a click on the first point or a double-click; with the
-pointer on the first point, the side being placed goes to it and that point
-is marked larger, so it shows that a click there closes; Shift+Enter
+pointer on the first point, the side being placed goes to it; Shift+Enter
 ends it open, as a line of several segments; Esc cancels it. Each point is
 a step of its own: Ctrl+Z (or Backspace) takes the last one back, Ctrl+Y
 puts it back, and with no points left Ctrl+Z undoes in the deck as ever.
@@ -33,9 +32,6 @@ from .. import marks, points
 from ..aim import Aim
 from .base import Tool
 from .grab import GrabsSelected
-
-FIRST_REACH = 2           # a click this near the middle of the first point (canvas pixels), or
-                          # anywhere on its slide pixel however far in it is zoomed, closes the polygon
 
 
 class PolygonTool(GrabsSelected, Tool):
@@ -93,8 +89,8 @@ class PolygonTool(GrabsSelected, Tool):
         return super().grab_part_at(ed, cx, cy)
 
     def point_under(self, ed):
-        """The index of the point of the polygon gone into that the pointer
-        is on (its grabber showing), or None."""
+        """The index of the point of the polygon gone into whose handle the
+        pointer is on, or None."""
         part = self.grab_part_at(ed, *ed.canvas_at)
         return part.which if part is not None and part.kind == "point" else None
 
@@ -144,24 +140,17 @@ class PolygonTool(GrabsSelected, Tool):
         self.editing = None                # a click anywhere else ends it, and starts a polygon
         self.click(ed, x, y)
 
-    def on_first(self, ed, x, y) -> bool:
-        """Whether the pointer, at slide pixel (x, y), is on the first point
-        of a polygon that can be closed (two points or more): on its slide
-        pixel, or within FIRST_REACH canvas pixels of its middle."""
-        if len(self.points) < 2:
-            return False
-        if (x, y) == self.points[0]:
-            return True
-        cx, cy = ed.canvas_at
-        fx, fy = ed.view.pt(*self.points[0])
-        return abs(cx - fx) <= FIRST_REACH and abs(cy - fy) <= FIRST_REACH
+    def on_first(self, ed) -> bool:
+        """Whether the pointer is on the handle of the first point of a
+        polygon that can be closed (two points or more)."""
+        return len(self.points) >= 2 and marks.on_handle(*ed.canvas_at, *ed.view.pt(*self.points[0]))
 
     def click(self, ed, x, y):
         again = self.clicks.count(None, ed.app.now, ed.canvas_at, most=None) > 1
         if len(self.points) >= 2:
             # A second click in the same place, or a click on the first
             # point, closes it without adding a point.
-            on_first = self.on_first(ed, x, y)
+            on_first = self.on_first(ed)
             if on_first or again:
                 self.finish(ed)
                 return
@@ -179,7 +168,7 @@ class PolygonTool(GrabsSelected, Tool):
             super().move(ed, x, y)
             return
         self.mouse = self.place(ed, x, y)
-        self.closing = self.on_first(ed, x, y)
+        self.closing = self.on_first(ed)
 
     def first_key(self, ed, ev):
         if not self.points and self.editing_points(ed) is not None and self.drag is None \
@@ -271,11 +260,8 @@ class PolygonTool(GrabsSelected, Tool):
                 marks.handle(c, *ed.view.pt(px, py))
         if self.drag is not None:
             return self.tag(ed, c)
-        for n, (px, py) in enumerate(self.points):
-            if n == 0 and self.closing and len(self.points) >= 2:
-                marks.closing_handle(c, *ed.view.pt(px, py))
-            else:
-                marks.handle(c, *ed.view.pt(px, py))
+        for px, py in self.points:
+            marks.handle(c, *ed.view.pt(px, py))
 
     def hover(self, ed, x, y):
         if self.points:

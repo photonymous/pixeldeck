@@ -340,12 +340,11 @@ def test_a_point_of_a_polygon_gone_into_is_grabbed_and_dragged_alone():
     assert ed.pointer(290, 52) == "move"                           # the object: its points are a level in
     d.key("Enter")
     assert d.session.tool == "polygon" and ed.tool.editing_points(ed) is not None
-    assert ed.pointer(290, 52) == "point" and ed.pointer(291, 52) == "point"   # the point and its neighbor
-    d.move(290, 52)
-    f = d.app.frame()
-    ink = T.BLACK if light(star.style.ink) else T.WHITE            # against the outline it lies on
-    assert f.get(290, 52) == ink and f.get(291, 52) == ink         # lit as a grabber
-    assert f.get(290, 53) == (T.WHITE if ink == T.BLACK else T.BLACK)   # the other round it
+    ring = [(290 + i, 52 + j) for j in (-1, 0, 1) for i in (-1, 0, 1)]
+    assert {ed.pointer(*p) for p in ring} == {"point"}              # its 3x3 handle
+    away = d.move(250, 100).app.frame()
+    on = d.move(290, 52).app.frame()
+    assert [on.get(*p) for p in ring] == [away.get(*p) for p in ring]   # the handle stays as it is
     d.drag((290, 52), (293, 50))
     moved = d.obj("star")
     assert moved.points[1] == (293, 50)

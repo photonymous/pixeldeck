@@ -261,18 +261,16 @@ def faint_mark(c: Surface, box: Box) -> Box:
 
 def handle(c: Surface, x: int, y: int) -> None:
     """A 3x3 white ring in a black keyline; the center stays open (a
-    polygon's corners while it is drawn)."""
+    polygon's points, a distorted picture's corners)."""
     c.frame(x - 2, y - 2, 5, 5, T.BLACK)
     c.frame(x - 1, y - 1, 3, 3, T.WHITE)
 
 
-def closing_handle(c: Surface, x: int, y: int) -> None:
-    """A polygon's first corner while the pointer is on it and a click
-    closes it: a 5x5 white ring in a black keyline, a size larger than
-    `handle`, the center still open."""
-    c.frame(x - 3, y - 3, 7, 7, T.BLACK)
-    c.frame(x - 2, y - 2, 5, 5, T.WHITE)
-    c.frame(x - 1, y - 1, 3, 3, T.BLACK)
+def on_handle(px: int, py: int, x: int, y: int) -> bool:
+    """Is canvas pixel (px, py) on the handle centered on canvas pixel
+    (x, y)? A press on the 3x3 white ring or its open center grabs the
+    handle, at every zoom. The black keyline never grabs."""
+    return abs(px - x) <= 1 and abs(py - y) <= 1
 
 
 # -- grabbing the ants -------------------------------------------------------------------------

@@ -1,11 +1,13 @@
 """The points of a selected polygon or line, and a polygon's sides, grabbed
 with the Select tool (specification, section 5.4).
 
-A point is grabbed by its own pixel and the outline pixel next to it along
-each side, a side by the rest of its outline: on the outline itself (a thick
-one across its whole width), and nowhere off it; to aim finer, zoom in.
-A point wins
-over a side, and the nearer one over another. Dragged, a point moves alone;
+A point that has a handle (a polygon gone into, a distorted picture's
+corner) is grabbed by its 3x3 handle (`marks.on_handle`, tools/grab.py), and
+a side by the rest of its outline. A line's end has no handle, and is
+grabbed by its own pixel and the two outline pixels next to it.
+A side is grabbed on the outline itself (a thick one across its whole
+width), and nowhere off it; to aim finer, zoom in. A point wins over a
+side, and the nearer one over another. Dragged, a point moves alone;
 a side follows the pointer, both its points moved alike, every other point
 staying put. A line is a
 polygon of two points and one side, and grabbing its side moves the line,
@@ -80,7 +82,8 @@ def _apart(p: Point, q: Point) -> int:
 
 
 def part_at(obj, x: int, y: int) -> Optional[Tuple[str, int]]:
-    """("point", i) or ("side", i) grabbed at slide pixel (x, y), or None."""
+    """("point", i) or ("side", i) grabbed at slide pixel (x, y), or None:
+    for a line, whose ends have no handles."""
     got = points_of(obj)
     if got is None:
         return None
@@ -93,9 +96,19 @@ def part_at(obj, x: int, y: int) -> Optional[Tuple[str, int]]:
             best = (d, i)
     if best is not None:
         return "point", best[1]
+    taken = set().union(*(point_pixels(pts, closed, i) for i in range(len(pts))))
+    n = side_at(obj, x, y, taken)
+    return ("side", n) if n is not None else None
+
+
+def side_at(obj, x: int, y: int, taken: Set[Point] = frozenset()) -> Optional[int]:
+    """The side grabbed at slide pixel (x, y), by its outline except the
+    pixels in `taken`, or None."""
     if not obj.GRABS_SIDES:
         return None
-    taken = set().union(*(point_pixels(pts, closed, i) for i in range(len(pts))))
+    pts, closed = points_of(obj)
+    reach = _reach(obj)
+    best = None
     for n, (a, b) in enumerate(_sides(pts, closed)):
         rest = [p for p in _path(pts[a], pts[b]) if p not in taken]
         if not rest:
@@ -103,7 +116,7 @@ def part_at(obj, x: int, y: int) -> Optional[Tuple[str, int]]:
         d = min(_apart((x, y), p) for p in rest)
         if d <= reach and (best is None or d < best[0]):
             best = (d, n)
-    return ("side", best[1]) if best is not None else None
+    return best[1] if best is not None else None
 
 
 def moved_point(obj, i: int, dx: int, dy: int):
