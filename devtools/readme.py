@@ -115,7 +115,7 @@ def scribble() -> Canvas:
 
 
 def shapes_slide() -> Page:
-    p = Page("Draw lines and shapes", BLACK, title_color=T.GOLD)
+    p = Page("Draw lines and shapes", BLACK, title_at=(8, 4), title_color=T.GOLD)     # higher, for the tall Tools menu
     # shapes with a solid fill, a dithered fill and a pattern fill
     p.rect(152, 30, 40, 30, T.CREAM, T.CORAL, T.PLUM, "d8", 2)
     p.oval(199, 29, 32, 32, T.ICE, T.SKY, T.VIOLET, "diag", 1)
@@ -125,18 +125,18 @@ def shapes_slide() -> Page:
            T.PEACH, T.GOLD)
     p.poly([(282, 60), (298, 30), (314, 60)], T.ROSE, T.PLUM, None, "solid", 2)
     # lines: an arrow, dashes and three widths
-    p.line(152, 104, 186, 72, T.CREAM, 1, end=True)
-    p.line(196, 72, 238, 72, T.PEACH, 1, dash=(3, 2))
-    p.line(196, 80, 238, 80, T.ICE, 1, dash=(1, 1))
-    p.line(196, 88, 238, 88, T.GOLD, 2)
-    p.line(196, 97, 238, 97, GREEN, 3)
-    p.line(196, 104, 238, 104, T.ROSE, 1, start=True, end=True)
-    p.bitmap(scribble(), 250, 70)
-    # the Tools menu and the Dither box, captured from the program
+    p.line(152, 98, 186, 66, T.CREAM, 1, end=True)
+    p.line(196, 66, 238, 66, T.PEACH, 1, dash=(3, 2))
+    p.line(196, 74, 238, 74, T.ICE, 1, dash=(1, 1))
+    p.line(196, 82, 238, 82, T.GOLD, 2)
+    p.line(196, 91, 238, 91, GREEN, 3)
+    p.line(196, 98, 238, 98, T.ROSE, 1, start=True, end=True)
+    p.bitmap(scribble(), 250, 64)
+    # the Tools menu and the Dither box, captured from the program, each 2 pixels above the bottom
     img, box = capture(p, lambda d: d.move(160, 90).key("Alt+t"), Bitmap)
-    p.piece(cut(img, box), 6, 28, shadow=False)
+    p.piece(cut(img, box), 6, H - 2 - box[3], shadow=False)
     img, box = capture(p, lambda d: d.move(160, 90).key("Alt+o", "n", "d"), Rect)
-    p.piece(cut(img, box), W - 6 - box[2], 112, shadow=False)
+    p.piece(cut(img, box), W - 6 - box[2], H - 2 - box[3], shadow=False)
     return p
 
 

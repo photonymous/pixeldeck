@@ -22,7 +22,8 @@ size, color and place by themselves:
      slide's background image; a robot drawn with the pencil, zoomed in,
      one half mirrored into the other, flooded with color, given a second
      frame (so it is a GIF, and blinks), its teal replaced in both frames,
-     enlarged by whole pixels and slowed in the GIF playback box
+     enlarged by whole pixels, and slowed and set to start on a click
+     in the GIF playback box
 then a transition for each, presenting (and the card of its keys), saving,
 and the deck as a web page.
 
@@ -32,9 +33,9 @@ color, Duplicate and Flip, a selection box and a group, the Line box,
 text scaled while it is typed, the wheel's zoom, Tiled and a tile as a
 background, Export selection as image, Mirror, the Floodfill tool, taking a
 color with Ctrl+click, Search help, a bitmap becoming a GIF, frame times,
-Replace color, whole-number resizing, the GIF playback box, the character
-map, the slide list's transitions, the card of present mode's keys, and
-Export as HTML.
+Replace color, whole-number resizing, the GIF playback box, a GIF that
+starts on a click, the character map, the slide list's transitions, the
+card of present mode's keys, and Export as HTML.
 
 Three things are timed to the movie's own length, and want another look
 if it gets much longer or shorter: the meeting is nine minutes away when
@@ -83,9 +84,18 @@ def go(sink) -> Recorder:
     return Recorder(STORY["d"], sink)
 
 
-def hex_color(t: Recorder, code: str, oks: int = 2) -> Recorder:
+def hex_color(t: Recorder, code: str, oks: int = 2, first: bool = False) -> Recorder:
     """In a color chooser that is open: # and the code, then Enter to end
-    the code and Enter (`oks` in all) to close the chooser and what opened it."""
+    the code and Enter (`oks` in all) to close the chooser and what opened it.
+    `first`: in the chooser of the two drawing colors, a click on the
+    foreground's square first if the background color is selected (the
+    chooser selects the color that was selected last)."""
+    chooser = t.d.app.stack.layers[-1]
+    if first and chooser.which != 0:
+        x0, y0, w, h = chooser.box
+        front = [(x, y) for y in range(y0, y0 + h) for x in range(x0, x0 + w) if chooser.sample_part(x, y) == 0]
+        xs, ys = sorted(x for x, _ in front), sorted(y for _, y in front)
+        t.glide(xs[len(xs) // 2], ys[len(ys) // 2], 500).click().beat(0.5)
     t.key("#").wait(220).type(code, cps=10).beat(0.6)
     return t.key(*["Enter"] * oks, gap=320)
 
@@ -180,9 +190,9 @@ def sky(sink):
     t.key("c").beat()
     t.note("sky.hex")
     hex_color(t, NIGHT).beat(2)
-    t.key("2").beat(0.5).key("c").beat(0.5)
+    t.key("Down").beat(0.5).key("c").beat(0.5)            # stop 2
     hex_color(t, GLOW).beat(2.5)
-    t.key("1").beat(0.4).key("a").beat(0.4).key("c").beat(0.4)
+    t.key("Up").beat(0.4).key("a").beat(0.4).key("c").beat(0.4)     # a stop after stop 1
     t.note("sky.more")
     hex_color(t, INDIGO).beat(0.5)
     t.key("a").beat(0.4).key("c").beat(0.4)
@@ -205,7 +215,7 @@ def title(sink):
     t.glide(*on(t, words), 700).right_click().beat()
     t.choose("Text style...").beat()
     t.key("f").beat(1.5)
-    t.key("8").beat(0.7)
+    t.key("9").beat(0.7)
     t.say("title.font")
     t.key("Enter").beat(0.6)
     t.note("title.big", at=(154, 44))
@@ -229,6 +239,7 @@ def moon(sink):
     t.type("P", cps=4).beat(0.6).key("Enter").beat()
     t.type("m", cps=4).beat(2.5).key("Enter").beat(2.5)
     t.key("b").beat(0.5).key("Space").beat()
+    t.key("8").beat()                               # 8 bits: 256 grays, to step down from
     t.note("moon.bits")
     for _ in range(7):
         t.key("-").wait(520)
@@ -290,7 +301,7 @@ def hills(sink):
     t.key("[").beat(1.5).pause("hills.ranges")
     t.key("Esc").glide(170, 60, 700).beat(1.5)
     t.key("p").beat(0.5).key("c").beat()
-    hex_color(t, STAR).beat(0.5)
+    hex_color(t, STAR, first=True).beat(0.5)
     t.note("hills.stars", at="bl")
     for p in STARS:
         t.glide(*p, 280).click().wait(80)
@@ -316,7 +327,12 @@ def chart(sink):
     t.key("r").beat(0.4)
     x0, y0, x1, y1 = BARS[0]
     t.drag((x0, y0), (x1, y1), 1000).beat(0.6)
-    fill_color(t, ((x0 + x1) // 2, (y0 + y1) // 2), GOLD).beat(0.5)
+    middle = ((x0 + x1) // 2, (y0 + y1) // 2)
+    fill_color(t, middle, GOLD).beat(0.5)
+    t.right_click(*middle).beat(0.5)                # the mountains' dither came along: solid instead
+    t.choose("Interior").beat(0.4)
+    t.choose("Dither...", across=True).beat(0.8)
+    t.key("1").beat(0.5).key("Enter").beat(0.5)
     t.note("chart.q1", at="tr")
     t.beat(2.5)
     t.key("r").beat(0.4)                            # the Rectangle tool returns to Select after each rectangle
@@ -329,6 +345,8 @@ def chart(sink):
     t.drag((x0, y0), (x1, y1), 900)
     t.note("chart.q3", at="tr")
     t.beat(4)
+    t.key("Esc").beat(0.3).key("c").beat(0.8)       # the labels in the title's cream, not the mountains' purple
+    hex_color(t, CREAM, first=True).beat(0.4)
     t.key("t").beat(0.3)                            # their labels, under them
     for n, (label, bar) in enumerate(zip(LABELS, BARS)):
         t.glide(bar[0] + 6, bar[1] + 4, 500).click().beat(0.3)
@@ -352,7 +370,8 @@ def chart(sink):
     t.right_click(151, 58).beat(0.6)
     t.choose("Line...").beat()
     t.note("chart.arrow")
-    t.key("3").beat(0.7).key("Down", "Down", gap=350).beat(0.4).key("Right").beat(1.2)
+    t.key("Right", "Right", gap=350).beat(0.7)       # width 3
+    t.key("Down", "Down", gap=350).beat(0.4).key("Right").beat(1.2)
     t.key("Enter").beat(2.5).pause("chart.arrowed")
     t.key("t").glide(8, 165, 800).click().beat(0.4)
     t.type(SMALL_PRINT[:5], cps=6).beat(0.6)
@@ -436,7 +455,7 @@ def grid(sink):
     t.note("robot.zoom")
     wheel(t, -(ZOOM - 1)).beat(2.5)
     t.key("c").beat(0.8)
-    hex_color(t, GRID_INK).beat(0.5)
+    hex_color(t, GRID_INK, first=True).beat(0.5)
     t.note("grid.plan", at="bl")
     pen(t, [(0, 0), (0, 15), (15, 15)], ms=70, of=TILE).beat(2)     # down its left side and along its foot
     tiled(t).beat(2).pause("grid.tiled")            # it shows repeated all round itself
@@ -445,7 +464,7 @@ def grid(sink):
     dab(t, 0, 15, of=TILE).beat(2.5)                # one dot on its corner is a dot on all four
     t.key("-", "-").beat(0.4)
     t.key("f").beat(0.5).key("c").beat(0.8)
-    hex_color(t, GRID_PAPER).beat(0.4)
+    hex_color(t, GRID_PAPER, first=True).beat(0.4)
     dab(t, 8, 7, of=TILE).beat(2)
     t.key("Alt+f").beat(0.7)
     t.choose("Export").beat(0.5)
@@ -471,7 +490,7 @@ def robot(sink):
     t.glide(114, 61, 700).beat(0.4)
     wheel(t, -(ZOOM - 1)).beat()
     t.key("c").beat(0.8)
-    hex_color(t, STAR).beat(0.5)
+    hex_color(t, STAR, first=True).beat(0.5)
     pen(t, HEAD).beat(0.6)
     t.key("+", "+").beat(0.5)                       # a 3x3 tip: one click makes one eye
     dab(t, 4, 7).beat(0.3)
@@ -496,11 +515,11 @@ def robot(sink):
     pen(t, [(0, 7), (0, 8)]).beat(0.2)              # ears
     pen(t, [(5, 10), (7, 10)]).beat(2.5)            # a mouth
     t.key("f").beat(0.5).key("c").beat(0.8)
-    hex_color(t, TEAL).beat(0.4)
+    hex_color(t, TEAL, first=True).beat(0.4)
     dab(t, 3, 5).beat(0.5)
     t.note("robot.fill", at="bl")
     t.key("c").beat(0.8)
-    hex_color(t, GOLD).beat(0.4)
+    hex_color(t, GOLD, first=True).beat(0.4)
     dab(t, 4, 7).beat(0.3)
     dab(t, 7, -1).beat(3).pause("robot.colored")
     t.key("Alt+o").beat(0.7)
@@ -552,6 +571,8 @@ def robot(sink):
     t.key("Left").beat(0.8)                         # Loop again
     t.key("-").beat(1.2)                            # and half the speed
     t.say("robot.slow", more=1500)
+    t.key("t").beat(0.5).key("Right").beat(1.2)     # Start: Click 1, in present mode
+    t.say("robot.cue")
     t.key("Enter").beat(0.8)
     t.key("Esc").beat(0.3)
     t.right_click(40, 100).beat(0.6)
@@ -576,8 +597,8 @@ def show(sink):
     t = go(sink)
     t.key("Tab").beat(1.5)
     t.say("show.list")
-    t.key("Home").beat(0.6).key("t").beat().key("p").beat()      # slide 1 leaves by Push
-    t.key("Down").beat(0.5).key("t").beat().key("b").beat(1.5)   # slide 2 by Blinds
+    t.key("Home").beat(0.6).key("n").beat().key("p").beat()      # slide 1 leaves by Push (N: Transition)
+    t.key("Down").beat(0.5).key("n").beat().key("b").beat(1.5)   # slide 2 by Blinds
     t.pause("show.transitions")
     t.key("Esc").beat(0.5)
     t.key("F5").beat(2.5)
@@ -587,7 +608,8 @@ def show(sink):
     t.key("?").beat()
     t.key("Right").beat(2.5)
     t.say("show.chart", at=(4, 36))           # clear of the bars, their labels and the small print
-    t.key("Right").beat(2.5)
+    t.key("Right").beat(2.5)                        # the robot waits on his first frame
+    t.key("Right").beat(1.5)                        # his cue: he starts blinking
     t.say("show.robot", at=UNDER, more=2500)
     t.beat()
 

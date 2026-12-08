@@ -947,7 +947,7 @@ def gifs_play() -> Page:
     d = demo()
     d.click(*spot(d, "slime")).move(196, 40)
     d.key("Alt+o", "i", "p", "p", "Right", "Right").leave()
-    p.piece(cut(frame(d), d.box()), 184, 56)
+    p.piece(cut(frame(d), d.box()), 176, 56)
     return p
 
 

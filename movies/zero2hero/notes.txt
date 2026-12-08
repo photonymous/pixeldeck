@@ -134,7 +134,7 @@ for default font.
 
 == title.font
 # On screen: a right-click on the title, Text style...; F opened the font
-# list over the box, and 8 picked Arcade 7x7, which the title now is.
+# list over the box, and 9 picked Arcade 7x7, which the title now is.
 Arcade 7x7. I wonder
 if the "GAME OVER"
 vibe is too on-the-nose.
@@ -155,14 +155,14 @@ geometry.
 == moon.import
 # On screen: Ctrl+I opens SELECT IMAGE OR GIF FILE; P jumps to Pictures/, Enter opens
 # it; m jumps to moon.jpg, previewed beside the list; Enter imports it. It
-# lands on the slide, 150 pixels across, with the JPEG COLORS box by it.
+# lands on the slide, 150 pixels across, with the PICTURE box by it.
 Ctrl+I. My moon
 drawing. Proof that
 I accomplished something
 this quarter.
 
 == moon.bits
-# On screen: in the JPEG COLORS box, B&W is ticked, and - steps the
+# On screen: in the PICTURE box, B&W is checked, 8 sets 8 bits, and - steps the
 # colors down from 8 bits to 1: the moon in 256 grays, 128, 64 ... 4, 2.
 256 grays. 16. 4. *Two.*
 The budget option. I'm
@@ -265,7 +265,8 @@ It learns faster than I do.
 
 == chart.q1
 # On screen: R, the Rectangle tool, and a tall bar dragged out; a
-# right-click on it, Interior, Color..., FFD447: gold.
+# right-click on it, Interior, Color..., FFD447: gold; Interior, Dither...,
+# 1 makes it solid.
 Q1. A good quarter.
 
 == chart.q2
@@ -278,7 +279,8 @@ Q2. A learning quarter.
 Q3. A quarter.
 
 == chart.labels
-# On screen: T, a click under the first bar, Q1 typed: it comes out at
+# On screen: C sets the drawing color to cream; T, a click under the
+# first bar, Q1 typed: it comes out at
 # the title's size, and Ctrl+Shift+arrows take it one size down. A click
 # under each of the others: Q2, Q3.
 Label everything.
@@ -314,7 +316,7 @@ fraud. That's a reorg.
 
 == chart.arrow
 # On screen: L, the Line tool, a line dragged up across the bars; a
-# right-click on it, Line...: the LINE box; 3 makes it 3 pixels wide, and
+# right-click on it, Line...: the LINE box; Right twice makes it 3 pixels wide, and
 # in its Arrows row an arrowhead is put on its end.
 And an arrow, for the
 executives. They like
@@ -474,7 +476,7 @@ No blur. He has standards.
 
 == robot.once
 # On screen: a right-click on the robot, Image, GIF playback...: the GIF
-# PLAYBACK box: Play (Loop, Once, Ping-pong), Speed, Hold. Once is
+# PLAYBACK box: Play (Loop, Once, Ping-pong), Speed, Hold, Start. Once is
 # chosen: he shuts his eyes and plays no more.
 Play once: he shuts his
 eyes and that's that.
@@ -487,6 +489,13 @@ Half speed. A slow blink
 means trust. I learned
 that from a cat, not
 from management.
+
+== robot.cue
+# On screen: T, the Start row; Right makes it Click 1: in present mode,
+# the robot waits on his first frame until the next click.
+Start: Click 1. He waits
+for his cue. Nobody at
+the all-hands ever has.
 
 == robot.title
 # On screen: a right-click, Title..., AI STRATEGY: the title, on
@@ -542,7 +551,7 @@ it for too long.
 
 == show.robot
 # On screen: Right: the chart goes in blinds; the robot's slide, the
-# robot blinking.
+# robot still on his first frame. Right again: his cue, and he blinks.
 Questions? Ask the robot. He's the only
 one here with a strategy.
 

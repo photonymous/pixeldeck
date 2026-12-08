@@ -18,3 +18,19 @@ specification if the decision is made not to build it.
   slide, choosing colors only when needed, and showing the progress box
   during long operations. This handling must apply to every frame and use
   one palette for all frames.
+
+## The showcase deck
+
+`docs/showcase.pdeck` is made and polished in the program. These changes
+are made there too.
+
+- The page number on slides 2 to 21 says "/22", but the deck has 23
+  slides. The QR code slide (slide 22) has no title and no page number.
+- Slide 16 names File > Export > Selected GIF. The menu item is
+  File > Export > Export GIF... (the keys Alt+F E G are right).
+- Slide 16 says "START FROM ANY BITMAP OR SKETCH". Tools > New sketch was
+  removed in 0.4.0.
+- Slide 5, "Rotate and flip", can show the Distort function: a distorted
+  picture, and Alt+O R D on its TRY line.
+- Slide 14, "Animated GIFs", can show a GIF that starts on a click
+  (Start: Click 1 in the GIF playback box).
