@@ -3,10 +3,10 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.5.0 (December 8, 2026)
 
 - Color chooser UI tweaks.
-- Tools > Crosshairs (F6) shows lines across the screen through the pointer, 
+- Tools > Crosshairs (F6) shows lines across the screen through the pointer,
   to help line up pixels and objects.
 - Holding shift between clicks in pencil mode previews the line that
   is about to be drawn.
