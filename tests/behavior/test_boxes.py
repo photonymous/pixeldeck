@@ -953,7 +953,7 @@ def test_the_playback_box_sets_mode_speed_and_hold_as_one_step_shown_at_once():
     assert play(d, "slime2")[1] == speed + 2              # shown on the slide at once
     assert d.obj("slime2").speed == speed                 # not kept yet
     d.key("p", "Right", "h", "Right")
-    assert play(d, "slime2") == ("once" if mode == "loop" else play(d, "slime2")[0], speed + 2, not hold)
+    assert mode == "loop" and play(d, "slime2") == ("once", speed + 2, not hold)
     changed = play(d, "slime2")
     d.key("Enter")
     assert d.app.stack.top is d.app.editor and play(d, "slime2") == changed
@@ -1032,10 +1032,7 @@ def test_three_periods_are_calculators_one_ellipsis_glyph_in_menus_and_three_in_
     assert W.spelled("Save as...", ui) == "Save as…" and W.text_w("Save as...") == ui.line_width("Save as…")
     assert W.spelled("Save as...", nano) == "Save as..."              # Nano has no such glyph: 4 pixels do not hold three dots
     assert boxtext.text_w("a...") == nano.line_width("a...")
-    d = Driver().open_sample(4)
-    d.key("Alt+f")
-    plain = Driver().open_sample(4).key("Alt+f")
-    assert d.frame() == plain.frame()                                   # (drawn, and nothing falls over)
+    Driver().open_sample(4).key("Alt+f").frame()                        # the File menu is drawn without an error
 
 
 # -- keys shared by the boxes: color stepping, Up and Down, Home and End -----------------------------

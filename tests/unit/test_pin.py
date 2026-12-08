@@ -95,8 +95,7 @@ def test_at_every_stretch_angle_mirror_and_way_of_resizing_too(k, angle, flip, i
 @pytest.mark.parametrize("angle", [0, 90, 30])
 def test_the_view_drawn_in_depends_on_where_the_pixels_are_not_on_the_walls(angle):
     """Grown, the view moves by exactly what it grew by on the left and top,
-    so every pixel stays where it was; undone (the picture as it was kept
-    before), it is back where it was."""
+    so every pixel stays where it was."""
     shown = picture(2, 2, angle=angle)
     at = upright_at(shown)
     left = grown(shown, "left")
@@ -104,7 +103,6 @@ def test_the_view_drawn_in_depends_on_where_the_pixels_are_not_on_the_walls(angl
     corner = grown(left, "corner")
     assert upright_at(corner) == (at[0] - 3, at[1] - 2)
     assert upright_at(grown(corner, "right")) == upright_at(corner)
-    assert upright_at(shown) == at
 
 
 def test_a_pin_is_saved_and_read_back_exactly_fractions_too():

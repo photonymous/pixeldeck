@@ -54,7 +54,8 @@ def around(pixels, r: int) -> set:
 def assert_grabs_exactly(ed, target: set, grabs, r: int = 3) -> None:
     """Around `target`, the pointer grabs (`grabs` says so of its kind) on
     the pixels of `target` and on no other."""
-    wrong = [(p, ed.pointer(*p)) for p in around(target, r) if grabs(ed.pointer(*p)) != (p in target)]
+    assert target, "no pixel to grab: the mark is not drawn"
+    wrong =[(p, ed.pointer(*p)) for p in around(target, r) if grabs(ed.pointer(*p)) != (p in target)]
     assert not wrong, wrong[:8]
 
 

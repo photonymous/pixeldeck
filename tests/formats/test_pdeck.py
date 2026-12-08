@@ -198,7 +198,6 @@ def test_a_gifs_start_is_written_only_when_it_is_set_and_reads_back():
     assert raw["format"] == pdeck.FORMAT == 5
     gifs = [o for s in raw["slides"] for o in s["objects"] if o["type"] == "gif"]
     assert sorted(o["start"] for o in gifs if "start" in o) == [1, 2]
-    assert all(o.get("start", 0) != 0 for o in gifs if "start" in o)
     back = pdeck.loads(pdeck.dumps(deck, FOLDER), FOLDER)
     assert [o.start for s in back.slides for o in s.objects if o.TYPE == "gif"] == \
         [o.start for s in deck.slides for o in s.objects if o.TYPE == "gif"]

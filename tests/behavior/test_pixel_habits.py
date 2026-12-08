@@ -103,9 +103,10 @@ def test_2_2_k_shows_the_frames_before_and_after_faintly_under_the_frame():
 
 def test_2_2_the_onion_skin_is_never_part_of_the_slide_a_presentation_or_an_export():
     d = Driver()
-    editing_slime(d)
-    d.key("k")
+    ge = editing_slime(d)
     kept = render_slide(slide(d)).to_bytes()
+    d.key("k")
+    assert ge.onion() is not None and render_slide(slide(d)).to_bytes() == kept
     d.key("Esc")                                                 # the editing ends
     assert render_slide(slide(d)).to_bytes() == kept
     assert d.app.editor.gif_editing is None
@@ -160,7 +161,6 @@ def test_2_1_in_the_bitmap_drawn_in_it_takes_the_color_seen_not_its_own_pixel():
     assert d.session.style.ink == (10, 200, 30, 255)
     d.down(50, 102, button=3, ctrl=True).up(50, 102, button=3)
     assert d.session.bg_ink == tuple(render_slide(slide(d)).get(50, 102)[:3]) + (255,)
-    assert d.session.bg_ink[3] == 255
 
 
 def test_2_1_ctrl_click_with_the_fill_tool_takes_the_color_and_floods_nothing():
@@ -399,12 +399,16 @@ def test_2_4_copy_in_a_frame_takes_its_own_pixels_and_paste_lands_lifted_in_the_
     assert got.rgba == ge.working.rgba and (got.x, got.y) == (fx, fy)   # see-through as it is
     d.key(".")
     assert d.app.editor.gif_editing is ge and ge.working.frame == 1
+    under = ge.working.gif.frames().cels[1]
+    opaque = [i for i in range(0, len(got.rgba), 4) if got.rgba[i + 3] == 255]
+    assert any(under[i:i + 4] != got.rgba[i:i + 4] for i in opaque)     # the two frames differ
     d.key("p", "Ctrl+v")                                        # with the Pencil: the Marquee takes over
     assert d.session.tool == "marquee" and d.app.editor.lifted() is not None
     assert d.app.editor.marquee() == (fx, fy, fw, fh)            # in place, over the frame
     d.key("Enter")
-    frames = ge.working.gif.frames()
-    assert frames.cels[1] == frames.cels[0] or ge.working.rgba != bytes(len(ge.working.rgba))
+    cels = ge.working.gif.frames().cels
+    assert cels[0] == got.rgba                                  # the frame copied from is unchanged
+    assert all(cels[1][i:i + 4] == got.rgba[i:i + 4] for i in opaque)  # placed over the next frame
     assert d.app.editor.gif_editing is ge
 
 

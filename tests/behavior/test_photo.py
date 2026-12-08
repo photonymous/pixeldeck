@@ -363,7 +363,6 @@ def test_a_rotated_photo_is_put_in_its_palette_last_so_the_dither_is_made_for_th
         img = seen(pic)
         assert {img.data[i:i + 3] for i in range(0, len(img.data), 4) if not img.data[i + 3]} == {bytes(3)}
     upright = Photo.from_image(photo(), 60, 40, 5, bits=3)
-    assert seen(upright).data == upright.placed(upright.shown_pixels()).to_image(upright.box()).data
     assert replace(upright, angle=90).rotated_pixels() is None and replace(upright, flip=True).rotated_pixels() is None
 
 
@@ -398,7 +397,11 @@ def test_a_photo_in_blocks_rotates_its_blocks():
     each pixel is the block under its center."""
     blocks = replace(at_30(), w=2 * W_, h=2 * H_)
     assert blocks.rotated_pixels() is None
-    assert seen(blocks).data == blocks.placed(blocks.shown_pixels()).to_image(blocks.box()).data
+    own = blocks.shown_pixels()
+    upright = seen(replace(blocks, angle=0))
+    assert own.size == (W_, H_) and upright.size == (2 * W_, 2 * H_)
+    assert all(upright.pixel(x, y) == own.pixel(x // 2, y // 2) for y in range(2 * H_) for x in range(2 * W_))
+    assert colors_seen(blocks) <= {own.data[i:i + 3] for i in range(0, len(own.data), 4)}   # nothing blended
     assert colors_seen(blocks) <= allowed(3, False)
     made = blocks.as_bitmap()
     assert (made.angle, made.src_w, made.src_h) == (blocks.angle, W_, H_) and seen(made).data == seen(blocks).data

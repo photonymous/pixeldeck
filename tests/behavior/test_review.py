@@ -439,8 +439,10 @@ def test_a9_at_1x_nothing_changes_and_typing_keeps_its_arrows():
 # -- D5. F11 is fullscreen, and F is given up ---------------------------------------------------
 def test_d5_f11_switches_fullscreen_and_a_bare_f_does_not():
     d = Driver()
-    d.key("f", "F")
+    d.key("f")
     assert d.platform.fullscreen                     # a stray F no longer switches the window
+    d.key("F")
+    assert d.platform.fullscreen
     d.key("F11")
     assert not d.platform.fullscreen and d.app.scale() == 3
     d.key("Alt+f", "f")                              # File > Fullscreen still does
@@ -940,12 +942,15 @@ def test_b1_the_right_button_floods_with_the_background_which_clears_and_opens_n
 def test_b1_fill_works_in_bitmaps_alone():
     d = Driver().open_sample(4)
     d.session.style = Style(ink=(1, 2, 3))
+    d.click_on("pen0").key("f")                       # a bitmap selected: the Floodfill tool is active
+    pen = d.session.selection
+    assert d.session.tool == "fill"
     before = d.session.deck
-    d.key("f")
     for tag in ("rect", "circle", "star", "arrow"):   # shapes keep their fill; a line, nothing
         d.click_on(tag).click_on(tag, button=3)
     d.click(4, 4)                                     # empty slide
     assert d.session.deck == before and d.top_name == "Editor"
+    assert d.session.tool == "fill" and d.session.selection == pen
 
 
 def test_b1_fill_is_gray_and_f_does_nothing_without_a_bitmap():

@@ -631,7 +631,8 @@ def test_the_grabber_moves_with_the_wall_as_it_is_dragged(tool):
     bar = [f.get(x + w + 19, j) for j in range(mid - 7, mid + 8)]
     ink = T.WHITE if tool == "p" else T.BLACK                      # over the empty slide; over the white outline
     assert bar == [ink] * 15                                       # on the wall where it is now
-    assert f.get(x + w - 1, mid) != ink or tool != "p"            # and not left behind (a sketch's old wall is empty)
+    if tool == "p":                                                # a sketch's old wall is empty
+        assert f.get(x + w - 1, mid) != ink                        # and the bar is not left behind
 
 
 # -- a picture that snaps to whole multiples, dragged -----------------------------------------------

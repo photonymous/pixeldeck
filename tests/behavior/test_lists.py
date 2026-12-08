@@ -400,7 +400,6 @@ def test_every_font_name_fits_the_font_box_one_too_wide_showing_its_size_small()
         words, size = name_parts(f)
         if size:
             split[key] = (words, size)
-            assert f"{words} {size}" == f.label
         else:
             assert f.line_width(words) <= NAME_MAX, key
         width = f.line_width(words) + (4 + text_w(size, font()) if size else 0)

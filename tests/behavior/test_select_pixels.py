@@ -1163,5 +1163,7 @@ def test_the_stacking_keys_reorder_the_picture_and_keep_what_is_chosen_in_it():
     s.commit_slide(s.current.add(under), s.selection)
     d.key("q").drag((40, 40), (43, 43))
     chosen = region(d)
+    d.key("]")                                       # raised above the bitmap added after it
+    assert s.slide.objects[1].id == picture(d).id and region(d) == chosen and d.app.editor.in_picture()
     d.key("[")
     assert s.slide.objects[0].id == picture(d).id and region(d) == chosen and d.app.editor.in_picture()

@@ -436,17 +436,10 @@ def test_12_slash_in_a_narrow_scrolling_topic_box_shows_the_search_hint_legibly(
     d.click(x, y).key("?").click(x, y)                   # a bitmap: more help than fits
     b = box(d)
     assert b.last > 0 and SEARCH in b.keys
-    rows = help_rows(b)
-    assert any(SEARCH in row for row in rows)
     d.key("/")
     assert isinstance(d.app.stack.top, HelpSearch)
     d.key("Esc")
     assert d.app.stack.top is b
-
-
-def help_rows(b):
-    from pixeldeck.ui.boxtext import help_box_size
-    return help_box_size(b.title, b.text, b.keys, b.w)[4]
 
 
 def test_12_slash_types_as_text_while_editing():

@@ -592,7 +592,6 @@ def test_7_old_decks_hold_frame_1_and_an_older_program_reads_a_new_deck_as_frame
     raw = deck_json(data)
     gifs = {o["id"]: o for o in raw["slides"][6]["objects"] if o["type"] == "gif"}
     assert gifs[oid]["hold"] == 3 and raw["format"] == pdeck.FORMAT            # the old field, a number now
-    assert bool(gifs[oid]["hold"]) is True                           # what an older program makes of it
     assert pdeck.loads(data).slides[6].find(oid).hold == 3
     for old, want in ((True, 1), (False, 0)):                        # an older deck's yes and no
         def older(raw):
@@ -611,7 +610,6 @@ def test_7_the_slides_as_pictures_and_the_web_page_show_the_held_frame():
     pictures = list(d.app.editor.files.slide_pictures(1))
     assert pictures[6] == render_slide(s.slide, 0).to_bytes()
     assert pictures[6] != render_slide(s.slide.replace_obj(g.with_hold(0)), 0).to_bytes()   # not its first frame
-    assert pictures[6] == render_slide(s.slide.replace_obj(g.with_hold(0)).replace_obj(g.with_hold(3)), 0).to_bytes()
     held = sum("times" in layer for layer in web.slide_layers(s.slide))
     playing = sum("times" in layer for layer in web.slide_layers(s.slide.replace_obj(g.with_hold(0))))
     assert held == playing - 1                           # on the page it is a still picture, of that frame

@@ -70,10 +70,11 @@ SNAPSHOTS = {f.__name__: f for f in (line_half_drawn, polygon_closed, text_typed
 def test_snapshot(name, request):
     frame = SNAPSHOTS[name]().frame()
     path = os.path.join(HERE, name + ".rgb.z")
-    if request.config.getoption("--update-snapshots") or not os.path.exists(path):
+    if request.config.getoption("--update-snapshots"):
         with open(path, "wb") as fp:
             fp.write(zlib.compress(frame, 9))
         with open(os.path.join(HERE, name + ".png"), "wb") as fp:
             fp.write(png.write_rgb(960, 540, png.scale_rgb(320, 180, frame, 3)))
         return
+    assert os.path.exists(path), f"{name} has no snapshot: look, then --update-snapshots"
     assert zlib.decompress(open(path, "rb").read()) == frame, f"{name} changed: look, then --update-snapshots"

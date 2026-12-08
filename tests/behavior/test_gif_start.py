@@ -215,7 +215,6 @@ def test_a_waiting_gif_shows_its_first_frame_and_each_advance_starts_the_next():
     d = three()
     slide = d.session.deck.slides[6]
     p = presented(d)
-    first = render_slide(slide, 0, starts={})
     for t in (1000, 1700, 2900):
         assert p.frame(t).buf == render_slide(slide, t - 1000, starts={}).buf
     assert render_slide(slide, 700, starts={}).buf != render_slide(slide, 700).buf   # others play, these wait
@@ -224,8 +223,7 @@ def test_a_waiting_gif_shows_its_first_frame_and_each_advance_starts_the_next():
     assert p.frame(3500).buf == render_slide(slide, 2500, starts={1: 2000}).buf
     d.at(4000).click(10, 10)
     d.at(5000).key("Space")
-    assert (p.n, sorted(p.started)) == (6, [1, 2, 3])
-    assert first.buf == render_slide(slide, 0, starts={1: 0, 2: 0, 3: 0}).buf        # each starts on its first frame
+    assert (p.n, p.started) == (6, {1: 2000, 2: 3000, 3: 4000})     # each started at its own advance
     d.at(6000).key("Right")                                    # every GIF has started: the next slide
     assert (p.n, p.started) == (7, {})
 

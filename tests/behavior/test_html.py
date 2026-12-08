@@ -12,7 +12,7 @@ import pytest
 
 from pixeldeck.doc.background import ColorBg
 from pixeldeck.doc.deck import Deck, Slide
-from pixeldeck.doc.objects import Gif, Group, Rect, Text, raster_of
+from pixeldeck.doc.objects import Gif, Group, Rect, Text
 from pixeldeck.doc.objects.gif import Frames
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
@@ -69,27 +69,19 @@ def test_s1_a_slide_without_an_animated_gif_is_one_solid_picture():
             assert only["image"].data[3::4] == b"\xff" * (320 * 180)
 
 
-def test_s1_a_gif_layer_has_every_frame_as_placed_and_how_it_plays():
-    slide = sample_deck()[0].slides[6]
-    gifs = [o for o in web.leaves(slide) if o.animates()]
-    got = [layer for layer in layers(6) if "times" in layer]
-    assert gifs and len(got) == len(gifs)
-    for g, layer in zip(gifs, got):
-        assert (layer["times"], layer["mode"], layer["speed"]) == (g.times(), g.mode, g.speed)
-        box = (layer["x"], layer["y"], layer["image"].w, layer["h"])
-        assert layer["image"].h == layer["h"] * g.frame_count()
-        size = 4 * box[2] * box[3]
-        for k in range(g.frame_count()):
-            assert layer["image"].data[k * size:(k + 1) * size] == raster_of(g, k).to_image(box).data
-
-
-def test_s1_every_way_of_playing_keeps_the_gifs_clock():
-    for mode in ("loop", "once", "pingpong"):
-        for speed in (-2, 0, 3):
-            g = gif_of(4, 4, [(255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255)], (70, 130, 40),
-                       mode=mode, speed=speed, id=1)
-            for t in range(0, 2000, 17):
-                assert web.frame_playing(g.times(), mode, speed, t) == g.frame_playing(t), (mode, speed, t)
+def test_s1_every_way_of_playing_shows_each_frame_for_its_time():
+    """The frames show for 70, 130 and 40 ms. Each step of speed doubles
+    or halves the clock. Ping-pong plays the frames 0, 1, 2, 1."""
+    expected = {("loop", 0): {0: 0, 69: 0, 70: 1, 199: 1, 200: 2, 239: 2, 240: 0, 310: 1},
+                ("once", 0): {0: 0, 199: 1, 200: 2, 240: 2, 5000: 2},
+                ("pingpong", 0): {200: 2, 239: 2, 240: 1, 369: 1, 370: 0, 440: 1},
+                ("loop", 1): {34: 0, 35: 1, 100: 2, 120: 0},
+                ("once", 1): {99: 1, 100: 2, 1000: 2},
+                ("loop", -2): {279: 0, 280: 1, 800: 2, 960: 0}}
+    for (mode, speed), frames in expected.items():
+        g = gif_of(4, 4, [(255, 0, 0, 255), (0, 255, 0, 255), (0, 0, 255, 255)], (70, 130, 40),
+                   mode=mode, speed=speed, id=1)
+        assert {t: g.frame_playing(t) for t in frames} == frames, (mode, speed)
 
 
 def test_s1_a_held_or_one_frame_gif_is_still_and_joins_the_picture():

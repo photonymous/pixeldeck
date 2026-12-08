@@ -652,7 +652,7 @@ def test_a_copy_not_put_there_by_the_installer_says_how_it_is_updated(home):
 
 
 def test_versions_compare_as_numbers():
-    assert I.version_key("0.10.0") > I.version_key("0.9.9") and I.version_key("1.0") == I.version_key("1.0")
+    assert I.version_key("0.10.0") > I.version_key("0.9.9")
 
 
 # ---------------------------------------------------------------------------

@@ -87,7 +87,6 @@ def test_zoomed_in_its_ants_are_worked_out_only_for_what_the_view_shows():
     shown = board.edge(4, 5, 5, view)
     on = [p for p in board.edge(4, 5, 5) if 0 <= p[0] < 40 and 0 <= p[1] < 40]
     assert shown == on
-    assert all(0 <= x < 40 and 0 <= y < 40 for x, y in shown)
 
 
 def test_combining_and_trimming_keep_every_pixel():
