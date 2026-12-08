@@ -29,7 +29,7 @@ from .actions.registry import never
 from .actions.slide import transition_action
 from .boxes import Movable
 from .tools.pixshapes import SHAPES
-from .placing import BOX_CLEAR, box_spot
+from .placing import box_spot
 from .tools import TOOLS
 from .tools.base import TIP_SIZES
 
@@ -267,7 +267,6 @@ class BarMenu(MenuChain):
     bar visible."""
 
     holds_bar = True
-    clear_margin = BOX_CLEAR
     top_y = T.UNDER_BAR
 
     def __init__(self, ed, name: str, xs: dict):
@@ -326,8 +325,8 @@ class BarMenu(MenuChain):
 
 def clear_of(ed) -> list:
     """What a menu about the selection (the Object menu, a right-click
-    menu) keeps clear of, as boxes do (placing.box_spot): what its entries
-    would change, and BOX_CLEAR pixels around it (`clear_margin`)."""
+    menu) keeps its submenus clear of: the objects that its entries would
+    change. The submenus keep no margin around those objects."""
     return ed.changing_boxes()
 
 
@@ -343,7 +342,6 @@ class ContextMenu(Movable, MenuChain):
     clicked."""
 
     head_h = T.TITLE_H - 1        # its heading band, above the keyline
-    clear_margin = BOX_CLEAR
     remembers = False
     off_screen = False
     help_name = "menu"

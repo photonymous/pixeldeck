@@ -3917,32 +3917,41 @@ the Outline box; no command leaves the menu bar to make room.
   requested. An open submenu stays open while the pointer moves elsewhere,
   until another entry is clicked; clicking its own entry a second time
   closes it (`ui/menu.py`).
-- A submenu opens to the right of its parent menu, or to the left when
-  there is no room on the right. When it fits on neither side, it is
-  placed against the right edge of the screen if, there, it covers only
-  the parent's shortcut column. Otherwise it opens below its entry (or
-  above it, when there is no room below), so the entry stays visible.
-  When it opens below (or above) its entry, it is also pushed against the
-  right edge of the screen if that hides less of the parent's entry names
-  than aligning it with the parent's left edge would. A wide submenu of a
-  wide menu then covers the shortcuts and the ends of a few long names,
-  and the entry names stay readable (Tools > Select pixels,
-  `menu_tools_select_pixels`: aligned with the parent's left edge, it
-  would cover Line through Polygon and cut through Pencil).
+- A submenu opens to the right of its parent menu, beside its entry, or
+  to the left when there is no room on the right. When it fits on neither
+  side, it overlaps its parent menu and is placed against the right edge
+  of the screen. There it opens beside its entry if it covers none of the
+  parent's entry names. Otherwise it opens below its entry, or above its
+  entry when there is no room below, so the entry stays visible. A wide
+  submenu of a wide menu then covers the shortcuts and the ends of a few
+  long names, and the entry names stay readable (Tools > Select pixels,
+  `menu_tools_select_pixels`).
+- A submenu that overlaps its parent menu keeps its left edge at least
+  8 px from the parent's left edge, so the two menus look separate
+  (`SUB_OFFSET`). A submenu never opens apart from its parent menu.
 - A menu about the selection (the Object menu, or an object's right-click
   menu) keeps its submenus clear of the selection. Of the possible
-  positions above, it uses the first one that covers none of the selected
-  objects, none of the 6 px margin around them, and none of the parent's
-  entry names. If no position meets all three, keeping the selection
-  uncovered takes priority, then the parent's names, then the 6 px margin;
-  so a submenu may open over its parent's other entries, but never over
-  its own entry, rather than over the object. Only when every one of those
-  positions covers part of the selection is one more position tried: as
-  high over the parent menu as it can go, which may cover its own entry,
-  provided that position covers none of the selection (Frames in a GIF's
-  Image submenu, `gif_frames_menu`). The other bar menus do not move to
-  avoid the selection (`ui/menu.py`, `place_sub`). Screens:
-  `menu_object_gif`, `gif_frames_menu`.
+  positions above, it uses the first position that covers none of the
+  selected objects and none of the parent's entry names. If no position
+  meets both conditions, keeping the selection uncovered takes priority
+  over keeping the parent's entry names uncovered. When the submenu beside its parent menu would cover the
+  selection, the submenu can open over the parent menu instead: below or
+  above its entry, 8 px right of the parent's left edge (Interior in the
+  right-click menu of several objects, `context_several`). The submenu
+  then covers the parent's other entries, but never its own entry.
+  Submenus keep no margin around the selection, so a submenu beside its
+  parent menu can open close to the selected objects. The other bar menus
+  do not move to avoid the selection.
+- One more position is over the parent menu, as high as it can go, 8 px
+  from the parent's left edge. That position may cover the submenu's own
+  entry. The submenu takes that position when none of the other positions
+  fits (Frames in a GIF's Image submenu, `gif_frames_menu`). In a menu
+  about the selection, the submenu also takes that position when every
+  other position covers part of the selection and that position covers
+  none of it (Order in the right-click menu of the circle,
+  `context_shape`). The rules are in `ui/menu.py`, `place_sub`. Screens:
+  `menu_object_gif`, `gif_frames_menu`, `context_shape`,
+  `context_several`.
 - **Entries with a mark: a check mark for an on/off setting, a radio ring
   for one of several choices.** An on/off entry shows a check mark (`✓`)
   while it is on and nothing while it is off. Each of several choices

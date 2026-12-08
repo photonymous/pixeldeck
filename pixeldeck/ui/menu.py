@@ -36,6 +36,9 @@ SEP = None
 # A submenu of the menu bar may not grow past the bottom of the screen, nor
 # over the status readout.
 SUB_MAX_H = H - 42
+# A submenu that overlaps its parent menu keeps its left edge at least this
+# many pixels from the parent menu's left edge, so the two menus look separate.
+SUB_OFFSET = 8
 
 
 class Item:
@@ -356,16 +359,14 @@ class MenuChain(Layer):
     `place_sub(level, index, items)` decides where a submenu opens.
     `on_close` is called when the whole chain closes. `root_items()`, if
     given, makes the first menu's items again, as things are now
-    (`refresh`). `keep_clear()`, if
-    given, is what the menu is about, on the screen (the selection): a
-    submenu opens where it covers none of it, nor `clear_margin` pixels
-    around it, if it can.
+    (`refresh`). `keep_clear()`, if given, is what the menu is about, on
+    the screen (the selection). A submenu opens where it covers none of
+    the selection, if it can.
     """
 
     modal = True
     under_help = True     # opened while the help pointer is out, it opens beneath it: a click explains an entry
-    clear_margin = 0
-    top_y = 0             # no submenu goes above this row (a bar menu's: the menu bar stays in sight)
+    top_y = 0            # no submenu goes above this row (a bar menu's: the menu bar stays in sight)
     name: Optional[str] = None    # a bar menu's name ("File"), which is its help topic
 
     def __init__(self, root: MenuLevel, sub_max_h: Optional[int] = None,
@@ -413,68 +414,63 @@ class MenuChain(Layer):
     def place_sub(self, level: MenuLevel, index: int, items) -> Tuple[int, int]:
         """Where a submenu opens. These places, in this order, where each fits:
 
-        * right of its parent, beside its entry;
-        * left of its parent;
-        * against the right edge of the screen, if it covers only the
-          parent's shortcuts there and none of the names of its entries;
-        * below its entry, or else above it, so the entry stays in sight
-          (or there and against the right edge of the screen, when that
-          hides less of its parent's names: a wide submenu of a wide menu);
-        * as high as it goes, over its parent, when each of the others
-          would cover what the menu is about and this covers none of it.
+        * right of its parent menu, beside its entry;
+        * left of its parent menu, beside its entry;
+        * over its parent menu, beside its entry, when it hides none of the
+          parent's entry names there;
+        * over its parent menu, below its entry, or else above its entry,
+          so that the entry stays in sight;
+        * over its parent menu, as high as it goes, when this covers none
+          of what the menu is about and each of the other places covers
+          some of it.
 
-        None of them above `top_y`: a bar menu's submenus leave the menu
-        bar in sight.
+        Below or above its entry, a submenu over its parent menu is against
+        the right edge of the screen when it fits on neither side of the
+        parent menu, so that it hides the fewest names. Otherwise, and as
+        high as it goes, it is SUB_OFFSET pixels right of the parent's left
+        edge. Either way, its left edge is SUB_OFFSET pixels or more from
+        the parent's left edge. No place is above
+        `top_y`: a bar menu's submenus leave the menu bar in sight.
 
-        The first of them that covers nothing of what the menu is about
-        (`keep_clear`), nor the names of its parent's entries, nor the
-        margin around what the menu is about. Failing that, what it is about
-        is kept clearest, then the parent's names, then the margin."""
-        bx, _by, bw, _bh = level.box()
+        The submenu takes the first place that covers none of what the menu
+        is about (`keep_clear`) and none of the parent's entry names. When
+        no place does, it takes the place that covers the least of what the
+        menu is about, then the least of the names."""
+        bx, _by, bw, bh = level.box()
         ry = level.rows[index][1] if index in level.rows else level.y
         w, h = menu_size(items, max_h=self.sub_max_h)
         top = self.top_y
         beside = clamp(ry - 2, top, H - h - 12)
-        x = clamp(bx, 1, W - 1 - w)
         spots = []
         if bx + bw - 1 + w <= W - 1:
             spots.append((bx + bw - 1, beside))
         if bx - w + 1 >= 1:
             spots.append((bx - w + 1, beside))
-        if W - 1 - w >= bx + names_w(level.items):
-            spots.append((W - 1 - w, beside))
-        edge = None
-        if not spots and W - 1 - w > bx:          # too wide for those: against the right edge all the same,
-            if ry + T.ROW_H + h <= H - 12:        # below its entry (or above), which stays whole and under
-                edge = (W - 1 - w, ry + T.ROW_H)  # the pointer; it hides the ends of a few names at most
-            elif ry - h >= top:
-                edge = (W - 1 - w, ry - h)
+
+        def apart(x: int) -> int:
+            return x if abs(x - bx) >= SUB_OFFSET else max(1, bx - SUB_OFFSET)
+
+        cascade = apart(clamp(bx + SUB_OFFSET, 1, W - 1 - w))
+        over = cascade if spots else apart(W - 1 - w)
+        if over >= bx + names_w(level.items):
+            spots.append((over, beside))
         if ry + T.ROW_H + h <= H - 12:
-            spots.append((x, ry + T.ROW_H))
+            spots.append((over, ry + T.ROW_H))
         if ry - h >= top:
-            spots.append((x, ry - h))
-        fallback = (x, max(top, ry - h))
+            spots.append((over, ry - h))
+        high = (cascade, max(top, ry - h))
         if not spots:
-            return fallback
+            return high
         about = self.keep_clear() if self.keep_clear else []
-        m = self.clear_margin
-        margins = [(k[0] - m, k[1] - m, k[2] + 2 * m, k[3] + 2 * m) for k in about]
-        names = [(bx, level.y, names_w(level.items), level.box()[3])]
+        names = [(bx, level.y, names_w(level.items), bh)]
 
         def covers(p, boxes) -> int:
             parts = [clip((p[0], p[1], w, h), k) for k in boxes]
             return sum(b[2] * b[3] for b in parts if b)
 
-        if fallback not in spots and not covers(fallback, about) and all(covers(p, about) for p in spots):
-            spots.append(fallback)                # over its parent, rather than over what it is about
-
-        def cost(p) -> tuple:
-            return (covers(p, about), covers(p, names), covers(p, margins))
-
-        best = min(spots, key=lambda p: (*cost(p), spots.index(p)))
-        if edge is not None and best != fallback and cost(edge) < cost(best):
-            return edge                           # below or above its entry it would hide more of the names
-        return best
+        if high not in spots and not covers(high, about) and all(covers(p, about) for p in spots):
+            spots.append(high)                    # over its parent menu, rather than over what the menu is about
+        return min(spots, key=lambda p: (covers(p, about), covers(p, names), spots.index(p)))
 
     # -- entries with a check mark ----------------------------------------------
     def switch_entry(self, level: MenuLevel, n: Optional[int]) -> None:

@@ -844,6 +844,56 @@ def test_the_file_menus_submenus_do_not_move_aside_for_the_selection():
     assert chain.levels[1].x == chain.levels[0].box()[0] + chain.levels[0].box()[2] - 1
 
 
+# Entries of the bitmap's right-click menu, the Object menu and the Image
+# submenu, and a selected bitmap.
+BITMAP_ITEMS = ["Cut", "Copy", "Copy as bitmap", "Duplicate", "Delete", None,
+                "Order>", "Transform>", "Fuse into bitmap", None, "Image>"]
+IMAGE_ITEMS = ["Interpolation>", "Replace color...", None, "Add frame", "Frames>"]
+GIF_IMAGE_ITEMS = ["Photo colors...|Enter", "Convert to bitmap", "Interpolation>", "Replace color...", None,
+                   "Add frame", "Frames>", "GIF playback...", "Export GIF..."]
+OBJECT_ITEMS = ["Order>", "Transform>", "Untransform", "Fuse into bitmap", None, "Outline...",
+                "Interior>", "Edit text", "Text style...", "Edit points", "Check spelling...",
+                "Edit frames", None, "Image>"]
+SELECTED_BITMAP = (114, 56, 114, 63)
+
+
+def menu_items(names):
+    """Menu entries: a name ending in `>` has a submenu, and the text after
+    `|` is the shortcut."""
+    from pixeldeck.ui.menu import Item
+    out = []
+    for n in names:
+        text, _, key = (n or "").partition("|")
+        out.append(None if n is None else Item(text.rstrip(">"), key=key, sub=text.endswith(">")))
+    return out
+
+
+@pytest.mark.parametrize("about", [(), [SELECTED_BITMAP], [(0, 0, 320, 180)]])
+def test_every_submenu_touches_its_parent_menu_and_never_lines_up_with_it(about):
+    # Wherever the parent menu is, and whatever it is about, its submenu
+    # either shares the parent's left or right border or overlaps the
+    # parent with its left edge 8 pixels or more from the parent's.
+    from pixeldeck.ui.menu import SUB_OFFSET, MenuChain, MenuLevel, menu_size
+    for names, sub in ((BITMAP_ITEMS, IMAGE_ITEMS), (OBJECT_ITEMS, IMAGE_ITEMS), (IMAGE_ITEMS, OBJECT_ITEMS),
+                       (OBJECT_ITEMS, GIF_IMAGE_ITEMS)):
+        for x in range(1, 320, 5):
+            for y in range(1, 180, 9):
+                parent = MenuLevel(menu_items(names), x, y)
+                chain = MenuChain(parent, keep_clear=lambda: list(about))
+                px, py, pw, ph = parent.box()
+                if px + pw > 320 or py + ph > 180:
+                    continue
+                for index in (0, len(names) - 1):
+                    items = menu_items(sub)
+                    sx, sy = chain.place_sub(parent, index, items)
+                    sw, sh = menu_size(items)
+                    beside = sx in (px + pw - 1, px - sw + 1)
+                    over = px <= sx < px + pw - 1 and abs(sx - px) >= SUB_OFFSET
+                    hangs_left = sx < px and sx + sw > px and px - sx >= SUB_OFFSET
+                    assert beside or over or hangs_left, (names[0], x, y, index, (sx, sy, sw, sh))
+                    assert 1 <= sx and sx + sw <= 320
+
+
 # -- 8. a right-click menu's heading drags it --------------------------------------------------------
 def test_a_right_click_menus_heading_drags_it_with_its_submenu_and_it_still_works():
     d = Driver().open_sample(4)
