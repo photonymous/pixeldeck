@@ -17,6 +17,10 @@ messages have the details.
   on a click waits on its first frame, and each click starts the next
   GIF before the presentation moves to the next slide. While the GIF
   playback box is open, each GIF that starts on a click shows its number.
+- In a deck that has only one slide, the keys and mouse buttons that
+  would change slides restart the slide, in present mode and in exported
+  web pages, so that a presenter can show the slide's GIFs again from a
+  remote.
 - The deck file format is now version 5. GIFs can now be told when to
   start. Decks saved by this version do not open in 0.4.0 or earlier.
 

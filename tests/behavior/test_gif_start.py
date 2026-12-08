@@ -17,7 +17,7 @@ from pixeldeck.doc.objects.gif import Frames
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.starts import gifs, set_start, tidied
 from pixeldeck.editor.pickers.playback import PlaybackBox
-from pixeldeck.pixels.events import MouseDown
+from pixeldeck.pixels.events import Key, MouseDown
 from pixeldeck.present.player import Player
 
 from devtools.driver import Driver
@@ -262,13 +262,13 @@ def test_the_key_card_blocks_advances():
 def test_a_slide_whose_gifs_all_wait_does_not_animate():
     cels = tuple(bytes([k * 40, 0, 0, 255]) * 4 for k in range(3))
     g = Gif(0, 0, 2, 2, edited=Frames(2, 2, cels, (100, 100, 100)), start=1, id=1)
-    deck = Deck((Slide((g,)),))
-    p = Player(deck, 0, 0)
+    deck = Deck((Slide(()), Slide((g,))))
+    p = Player(deck, 1, 0)
     assert not p.playing()
     p.handle(MouseDown(5, 5, 1), 500)
     assert p.playing() and p.frame(500).get(0, 0)[:3] == (0, 0, 0) and p.frame(650).get(0, 0)[:3] == (40, 0, 0)
     p.handle(MouseDown(5, 5, 1), 900)                          # the last slide: nothing more happens
-    assert p.n == 0 and p.started == {1: 500}
+    assert p.n == 1 and p.started == {1: 500}
 
 
 def test_the_app_stays_idle_on_a_slide_whose_gifs_wait():
@@ -308,3 +308,52 @@ def test_the_numbers_show_on_the_slide_only_while_the_box_is_open():
     assert corner(d.frame(), "slimewide") != corner(before, "slimewide")
     d.key("Esc")
     assert d.frame() == before
+
+
+# -- a deck that has only one slide -------------------------------------------------------------------
+def one_slide():
+    """A deck that has only one slide, with a GIF that plays immediately and
+    a GIF that starts on a click."""
+    cels = tuple(bytes([k * 40, 0, 0, 255]) * 4 for k in range(3))
+    now = Gif(0, 0, 2, 2, edited=Frames(2, 2, cels, (100, 100, 100)), mode="once", id=1)
+    later = Gif(4, 0, 2, 2, edited=Frames(2, 2, cels, (100, 100, 100)), start=1, id=2)
+    return Deck((Slide((now, later), transition="wipe left"),))
+
+
+@pytest.mark.parametrize("event", [Key("PgDn"), Key("Right"), Key("Space"), Key("Home"), Key("End"),
+                                   MouseDown(5, 5, 1)])
+def test_in_a_one_slide_deck_an_advance_restarts_the_slide_once_its_gifs_have_started(event):
+    p = Player(one_slide(), 0, 0)
+    if event == MouseDown(5, 5, 1) or event.key not in ("Home", "End"):
+        p.handle(event, 1000)                      # an advance starts the waiting GIF first
+        assert p.started == {1: 1000} and p.shown_at == 0
+    p.handle(event, 2000)
+    assert (p.n, p.shown_at, p.started, p.transition) == (0, 2000, {}, None)   # from its start, as a cut
+    assert p.frame(2000).buf == render_slide(one_slide().slides[0], 0, starts={}).buf
+
+
+@pytest.mark.parametrize("event", [Key("PgUp"), Key("Left"), Key("Backspace"), MouseDown(5, 5, 3)])
+def test_in_a_one_slide_deck_going_back_restarts_the_slide(event):
+    p = Player(one_slide(), 0, 0)
+    p.handle(MouseDown(5, 5, 1), 500)
+    p.handle(event, 2000)
+    assert (p.shown_at, p.started) == (2000, {})
+
+
+def test_in_a_longer_deck_the_first_and_last_slides_do_not_restart():
+    deck = Deck(one_slide().slides * 2)
+    p = Player(deck, 1, 0)
+    for k in ("Right", "Right", "End"):
+        p.handle(Key(k), 1000)
+    assert (p.n, p.shown_at, p.started) == (1, 0, {1: 1000})
+    p.handle(Key("Home"), 2000)
+    for k in ("Left", "Home"):
+        p.handle(Key(k), 3000)
+    assert (p.n, p.shown_at) == (0, 2000)
+
+
+def test_the_key_card_blocks_a_restart():
+    p = Player(one_slide(), 0, 0)
+    for k in ("?", "Right", "Right", "Left", "Home"):
+        p.handle(Key(k), 1000)
+    assert (p.shown_at, p.started) == (0, {})

@@ -3640,7 +3640,20 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   | First, last slide | `Home`, `End` |
 
   Advancing from the last slide does nothing; the deck stays on its last
-  slide until `Esc` is pressed.
+  slide until `Esc` is pressed. Going back from the first slide does
+  nothing either.
+- **Restarting the slide of a one-slide deck.** In a deck that has only
+  one slide, every key and button that would change slides restarts the
+  slide instead: the Next slide keys and the left click, the Previous
+  slide keys and the right click, and `Home` and `End`. A presenter can
+  then show the slide's GIFs again from a remote, because most remotes
+  send only `PgDn` and `PgUp`. The restart is a cut, without a transition.
+  Every GIF starts again from its first frame, and every GIF that starts
+  on a click is waiting again. An advance still starts the slide's
+  waiting GIFs first, and the advance after the last of them restarts the
+  slide. In a deck of several slides, the first and last slides never
+  restart. To show a slide's GIFs again, go to another slide and then
+  return to the slide.
 - **GIFs that start on a click** (section 9) wait on their first frame.
   On a slide with a waiting GIF, an advance (any of the Next slide keys,
   or a left click) starts the waiting GIF with the lowest number and does
@@ -3652,9 +3665,8 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   `End`, its click GIFs are all waiting again. Going back always goes to
   the previous slide and never undoes a start. While the key card is
   showing, advances do nothing: they neither start a GIF nor change
-  slides. A slide whose only GIFs
-  are waiting does not change, so the program stays idle until the next
-  key or click. Screen: `present_gif_waiting`.
+  slides. A slide whose only GIFs are waiting does not change, so the
+  program stays idle until the next key or click. Screen: `present_gif_waiting`.
 - **The key card.** Pressing `?` while presenting shows a help box in the
   middle of the screen, over the running slide: `PRESENTING`, `?:close`,
   "The keys and mouse buttons:", then every key and button in the table
@@ -3677,7 +3689,8 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   that is too small cuts off part of the slide. The page has present
   mode's keys and buttons, plus a few more that a browser needs. As in
   present mode, an advance (including a tap) first starts the slide's
-  next waiting GIF:
+  next waiting GIF. In a deck that has only one slide, the keys, buttons
+  and taps that would change slides restart the slide:
 
   | On the page | Keys, buttons and touch |
   |---|---|

@@ -211,6 +211,7 @@ Drag the heading to move the dialog; its position is remembered until you quit.
 also: slideshow, slide show, presentation, show the deck
 Starts a fullscreen presentation from the first slide with the editor interface hidden. Press Esc to return to the editor. While presenting, press ? for a card of the keys and mouse buttons, and ? again to hide it.
 The mouse pointer appears when you move the mouse and hides after 5 seconds without movement. On a slide with GIFs that start on a click, each left click, or each press of a key that moves to the next slide, starts the next waiting GIF. Once every GIF on the slide has started, the next click or key press moves to the next slide. Going back always goes to the previous slide.
+In a deck that has only one slide, every key and mouse button that would change slides restarts the slide instead, so you can show the slide's GIFs again from a remote.
 
 == slide.preview
 also: preview, peek, see the slide clean, hide the selection, hide the pointer, how it will look
@@ -221,6 +222,7 @@ Space does not trigger preview while typing in a text object (it inserts a space
 == slide.present_here
 Starts a fullscreen presentation from the current slide with the editor interface hidden. Press Esc to return to the editor. While presenting, press ? for a card of the keys and mouse buttons, and ? again to hide it.
 The mouse pointer appears when you move the mouse and hides after 5 seconds without movement. On a slide with GIFs that start on a click, each left click, or each press of a key that moves to the next slide, starts the next waiting GIF. Once every GIF on the slide has started, the next click or key press moves to the next slide. Going back always goes to the previous slide.
+In a deck that has only one slide, every key and mouse button that would change slides restarts the slide instead, so you can show the slide's GIFs again from a remote.
 
 == view.zoom
 name: Zoom

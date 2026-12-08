@@ -4,7 +4,11 @@ pointer shows while the mouse moves (app/app.py).
 A slide's transition plays when the deck moves on from that slide to the
 next one (and, going back, the transition between the two plays again).
 Jumps to the first or last slide cut. Going forward from the last slide
-does nothing.
+does nothing, and going back from the first slide does nothing. The
+exception is a deck that has only one slide: there, every key and button
+that would change slides restarts the slide instead, so that a presenter
+can show the slide's GIFs again from a remote. The restart is a cut,
+without a transition.
 
 A GIF that starts on a click (doc/starts.py) waits on its first frame. On
 a slide with a waiting GIF, an advance starts the GIF with the lowest
@@ -57,13 +61,26 @@ class Player:
         self.started = {}                          # click number -> the slide's time when that GIF started
 
     def go(self, n: int, now: int, transition: str) -> None:
-        if n == self.n or not 0 <= n < len(self.deck.slides):
+        """Show slide n. In a deck that has only one slide, going to that
+        slide restarts the slide."""
+        if not 0 <= n < len(self.deck.slides):
+            return
+        if n == self.n:
+            if len(self.deck.slides) == 1:
+                self.restart(now)
             return
         before = self.frame_of(self.n, now)
         self.n = n
         self.shown_at = now
         self.started = {}                          # its GIFs that start on a click wait again
         self.transition = (transition, before, now) if transition != "cut" else None
+
+    def restart(self, now: int) -> None:
+        """Restart the current slide: every GIF starts again from its first
+        frame, and every GIF that starts on a click waits again."""
+        self.shown_at = now
+        self.started = {}
+        self.transition = None
 
     def handle(self, ev, now: int) -> bool:
         """False when present mode should end."""
@@ -91,16 +108,16 @@ class Player:
         return True
 
     def next(self, now: int) -> None:
-        """Start the slide's next waiting GIF, or else go to the next slide."""
+        """Start the slide's next waiting GIF, or else go to the next slide.
+        In a deck that has only one slide, `go` restarts the slide."""
         step = len(self.started) + 1
         if step <= highest(self.deck.slides[self.n]):
             self.started[step] = now - self.shown_at
-        elif self.n + 1 < len(self.deck.slides):
-            self.go(self.n + 1, now, self.deck.slides[self.n].transition)
+        else:
+            self.go(min(self.n + 1, len(self.deck.slides) - 1), now, self.deck.slides[self.n].transition)
 
     def previous(self, now: int) -> None:
-        if self.n > 0:
-            self.go(self.n - 1, now, self.deck.slides[self.n - 1].transition)
+        self.go(max(self.n - 1, 0), now, self.deck.slides[max(self.n - 1, 0)].transition)
 
     def frame_of(self, n: int, now: int) -> Surface:
         return render_slide(self.deck.slides[n], now - self.shown_at, starts=self.started)
