@@ -367,20 +367,20 @@ def test_with_a_drawing_tool_the_outline_box_styles_the_next_object():
 def test_the_pointer_only_highlights_a_submenu_entry_and_a_click_opens_and_closes_it():
     d = Driver().open_sample(4)
     # The circle: Order opens beside the menu, clear of it (with the arrow it
-    # would open below its entry, over Rotate, to keep clear of the arrow).
+    # would open below its entry, over Transform, to keep clear of the arrow).
     d.click(*d.pixel_of("circle")).key("Alt+o")
     chain = d.app.stack.top
     d.point_at("Order")
     assert len(chain.levels) == 1 and chain.top.items[chain.top.selected].plain == "Order"
-    d.point_at("Rotate")
+    d.point_at("Transform")
     assert len(chain.levels) == 1                         # passing over opens nothing
     d.open_at("Order")
     assert len(chain.levels) == 2 and chain.levels[1].parent_index == 0
-    d.point_at("Rotate")
+    d.point_at("Transform")
     assert len(chain.levels) == 2                         # it stays open while the pointer moves on
-    d.open_at("Rotate")
+    d.open_at("Transform")
     assert len(chain.levels) == 2 and chain.levels[1].parent_index == 1   # another one instead
-    d.open_at("Rotate")
+    d.open_at("Transform")
     assert len(chain.levels) == 1                         # a second click closes it
     d.key("Right")
     assert len(chain.levels) == 2                         # the keys open it as before

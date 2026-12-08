@@ -25,9 +25,9 @@ from ...pixels.geom import clamp
 from ...pixels.recolor import replaced
 from ...pixels.surface import Image, Raster
 from ..assets import Asset
-from .base import BLENDED, FRAMES, GIF, INTERP, ORIGINAL_SIZE, Obj, raster_of, register
+from .base import BLENDED, DISTORT, FRAMES, GIF, INTERP, ORIGINAL_SIZE, Obj, raster_of, register
 from .mirroring import Mirroring
-from .rotatable import Pin, PlacedImage
+from .rotatable import Pin, PlacedImage, Quad
 
 MIN_SPEED, MAX_SPEED = -4, 4      # each step halves or doubles the speed
 
@@ -118,10 +118,13 @@ class Gif(PlacedImage, Obj):
     backdrop: str = "checker"         # what the frame list shows its frames on (rotatable.BACKDROPS)
     pin: Optional[Pin] = None         # where its pixels are, once its canvas has grown (rotatable.Pin)
     mirror: Optional[Mirroring] = None   # Tools > Mirror, as it keeps it (objects/mirroring.py)
+    quad: Optional[Quad] = None       # where its four corners are, once it is distorted (rotatable.Quad)
 
+    DISTORTS = True          # Object > Transform > Distort: its corners are grabbed, and its sides between them
+    GRABS_SIDES = True
     TYPE = "gif"
     KIND = "GIF"
-    PROPS = frozenset({ORIGINAL_SIZE, GIF, FRAMES, INTERP, BLENDED})
+    PROPS = frozenset({ORIGINAL_SIZE, GIF, FRAMES, INTERP, BLENDED, DISTORT})
     HELP = "kind.gif"
     SHRINKS = True
 
@@ -262,7 +265,7 @@ class Gif(PlacedImage, Obj):
         return gif_file.write(frames, times, loop)
 
     def describe(self, frame: int = 0) -> str:
-        return f"GIF {self.w}x{self.h} FRAME {frame + 1}/{self.frame_count()}"
+        return "GIF {}x{} FRAME {}/{}".format(*self.size_shown(), frame + 1, self.frame_count())
 
     def colors(self):
         return []

@@ -23,6 +23,7 @@ from typing import Dict, Optional, Tuple, get_type_hints
 from ..pixels import font, png
 from ..pixels.errors import ImageError
 from ..pixels.palette import AUTO, FULL
+from ..pixels.distort import convex, corner_points
 from ..pixels.resample import MODES, NEAREST
 from .assets import Asset
 from .background import BACKGROUNDS, GradientBg
@@ -33,7 +34,7 @@ from .objects.base import TEXT
 from .objects.gif import Frames
 from .objects.mirroring import Mirroring, kept as kept_mirror
 from .objects.polygon import Pivot
-from .objects.rotatable import BACKDROPS, CHECKER, Pin
+from .objects.rotatable import BACKDROPS, CHECKER, Pin, Quad
 from .starts import tidied_deck
 from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 
@@ -104,7 +105,9 @@ def _format_4(raw: dict) -> dict:
     """The `deck.json` of format 4 as format 5 writes it: unchanged. Format
     5 added a GIF's `start`, the click that starts it in present mode. A
     deck of format 4 has none, so every GIF plays as soon as its slide
-    appears, as it did."""
+    appears, as it did. Format 5 also added a picture's `quad`, where the
+    four corners of a distorted bitmap, GIF or photo are. A deck of format
+    4 has none, so no picture is distorted."""
     return raw
 
 
@@ -176,6 +179,7 @@ FIELDS = {
     Optional[Pin]: (lambda v: [_exact_out(n) for n in v.numbers()], lambda v, asset: _read_pin(v)),
     Pivot: (lambda v: [_exact_out(n) for n in v], lambda v, asset: _read_pivot(v)),
     Optional[Mirroring]: (lambda v: _mirror_out(v), lambda v, asset: _read_mirror(v)),
+    Optional[Quad]: (lambda v: list(v), lambda v, asset: _read_quad(v)),
 }
 PIXELS = "rgba"                  # a bitmap's pixels: not in deck.json but a PNG among the assets ("png")
 # Never written: a bitmap's size in pixels, which its PNG gives (`_bitmap`).
@@ -599,6 +603,8 @@ def _check(obj) -> None:
         elif kind == Optional[Pin] and v is not None:
             if v.w * v.h > AREA_LIMIT:
                 raise TooLarge(f"damaged: a pin of {float(v.w):g}x{float(v.h):g}")
+        elif kind == Optional[Quad] and v is not None:
+            _check_quad(obj)
     props = obj.props()
     if size:                                   # the object has a box: a rectangle, a circle or a picture
         w, h = size["w"], size["h"]
@@ -612,6 +618,14 @@ def _check(obj) -> None:
             w, h = drawn
             if w > COORD_LIMIT or h > COORD_LIMIT or w * h > DRAWN_LIMIT:
                 raise TooLarge(f"damaged: a size of {w}x{h}")
+
+
+def _check_quad(obj) -> None:
+    """Check a distorted picture: the box that holds its four corners,
+    before any rotation, is within the limits for a picture."""
+    w, h = obj.size_shown()
+    if w > COORD_LIMIT or h > COORD_LIMIT or w * h > AREA_LIMIT:
+        raise TooLarge(f"damaged: a distorted picture of {w}x{h}")
 
 
 def _drawn_size(obj, props) -> Optional[Tuple[int, int]]:
@@ -743,6 +757,20 @@ def _read_pin(v) -> Pin:
     return Pin(*nums)
 
 
+def _read_quad(v) -> Quad:
+    """Where a distorted picture's four corners are (doc/objects/rotatable.py):
+    eight numbers, each a fraction of the picture's box, that make a convex
+    outline in the order of the box's own corners."""
+    if not isinstance(v, list) or len(v) != 8:
+        raise DeckError("damaged: a picture's corners")
+    for n in v:
+        _within(n, -COORD_LIMIT, COORD_LIMIT, "a picture's corner")
+    quad = tuple(float(n) for n in v)
+    if not convex(corner_points(quad), 1e-12, either=False):
+        raise DeckError("damaged: a picture's corners")
+    return quad
+
+
 def _read_pivot(v) -> Tuple[float, float]:
     """The point a rotated polygon rotates about: two numbers in range."""
     if not isinstance(v, list) or len(v) != 2:
@@ -787,7 +815,8 @@ def _bitmap(d: dict, sw: int, sh: int, rgba: bytes) -> Bitmap:
     return Bitmap(num("x"), num("y"), num("w", sw), num("h", sh), sw, sh, rgba, num("id"),
                    num("angle"), bool(d.get("flip", False)), _interp(d.get("interp")),
                    _backdrop(d.get("backdrop")), _read_pin(d["pin"]) if d.get("pin") is not None else None,
-                   _read_mirror(d["mirror"]) if d.get("mirror") is not None else None)
+                   _read_mirror(d["mirror"]) if d.get("mirror") is not None else None,
+                   _read_quad(d["quad"]) if d.get("quad") is not None else None)
 
 
 def _interp(v) -> str:

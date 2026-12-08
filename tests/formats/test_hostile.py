@@ -118,6 +118,10 @@ def gif_of(sw: int, sh: int, frames: int, fw: int = 1, fh: int = 1, min_code: in
     ("an interior gradient of no bands",
      lambda r: first(r, "rect")["style"].update(gradient={"colors": ["#FF0000"], "bands": 0})),
     ("an interior gradient that is a list", lambda r: first(r, "rect")["style"].update(gradient=["#FF0000"])),
+    ("a picture's corners of NaN",
+     lambda r: json.dumps(r).replace('"type": "bitmap", ', '"type": "bitmap", "quad": [0, 0, 1, 0, NaN, 1, 0, 1], ', 1)),
+    ("a GIF's corners almost in a line",
+     lambda r: first(r, "gif").update(quad=[0, 0, 1, 0, 1, 1, 0.5 - 1e-9, 0.5 + 1e-9], interp="linear")),
     ("an interior gradient at an angle of text",
      lambda r: first(r, "rect")["style"].update(gradient={"colors": ["#FF0000"], "angle": "up"})),
 ])
@@ -165,6 +169,8 @@ UNDRAWABLE = {
     "one line of 12,000 characters": lambda: Text(0, 0, "W" * 12000, "calculator", 1, 1, STYLE, 1),
     "50,000 lines": lambda: Text(0, 0, "W\n" * 50000, "calculator", 1, 1, STYLE, 1),
     "a 1x1 bitmap pinned to 32768x32768": lambda: pinned(32768, 32768),
+    "a bitmap whose corners are 6000 pixels apart each way":
+        lambda: Bitmap(0, 0, 100, 100, 2, 2, RED * 4, 1, quad=(-30.0, -30.0, 30.0, -30.0, 30.0, 30.0, -30.0, 30.0)),
     "a group that holds a polygon with no points":
         lambda: Group((Rect(0, 0, 5, 5, STYLE, 1), Polygon((), STYLE, True, 2)), 3),
 }
@@ -200,6 +206,10 @@ DRAWABLE = {
     "a GIF held at a frame number that it does not have": lambda: Gif(0, 0, 2, 2, None, id=1, edited=frames(50, 50), hold=9),
     "a bitmap of one pixel": lambda: Bitmap(0, 0, 1, 1, 1, 1, RED, 1),
     "a bitmap stretched to 640x360": lambda: Bitmap(-160, -90, 640, 360, 2, 2, RED * 4, 1, interp="linear"),
+    "a Linear bitmap with its corners at the corners of the 50% view":
+        lambda: Bitmap(0, 0, 320, 180, 2, 2, RED * 4, 1, interp="linear",
+                       quad=(-0.5, -0.5, 1.5, -0.25, 1.5, 1.5, -0.25, 1.25)),
+
 }
 
 

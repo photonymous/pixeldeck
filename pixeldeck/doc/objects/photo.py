@@ -52,11 +52,12 @@ from ...pixels import autopal, fewcolors
 from ...pixels.palette import AUTO, FULL, in_auto, reduced
 from ...pixels.resample import LINEAR, NEAREST, resample
 from ...pixels.surface import Image, Raster
+from ...pixels.distort import AVERAGE
 from ...pixels.transform import cleared, transformed
 from ..assets import Asset
-from .base import BLENDED, INTERP, ORIGINAL_SIZE, PHOTO, Obj, register
+from .base import BLENDED, DISTORT, INTERP, ORIGINAL_SIZE, PHOTO, Obj, register
 from .bitmap import Bitmap
-from .rotatable import PlacedImage, stepped, whole_step
+from .rotatable import PlacedImage, Quad, stepped, whole_step
 
 @lru_cache(maxsize=24)
 def _drawn_in(source: Asset) -> Optional[Image]:
@@ -130,12 +131,15 @@ class Photo(PlacedImage, Obj):
     flip: bool = False
     interp: str = NEAREST         # made bigger in blocks, or smoothly
     auto: Optional[Asset] = None  # the picture in the palette it was drawn in, found from the JPEG's own pixels
+    quad: Optional[Quad] = None   # where its four corners are, once it is distorted (rotatable.Quad)
 
     SHRINKS = True           # shown smaller than its own size: averaged, then dithered
     ANY_SIZE = True          # the mouse resizes it to any size, a corner keeping its shape (`resized_in_steps`)
+    DISTORTS = True          # Object > Transform > Distort: its corners are grabbed, and its sides between them
+    GRABS_SIDES = True
     TYPE = "photo"
     KIND = "PHOTO"
-    PROPS = frozenset({ORIGINAL_SIZE, INTERP, PHOTO})         # and BLENDED, in every color (`props`)
+    PROPS = frozenset({ORIGINAL_SIZE, INTERP, PHOTO, DISTORT})         # and BLENDED, in every color (`props`)
     HELP = "kind.photo"
 
     @classmethod
@@ -201,7 +205,10 @@ class Photo(PlacedImage, Obj):
 
         In the palette it was drawn in and shown smaller, each pixel is the
         most central color of those it covers. Any other photo is stretched
-        and rotated in its own colors, its palette put on the pixels shown."""
+        and rotated in its own colors, its palette put on the pixels shown.
+        A distorted photo is always drawn this way (`distorted_pixels`)."""
+        if self.quad is not None:
+            return self.distorted_pixels()
         if self.angle % 90 == 0:
             return None
         own = self.source_size()
@@ -212,6 +219,25 @@ class Photo(PlacedImage, Obj):
         if smaller or (self.w, self.h) == own or self.interp == LINEAR:
             return _rotated(self.source, *place[:2], self.interp, self.bits, self.gray, self.dither, *place[2:])
         return None
+
+    def distorted_pixels(self) -> Tuple[Image, int, int]:
+        """Distorted, the pixels it shows: (the pixels, how far across and
+        down they start from its x and y). In the palette it was drawn in,
+        each pixel is the pixel under its center, so no color is blended.
+        Any other photo is distorted in its own colors, averaged where it
+        is shown smaller, and its palette is put on the pixels shown.
+        Mirrored or rotated by quarters, its pixels are moved after that,
+        so it is not dithered again."""
+        home = self.moved(-self.x, -self.y)
+        own = self.recovered() if self.bits >= AUTO else None
+        if own is not None:
+            img, x, y = home.distorted_image(own, NEAREST)
+            return (fewcolors.grays(img) if self.gray else img), x, y
+
+        def palette(img: Image) -> Image:
+            img = reduced(img, self.bits, self.gray, self.dither) if self.bits < AUTO else in_auto(img, None, self.gray)
+            return cleared(img)
+        return home.distorted_image(self.source.frames[0], LINEAR if self.interp == LINEAR else AVERAGE, palette)
 
     def raster(self, frame: int = 0) -> Raster:
         rotated = self.rotated_pixels()

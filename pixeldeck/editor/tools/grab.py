@@ -88,6 +88,8 @@ class PartDrag(Drag):
                 dx, dy = along_one_axis(dx, dy)
             self.side_moved = (dx, dy)
             new = points.moved_side(obj, self.part.which, dx, dy)
+        if new is obj and (dx or dy) and kind != "resize":
+            return                               # a picture's corners would make no convex outline: as the drag last left it
         if further_out(new.box(), obj.box(), AROUND):
             return                               # past the limit (a point, a side, a size it snapped to): as it was
         s.preview_slide(s.current.replace_obj(new))
@@ -220,8 +222,8 @@ class GrabsSelected(DragsWalls):
         if walls:
             return Part("resize", walls)
         obj = objs[0]
-        if obj.EDITS_POINTS and self.editing_points(ed) is not obj:
-            return None
+        if (obj.EDITS_POINTS or obj.DISTORTS) and self.editing_points(ed) is not obj:
+            return None                # a polygon not gone into, a picture without Distort on
         got = points.part_at(obj, *ed.view.to_slide(cx, cy))
         return Part(*got) if got else None
 
@@ -271,13 +273,15 @@ def snaps(obj) -> bool:
         return not obj.smooth
     if obj.ANY_SIZE:              # a photo takes any size up to its own
         return False
-    return bool({ORIGINAL_SIZE, QR} & obj.props()) and obj.interp != LINEAR
+    return bool({ORIGINAL_SIZE, QR} & obj.props()) and obj.interp != LINEAR and obj.quad is None
 
 
 def outline_color(obj):
     """The color of the outline a point or side grabber lies on: the
     object's ink, or with no outline its fill."""
     st = obj.style
+    if st is None:
+        return (0, 0, 0)              # a picture's corner or side
     return st.ink if st.ink is not None else st.fill if st.fill is not None else (0, 0, 0)
 
 

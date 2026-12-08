@@ -405,6 +405,12 @@ also: bring to front, send to back, z-order, layer
 gray: Select objects to change their order.
 Controls the stacking order of overlapping objects. Press ] or [ to move selected objects one layer forward or backward, and } or { to send them to the very front or back.
 
+== obj.transform
+also: rotate, mirror, flip, distort, perspective, skew
+gray: Select objects to rotate, flip, or distort them.
+Submenu for transforming the selected objects. Rotate right and Rotate left rotate them by 90 degrees, and Rotate 180 degrees by 180 degrees. Flip horizontal and Flip vertical mirror them. The Distort function stretches a bitmap, GIF, or photo to fit a 4-sided polygon.
+Object > Untransform, just below this submenu, removes these transformations and any resizing.
+
 == obj.rotate
 also: rotate, mirror, flip
 gray: Select objects to rotate or flip them.
@@ -491,13 +497,13 @@ At whole-number scales, each font pixel renders as a crisp block. Dragging a res
 
 == obj.untransform
 also: original size, reset size, reset rotation, unrotate, straighten, upright, actual size
-gray: Select a resized, rotated, or mirrored object to untransform it.
-Resets selected objects to their original size and orientation. A bitmap, GIF, or photo returns to 1:1 pixel size, upright and unmirrored, aligned to whole pixels in the same position it appears while editing; any drawn pixels or canvas size changes are preserved. A text object returns to 1x scale, upright and unmirrored, around its center. A rectangle, circle, or polygon is reset to upright around its center while keeping its current size. A line does not store a separate rotation and remains unchanged; a group untransforms each object inside it.
+gray: Select a resized, rotated, mirrored, or distorted object to untransform it.
+Resets selected objects to their original size and orientation. A bitmap, GIF, or photo returns to 1:1 pixel size, upright and unmirrored, aligned to whole pixels in the same position it appears while editing; any drawn pixels or canvas size changes are preserved. Untransform also removes a distortion that was made with Transform > Distort. A text object returns to 1x scale, upright and unmirrored, around its center. A rectangle, circle, or polygon is reset to upright around its center while keeping its current size. A line does not store a separate rotation and remains unchanged; a group untransforms each object inside it.
 With Nearest interpolation, dragging a bitmap or GIF resize handle snaps to whole-number multiples or divisions (such as 1/2 or 1/3) of the original size unless you hold Ctrl; Linear interpolation resizes freely. Photos can resize freely up to their original dimensions. While snapping, the status readout displays INTEGER SCALING MODE, the outline tracks the pointer, and a label shows the current scale (such as 1.3x); releasing the mouse snaps to the nearest whole multiple below it.
 
 == obj.interpolation
 gray: Select a bitmap, GIF, or photo to choose how it is resized.
-Sets how a bitmap, GIF, or photo is resized and rotated. Nearest keeps every pixel sharp: enlarging repeats pixels, shrinking samples source pixels without blending, and rotation selects the source pixel under each destination pixel's center. Linear blends pixels instead: shrinking averages the source pixels covered by each new pixel, enlarging interpolates between neighboring pixels, and rotation blends pixels the same way with a soft one-pixel edge.
+Sets how a bitmap, GIF, or photo is resized, rotated, and distorted. Nearest keeps every pixel sharp: enlarging repeats pixels, shrinking samples source pixels without blending, and rotation or distortion selects the source pixel under each destination pixel's center. Linear blends pixels instead: shrinking averages the source pixels covered by each new pixel, enlarging interpolates between neighboring pixels, and rotation or distortion blends pixels the same way with a soft one-pixel edge.
 With Nearest, dragging a resize handle snaps to whole-number multiples or divisions (1/2, 1/3, and so on) of the original size unless you hold Ctrl; Linear always resizes freely. A stretched and rotated image is sampled once directly from its source pixels. Quarter rotations and flips move pixels exactly under either mode.
 A photo using a limited palette (1 to 16 bits, or auto) always uses Nearest, so Linear is disabled because blending would introduce colors outside its palette. A photo set to full can use Linear.
 Available in Object > Image and in the Image submenu of a bitmap's or GIF's right-click menu; when multiple objects are selected, it applies to all of them.
@@ -507,6 +513,15 @@ gray: A photo using a palette (1 to 16 bits, or auto) always uses Nearest becaus
 also: smooth, blend, blur, bilinear, antialias
 Blends pixels when a bitmap, GIF, or full-color photo is resized or rotated: shrinking averages the source pixels covered by each new pixel, enlarging interpolates between neighboring pixels, and rotation blends pixels the same way with a soft one-pixel edge. Because blending creates intermediate colors not in the original image, photos restricted to a palette cannot use it.
 A Linear bitmap or GIF resizes freely without snapping to whole multiples. Quarter rotations and flips move pixels directly without blending.
+
+== obj.distort
+also: perspective, skew, warp, tilt, slant, keystone, four corners, free transform, texture, 3D
+gray: Select one bitmap, GIF, or photo to distort it. To distort text or a shape, convert it to a bitmap first with Object > Fuse into bitmap.
+Gives the selected bitmap, GIF, or photo four corner handles. Drag each corner handle to a new position. The picture is stretched to fit the 4-sided polygon defined by the corner handles. The mapping is a perspective transformation, so straight lines remain straight and the picture can be shown in perspective.
+While Distort is on, a corner handle marks each corner, and the twinkling outline follows the sides of the polygon. Drag a corner handle to move one corner. Drag a side to move both of its corners (hold Shift to constrain the drag horizontally or vertically). Drag inside the picture to move the entire picture. Drag the rotation handle to rotate the picture. The polygon must stay convex: if a drag would make the polygon concave or self-intersecting, the corner stays at its last valid position. Each drag is one undo step.
+Press Esc to turn Distort off. The picture remains selected with the Select tool, and it stays distorted when you move, resize, rotate, or flip it. Selecting another object or choosing another tool also turns Distort off. Choose Distort again to adjust the corner handles.
+Image > Interpolation sets how a distorted picture is rasterized. Nearest uses nearest-neighbor interpolation, which keeps every pixel sharp. Linear uses bilinear interpolation and antialiases the edge over one pixel. A distorted picture resizes freely, without snapping to whole-number multiples of its original size. Object > Untransform removes the distortion together with any resizing, rotation, and mirroring. Drawing in a distorted bitmap displays the bitmap upright at 1:1 pixel size, and the bitmap is distorted again when you finish.
+Available in Object > Transform and in the Transform submenu of the right-click menu of a bitmap, GIF, or photo.
 
 == obj.gif
 gray: Select a GIF to set how it plays.
@@ -682,7 +697,7 @@ name: Bitmap object
 also: sketch, picture
 title: BITMAP
 A raster pixel image created from an imported PNG, a converted photo, a pasted image, pixels copied with Select pixels, or a Pencil sketch. Choose Image > Add frame to convert it into a two-frame GIF, or choose Image > Frames > Edit frames to open it as a single-frame animation first (adding a second frame converts it into a GIF).
-By default, scaling keeps pixels sharp; set Image > Interpolation to Linear (in the Object menu or the right-click menu) to blend pixels when resizing or rotating. With Nearest interpolation, dragging a corner handle snaps to whole-number multiples or divisions (1/2, 1/3, and so on) of the original size, and dragging a side snaps along one axis; hold Ctrl or switch to Linear to resize freely.
+By default, scaling keeps pixels sharp; set Image > Interpolation to Linear (in the Object menu or the right-click menu) to blend pixels when resizing or rotating. With Nearest interpolation, dragging a corner handle snaps to whole-number multiples or divisions (1/2, 1/3, and so on) of the original size, and dragging a side snaps along one axis; hold Ctrl or switch to Linear to resize freely. Transform > Distort stretches the bitmap to fit a 4-sided polygon that you define with four corner handles.
 To select a bitmap, click any opaque pixel (transparent areas let clicks pass through to objects underneath); once selected, you can drag anywhere inside its bounding box.
 While a bitmap is selected, Pencil strokes draw directly into it. Press Enter or double-click it with the Select tool to edit it with your most recently used drawing tool (Pencil by default, or Floodfill or Select pixels if used last). If the bitmap is scaled or rotated, editing displays it upright at 1:1 pixel size with an EDITING 1:1 indicator. Each stroke is recorded as an individual undo step. Press Esc to finish drawing and restore the bitmap's scaled and rotated view; it remains selected with the Select tool so you can move, resize, or rotate it. Esc steps out one level at a time: first clearing any pixel selection, then exiting drawing mode, and finally deselecting the object. Drawing with a fully transparent color erases pixels.
 keys: Drag:move | Arrows:move 1 px | Enter:draw in it | F:fill | ] [:raise/lower | Del:delete | Right-click:menu
@@ -692,7 +707,7 @@ name: Photo object
 also: jpeg, photograph, picture, palette, dither
 title: PHOTO
 A many-color image added via Import or Paste, such as a JPEG. A photo retains its original colors and is rendered using the palette chosen in the PICTURE box (press Enter, double-click the photo, or choose Image > Photo colors... to change it at any time).
-Dithering is always computed at the displayed size: when shrunk, the image is averaged down first and then dithered at the new size so shrinking never distorts the dither pattern; when enlarged, each dithered pixel scales up as a crisp block like a bitmap. When rotated to an angle that is not a multiple of 90 degrees, the image is rotated in full color first and dithered afterward so the dither aligns with the displayed pixels (photos enlarged into blocks rotate their blocks directly). A photo using a palette stays strictly within that palette's colors, so its Interpolation is always Nearest; only a photo set to full can use Linear interpolation for smooth enlargement and rotation.
+Dithering is always computed at the displayed size: when shrunk, the image is averaged down first and then dithered at the new size so shrinking never distorts the dither pattern; when enlarged, each dithered pixel scales up as a crisp block like a bitmap. When rotated to an angle that is not a multiple of 90 degrees, the image is rotated in full color first and dithered afterward so the dither aligns with the displayed pixels (photos enlarged into blocks rotate their blocks directly). A photo using a palette stays strictly within that palette's colors, so its Interpolation is always Nearest; only a photo set to full can use Linear interpolation for smooth enlargement and rotation. Transform > Distort stretches the photo to fit a 4-sided polygon that you define with four corner handles. A distorted photo is resampled in full color first and dithered afterward, as a rotated photo is.
 A photo set to auto uses its detected source palette without averaging or dithering: when shrunk, each output pixel selects from the colors of the source pixels it replaces (whether upright or rotated); when enlarged, pixels scale up as crisp blocks.
 Drag a corner handle to resize a photo to any size up to its original dimensions while keeping its proportions, or drag a side handle to move that edge independently; hold Ctrl to stretch freely. Beyond its original size, resizing snaps to whole-number multiples (2x, 3x, and so on) unless the photo is set to full with Linear interpolation.
 You cannot draw directly on a photo. Selecting Pencil or Floodfill while a photo is selected prompts you to convert it to a bitmap first; the converted bitmap looks identical, but its palette can no longer be changed and resizing no longer re-dithers it (Ctrl+Z undoes the conversion). Use Edit > Copy as bitmap to copy it as a bitmap while keeping the original photo intact. A photo's colors are never added to the color chooser's swatches.
@@ -728,7 +743,7 @@ Keep photo (or Esc) leaves the photo unchanged and returns to the Select tool. D
 == kind.gif
 name: GIF object
 also: animation
-An animated GIF played frame by frame. By default (Nearest interpolation), resizing keeps pixels sharp and snaps to whole-number multiples or divisions (1/2, 1/3, and so on) of the original size unless you hold Ctrl. Setting Image > Interpolation to Linear (in the Object menu or the right-click menu) blends pixels and resizes freely.
+An animated GIF played frame by frame. By default (Nearest interpolation), resizing keeps pixels sharp and snaps to whole-number multiples or divisions (1/2, 1/3, and so on) of the original size unless you hold Ctrl. Setting Image > Interpolation to Linear (in the Object menu or the right-click menu) blends pixels and resizes freely. Transform > Distort stretches the GIF to fit a 4-sided polygon that you define with four corner handles.
 Playback behaves the same in the editor as during presentations, except for a GIF set to start on a click (Object > Image > GIF playback...), which waits on its first frame during a presentation until its click. To select a playing GIF, click any pixel that is visible in at least one frame, not only the frame currently displayed.
 Press Enter or double-click to edit frames in place, open Object > Image > Frames for all frame commands, or use Export GIF to save it as a separate file.
 keys: Drag:move | Arrows:move 1 px | Enter:edit frames | + -:GIF speed | ] [:raise/lower | Del:delete | Right-click:menu
@@ -792,7 +807,7 @@ Contains Select objects, Select pixels (rectangle, lasso, brush, or by color), a
 
 == menu.Object
 title: OBJECT MENU
-Actions and styling for the selected object: stacking order, rotation, fusing into a bitmap, and property controls for outlines or lines, fills, text (Text style, Edit text, and Character map), and images. Entries that do not apply to the current selection are grayed out; an object's right-click menu contains the same applicable entries.
+Actions and styling for the selected object: stacking order, Transform (rotation, flipping, and distorting a picture), fusing into a bitmap, and property controls for outlines or lines, fills, text (Text style, Edit text, and Character map), and images. Entries that do not apply to the current selection are grayed out; an object's right-click menu contains the same applicable entries.
 Use Image > Frames to manage a GIF's frames. When a drawing tool is active with nothing selected, style entries set the defaults for the next object you draw.
 
 == menu

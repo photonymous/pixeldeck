@@ -1,4 +1,5 @@
-from ...doc.objects.base import BLENDED, DITHER, FILL, FRAMES, GIF, INTERP, ORIGINAL_SIZE, PHOTO, POINTS, QR, TEXT_INK, TEXT, WIDTH
+from ...doc.objects.base import BLENDED, DISTORT, DITHER, FILL, FRAMES, GIF, INTERP, ORIGINAL_SIZE, PHOTO, POINTS, QR, TEXT_INK, \
+    TEXT, WIDTH
 from ...edit import ops
 from ..qrbox import open_box
 from .registry import action, on_selection
@@ -47,7 +48,9 @@ action("obj.top", "Raise to &top", "}", **_ORDER, run=on_selection(ops.order, "t
 action("obj.raise", "&Raise", "]", **_ORDER, run=on_selection(ops.order, "up"))
 action("obj.lower", "&Lower", "[", **_ORDER, run=on_selection(ops.order, "down"))
 action("obj.bottom", "Lower to &bottom", "{", **_ORDER, run=on_selection(ops.order, "bottom"))
-action("obj.rotate", "&Rotate", applies=_rotatable, sub="rotate", run=lambda ed: None)
+# Transform: rotating, mirroring, and a picture's four corners (Distort, below). Its letter is R, as it
+# was when the submenu was Rotate: T is Cut's in the right-click menus.
+action("obj.transform", "T&ransform", applies=_rotatable, sub="transform", run=lambda ed: None)
 action("rotate.right", "Rotate &right", "Ctrl+R", applies=_rotatable,
        run=lambda ed: ed.objects.rotate_selection(90), help="obj.rotate", on_pixels=True)
 action("rotate.left", "Rotate &left", "Ctrl+L", applies=_rotatable,
@@ -98,6 +101,11 @@ action("obj.photo_colors", "Photo &colors...", "Enter", needs=PHOTO,
 action("obj.to_bitmap", "Convert to &bitmap", needs=PHOTO, run=lambda ed: ed.objects.to_bitmaps())
 action("obj.recolor", "Replace co&lor...", needs=FRAMES, run=lambda ed: ed.objects.pick_recolor(),
        while_sketching=True)
+# A picture's four corners, dragged apart with the Select tool (tools/select.py); Untransform puts them
+# back. It is in the Transform submenu, after the rotations and the flips.
+action("obj.distort", "&Distort", needs=DISTORT,
+       applies=lambda ed: ed.gif_editing is None and ed.session.selected_one(DISTORT) is not None,
+       run=lambda ed: ed.distort_selected(), half_view=False)
 
 
 # -- a GIF's frames (editor/gifedit.py) --------------------------------------------------------------

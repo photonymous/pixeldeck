@@ -22,10 +22,10 @@ from ...pixels.flood import flood
 from ...pixels.recolor import replaced
 from ...pixels.surface import CLEAR, H, W, Image, Raster
 from ..assets import Asset
-from .base import BLENDED, FRAMES, INTERP, ORIGINAL_SIZE, PIXELS, Obj, register
+from .base import BLENDED, DISTORT, FRAMES, INTERP, ORIGINAL_SIZE, PIXELS, Obj, register
 from .gif import Gif
 from .mirroring import Mirroring, shifted
-from .rotatable import Pin, PlacedImage, canvas_cut, upright_at
+from .rotatable import Pin, PlacedImage, Quad, canvas_cut, upright_at
 
 
 
@@ -46,11 +46,14 @@ class Bitmap(PlacedImage, Obj):
     backdrop: str = "checker"     # what the frame list shows it on, edited as a GIF (rotatable.BACKDROPS)
     pin: Optional[Pin] = None     # where its pixels are, once its canvas has grown (rotatable.Pin)
     mirror: Optional[Mirroring] = None   # Tools > Mirror, as it keeps it (objects/mirroring.py)
+    quad: Optional[Quad] = None   # where its four corners are, once it is distorted (rotatable.Quad)
 
     SHRINKS = True           # shown at 1/2, 1/3, ... of its size: every 2nd, 3rd pixel, no averaging
+    DISTORTS = True          # Object > Transform > Distort: its corners are grabbed, and its sides between them
+    GRABS_SIDES = True
     TYPE = "bitmap"
     KIND = "BITMAP"
-    PROPS = frozenset({ORIGINAL_SIZE, PIXELS, FRAMES, INTERP, BLENDED})
+    PROPS = frozenset({ORIGINAL_SIZE, PIXELS, FRAMES, INTERP, BLENDED, DISTORT})
     HELP = "kind.bitmap"
 
     @classmethod
@@ -83,8 +86,9 @@ class Bitmap(PlacedImage, Obj):
     # -- the pencil ------------------------------------------------------------------
     @property
     def as_drawn(self) -> bool:
-        """Shown pixel for pixel: not stretched, mirrored or rotated."""
-        return (self.w, self.h) == (self.src_w, self.src_h) and not self.is_rotated and not self.pinned()
+        """Shown pixel for pixel: not stretched, mirrored, rotated or distorted."""
+        return (self.w, self.h) == (self.src_w, self.src_h) and not self.is_rotated and not self.pinned() \
+            and self.quad is None
 
     def upright(self) -> "Bitmap":
         """Pixel for pixel and upright, about the point it rotates about: how
@@ -92,7 +96,7 @@ class Bitmap(PlacedImage, Obj):
         if self.as_drawn:
             return self
         x, y = upright_at(self)
-        return replace(self, x=x, y=y, w=self.src_w, h=self.src_h, angle=0, flip=False, pin=None)
+        return replace(self, x=x, y=y, w=self.src_w, h=self.src_h, angle=0, flip=False, pin=None, quad=None)
 
     def on_canvas(self, box: Tuple[int, int, int, int]) -> "Bitmap":
         """Shown pixel for pixel and upright (see `upright`): the same pixels

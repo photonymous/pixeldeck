@@ -21,8 +21,16 @@ messages have the details.
   would change slides restart the slide, in present mode and in exported
   web pages, so that a presenter can show the slide's GIFs again from a
   remote.
+- Object > Rotate is now Object > Transform. It holds the rotations and
+  the flips, as before, and the new Distort function.
+- Object > Transform > Distort lets you drag each of the four corners of
+  a bitmap, GIF or photo to a new position. The picture is stretched to
+  fit the 4-sided polygon defined by the handles. Nearest-neighbor or
+  Linear interpolation is used for rasterization. Untransform
+  removes the distortion.
 - The deck file format is now version 5. GIFs can now be told when to
-  start. Decks saved by this version do not open in 0.4.0 or earlier.
+  start, and pictures can be distorted. Decks saved by this version do
+  not open in 0.4.0 or earlier.
 
 ## 0.4.0 (December 7, 2026)
 

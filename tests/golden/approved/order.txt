@@ -157,3 +157,5 @@ qr_box
 pick_playback_start
 present_gif_waiting
 present_pointer
+distort
+menu_object_transform

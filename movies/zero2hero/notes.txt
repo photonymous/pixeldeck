@@ -215,7 +215,7 @@ twelve clicks. Geology took
 longer, and had no deadline.
 
 == hills.dup
-# On screen: Ctrl+D copies the mountains; Object > Rotate > Flip
+# On screen: Ctrl+D copies the mountains; Object > Transform > Flip
 # horizontal flips the copy over.
 Ctrl+D, and flip it.
 A second range: the first

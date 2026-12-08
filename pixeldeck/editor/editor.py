@@ -23,7 +23,7 @@ from typing import Optional, Tuple
 
 from ..doc.background import ColorBg
 from ..doc.objects import Text, raster_of
-from ..doc.objects.base import FRAMES, GIF, PHOTO, PIXELS, QR, TEXT
+from ..doc.objects.base import DISTORT, FRAMES, GIF, PHOTO, PIXELS, QR, TEXT
 from ..doc.objects.gif import LOOK_MS
 from ..doc.render import render_around, render_slide
 from ..pixels.events import HELD_M, LEFT, RIGHT, Key, MouseDown, MouseMove, MouseUp, Wheel
@@ -396,6 +396,15 @@ class Editor(Layer):
             return
         self.finish_sketching()
         self.sketching = Sketching(self, obj)
+
+    def distort_selected(self) -> None:
+        """Object > Transform > Distort: the four corners of the one selected
+        picture can be dragged, with the Select tool (tools/select.py)."""
+        obj = self.session.selected_one(DISTORT)
+        if obj is None:
+            return
+        self.set_tool("select")
+        self.tools["select"].distort(self, obj)
 
     def finish_sketching(self) -> None:
         """The pencil is done with a bitmap: it is shown as before
@@ -1052,6 +1061,8 @@ class Editor(Layer):
             return "tool.marquee", None            # the picture Select pixels works in: what it can do there
         obj = self.hit(sx, sy)
         if obj is not None:
+            if obj.DISTORTS and self.tool.editing_points(self) is obj:
+                return "obj.distort", None         # a picture being distorted: what a drag does to it now
             return obj.HELP, obj.describe(obj.frame_at(self.elapsed()))
         return "region.slide", self.slide_heading()
 

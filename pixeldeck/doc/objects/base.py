@@ -35,6 +35,7 @@ BLENDED = "blended"          # its Interpolation can be Linear: blending gives i
 PHOTO = "photo"              # a photo: its colors can be chosen again, and it can become a bitmap
 POINTS = "points"            # its points and sides are edited, gone into (a polygon)
 QR = "qr"                    # a QR code: its text is edited in a box, and it has an error correction level
+DISTORT = "distort"          # its four corners can be dragged apart: a picture (Object > Transform > Distort)
 
 KINDS: Dict[str, Type["Obj"]] = {}
 
@@ -116,12 +117,14 @@ class Obj:
     GRABS_SIDES = False      # True: the sides between its vertices are grabbed too (a polygon's)
     HAS_WALLS = True         # False: no box resizes it, and its points are grabbed instead (a line's ends)
     EDITS_POINTS = False     # True: its points are grabbed only once it is gone into (a polygon's)
+    DISTORTS = False         # True: its four corners are grabbed while Distort is on (a picture's)
 
     # What a kind without these fields answers when asked. Each kind that has
     # one declares it as a field, with its own default.
     style = None             # its style, if it has one
     angle = 0                # how far it is rotated, in degrees clockwise
     interp = None            # how its pixels are resized ("nearest" or "linear"), if it has pixels
+    quad = None              # where a distorted picture's four corners are (objects/rotatable.py)
     mirror = None            # Tools > Mirror, for a bitmap or GIF that has it (objects/mirroring.py)
     start = 0                # a GIF's click number in present mode, 0 if none (doc/starts.py)
 

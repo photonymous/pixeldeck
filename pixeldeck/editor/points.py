@@ -70,6 +70,8 @@ def point_pixels(pts: Sequence[Point], closed: bool, i: int) -> Set[Point]:
 def _reach(obj) -> int:
     """How far off the middle of its outline a point or side is grabbed:
     the outline's own width either side of it, nothing beyond."""
+    if obj.style is None:
+        return 0                     # a picture's corner or side: its own pixels
     return (max(obj.style.width, 1) - 1) // 2
 
 

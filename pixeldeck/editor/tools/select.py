@@ -8,7 +8,15 @@ during a drag keeps a move to one axis and a corner to the object's
 proportions. A second
 click on the same text, soon after the first and in the same place, starts
 typing in it at the character clicked, and a third selects all of it; on a
-GIF, it starts editing its frames."""
+GIF, it starts editing its frames.
+
+Object > Transform > Distort (`distort`) goes into a picture's corners, as
+the Polygon tool goes into a polygon's points: each corner is marked and
+can be dragged by itself, and a side can be dragged with both of its
+corners (tools/grab.py). The picture has no walls while this lasts. It
+keeps its rotation handle, so that its angle and its corners can be
+adjusted together, and a drag inside the picture still moves it. Esc,
+selecting anything else, another tool or the 50% view ends it."""
 
 from __future__ import annotations
 
@@ -19,7 +27,8 @@ from ...edit.ops import reach
 from ...pixels.geom import along_one_axis, from_corners, union
 from .. import marks
 from ..aim import Aim
-from ..outline import outline_of
+from ...ui.widgets import HELP
+from ..outline import PathOutline, outline_of
 from .base import Tool
 from .drag import Drag
 from .grab import GrabsSelected, Part
@@ -173,6 +182,51 @@ class SelectTool(GrabsSelected, Tool):
     def __init__(self):
         super().__init__()
         self.angle = 0                       # what the last rotation by the round handle rotated to
+        self.editing = None                  # the id of the picture being distorted, whose corners are grabbed
+
+    def distort(self, ed, obj) -> None:
+        """Distort is on for the picture `obj` (selected): its corners and
+        sides are grabbed from now on."""
+        self.cancel(ed)
+        self.editing = obj.id
+
+    def editing_points(self, ed):
+        """The picture being distorted, while it is still the only object
+        selected. The 50% view ends Distort: nothing is reshaped there."""
+        if self.editing is None:
+            return None
+        objs = ed.session.selected()
+        if len(objs) != 1 or objs[0].id != self.editing or not objs[0].DISTORTS or ed.view.half:
+            self.editing = None
+            return None
+        return objs[0]
+
+    def first_key(self, ed, ev) -> bool:
+        if ev.key == "Esc" and not ev.mods and self.drag is None and self.editing_points(ed) is not None:
+            self.editing = None              # out to the picture, still selected
+            return True
+        return super().first_key(ed, ev)
+
+    def marks(self, ed, c):
+        pic = self.editing_points(ed)
+        if pic is not None:                  # its outline from corner to corner, and each corner marked
+            pts = pic.vertices()[0]
+            phase = marks.ants_phase(ed.app.now)
+            for a, b in zip(pts, pts[1:] + pts[:1]):
+                PathOutline(ed.view.pt(*a), ed.view.pt(*b)).draw(c, phase)
+            for p in pts:
+                marks.handle(c, *ed.view.pt(*p))
+            marks.round_handle(c, *outline_of(pic, ed.view).handle_at())     # where it is without Distort
+        return super().marks(ed, c)
+
+    def hint(self, ed):
+        """How Distort ends. The rings say what can be dragged."""
+        if self.editing_points(ed) is None or self.drag is not None:
+            return super().hint(ed)
+        return [("Esc", "done"), HELP]
+
+    def readout_now(self, ed):
+        return "DISTORT" if self.editing_points(ed) is not None else super().readout_now(ed)
 
     def double_click(self, ed, obj, ev) -> bool:
         """Is this click the second of two on the same object? It is
@@ -192,7 +246,7 @@ class SelectTool(GrabsSelected, Tool):
         tx, ty = outline_of(objs[0], ed.view).handle_at()
         if abs(x - tx) <= HANDLE_REACH and abs(y - ty) <= HANDLE_REACH:
             return Part("rotate")
-        return self.grab_part_at(ed, x, y)
+        return self.grab_part_at(ed, x, y)       # a picture being distorted: its corners and sides, no walls
 
     def down(self, ed, x, y, ev):
         s = ed.session

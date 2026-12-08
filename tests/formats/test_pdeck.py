@@ -76,9 +76,10 @@ def grown(pic, cels):
 def every_option(asset, nid: int):
     """Slides that hold every object kind, every background kind and every
     key that the file can hold, each set to a value other than its default:
-    a group within a group, photos at every color setting, and pictures
-    that are placed by a pin (grown, stretched, mirrored and rotated).
-    Return the slides and the next free id."""
+    a group within a group, photos at every color setting, pictures that
+    are placed by a pin (grown, stretched, mirrored and rotated), and
+    pictures of each kind that are distorted. Return the slides and the
+    next free id."""
     def ids():
         nonlocal nid
         nid += 1
@@ -108,6 +109,9 @@ def every_option(asset, nid: int):
         replace(Photo.from_image(own, 120, 10, ids(), "own.png", bits=FULL), w=36, h=24, interp="linear"),
         replace(Photo.from_image(own, 160, 10, ids(), "own.png", bits=AUTO), auto=Asset.of_image(drawn, "drawn.png")),
     ]
+    quad = (0.125, 0.25, 1.0, 0.0, 1.5, 1.25, -0.25, 1.0)      # Object > Transform > Distort: the four corners apart
+    distorted = [replace(pic, id=ids(), quad=quad) for pic in (
+        pictures[0], pictures[1], pictures[2], pinned[0], replace(pinned[2], start=0), photos[0])]
     ramp = Ramp(((1, 2, 3, 255), (4, 5, 6, 99), (7, 8, 9, 255)), 7, 30, True)
     shapes = [
         Line(1, 2, 30, 40, st, ids()), Rect(3, 4, 5, 6, st, ids()), Ellipse(-5, 9, 40, 2, st, ids()),
@@ -121,7 +125,7 @@ def every_option(asset, nid: int):
     title = Text(5, 60, "Two\nlines", "lcd", 2, 3, st, ids(), 33, True, "center", True, 2)
     inner = Group((Text(0, 90, "Inner", "tiny4x6", id=ids()), Rect(0, 100, 9, 9, st, ids())), ids())
     group = Group((Line(0, 80, 9, 89, st, ids()), inner, replace(pinned[0], id=ids())), ids())
-    first = Slide(tuple(pictures + pinned + photos + shapes + codes) + (title, group),
+    first = Slide(tuple(pictures + pinned + photos + distorted + shapes + codes) + (title, group),
                   ImageBg(asset, FOLDER + "/pictures/slime.gif"), "wipe left", title.id, False)
     others = (Slide((), DitherBg((1, 2, 3), (4, 5, 6), "d8"), "dissolve"),
               Slide((), GradientBg(((0, (9, 9, 9)), (90, (200, 0, 0)), (179, (0, 0, 0))), 5)),
@@ -204,6 +208,53 @@ def test_a_gifs_start_is_written_only_when_it_is_set_and_reads_back():
     back = pdeck.loads(pdeck.dumps(deck, FOLDER), FOLDER)
     assert [o.start for s in back.slides for o in s.objects if o.TYPE == "gif"] == \
         [o.start for s in deck.slides for o in s.objects if o.TYPE == "gif"]
+
+
+@pytest.mark.commit
+def test_a_pictures_corners_are_written_only_when_it_is_distorted_and_bad_corners_are_damage():
+    """Format 5 added a picture's `quad`. A picture that is not distorted
+    writes no `quad`, so its deck.json is what format 4 wrote."""
+    import json
+    quad = [0.125, 0.25, 1.0, 0.0, 1.5, 1.25, -0.25, 1.0]
+    deck = generated(0)
+    data = pdeck.dumps(deck, FOLDER)
+    raw = json.loads(zipfile.ZipFile(io.BytesIO(data)).read("deck.json"))
+    pictures = [o for s in raw["slides"] for o in s["objects"] if o["type"] in ("bitmap", "gif", "photo")]
+    with_quad = [o for o in pictures if "quad" in o]
+    assert {o["type"] for o in with_quad} == {"bitmap", "gif", "photo"} and all(o["quad"] == quad for o in with_quad)
+    assert len(with_quad) == 6 < len(pictures)
+    quads = lambda d: [o.quad for s in d.slides for o in s.objects if o.TYPE in ("bitmap", "gif", "photo")]
+    assert quads(pdeck.loads(data, FOLDER)) == quads(deck)
+
+    def with_corners(value) -> bytes:
+        """A deck of one bitmap whose `quad` is `value`, whatever that is."""
+        one_bitmap = pdeck.dumps(Deck((Slide((Bitmap(10, 10, 6, 4, 3, 2, bytes(24), 1),)),)))
+        src, out = zipfile.ZipFile(io.BytesIO(one_bitmap)), io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name in src.namelist():
+                body = src.read(name)
+                if name == "deck.json":
+                    one = json.loads(body)
+                    one["slides"][0]["objects"][0]["quad"] = value
+                    body = json.dumps(one).encode()
+                z.writestr(name, body)
+        return out.getvalue()
+
+    whole = [0, 0, 1, 0, 2, 2, 0, 1]                              # whole numbers are numbers too
+    assert pdeck.loads(with_corners(whole)).slides[0].objects[0].quad == tuple(float(n) for n in whole)
+    assert pdeck.loads(with_corners(None)).slides[0].objects[0].quad is None
+    damage = {
+        "not a list": "corners", "seven numbers": quad[:7], "ten numbers": quad + [0.5, 0.5],
+        "text for a number": quad[:7] + ["1"], "true for a number": quad[:7] + [True],
+        "out of range": quad[:7] + [1e9],
+        "a corner dented in": [0, 0, 1, 0, 0.4, 0.4, 0, 1], "three corners in a line": [0, 0, 1, 0, 0.5, 0.5, 0, 1],
+        "two sides crossing": [0, 0, 1, 1, 1, 0, 0, 1], "the other way around": [1, 0, 0, 0, 0, 1, 1, 1],
+        "one point": [0.5, 0.5] * 4,
+    }
+    for name, value in damage.items():
+        with pytest.raises(pdeck.DeckError):
+            pdeck.loads(with_corners(value))
+            pytest.fail(name)
 
 
 def test_a_newer_format_is_refused_and_one_below_the_first_is_damage():

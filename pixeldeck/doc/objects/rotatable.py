@@ -17,9 +17,10 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 from fractions import Fraction
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
-from ...pixels.rotate import placed_box, quarter_box, rotate_point, rotated_box
+from ...pixels.distort import IDENTITY, box_of, convex, corner_points, distorted, from_square
+from ...pixels.rotate import cos_sin, mirrored, placed_box, quarter_box, quarter_rotated, rotate_point, rotated_box
 from ...pixels.resample import LINEAR, MODES, NEAREST
 from ...pixels.surface import Image, Raster
 from ...pixels.transform import transformed, transformed_about
@@ -120,6 +121,48 @@ def regrown(pic, at: Tuple[int, int], size: Tuple[int, int]):
                            px, py, pic.angle, pic.flip, size)
 
 
+# A distorted picture's corners (`PlacedImage.quad`): eight numbers, the
+# top-left, top-right, bottom-right and bottom-left corner in turn, each as
+# a fraction of the picture's box before rotating, across and down. A
+# picture that is not distorted has its corners at (0, 0), (1, 0), (1, 1)
+# and (0, 1), and keeps no `quad`.
+Quad = Tuple[float, ...]
+# Each corner's own pixel lies half a pixel inside the box from the corner.
+_INWARD = ((0.5, 0.5), (-0.5, 0.5), (-0.5, -0.5), (0.5, -0.5))
+
+
+def regrown_quad(pic, at: Tuple[int, int], size: Tuple[int, int]) -> Optional[Quad]:
+    """The corners of the distorted picture `pic` once its own pixels are
+    on a new canvas (`regrown`, with the same `at` and `size`): the corners
+    of the new canvas, placed so that every pixel the picture had stays
+    where it is on the slide. None for a picture that is not distorted."""
+    if pic.quad is None:
+        return None
+    sw, sh = pic.source_size()
+    ux, uy = upright_at(pic)
+    if tuple(at) == (ux, uy) and tuple(size) == (sw, sh):
+        return pic.quad                              # the same canvas
+    s0, t0 = (at[0] - ux) / sw, (at[1] - uy) / sh
+    s1, t1 = s0 + size[0] / sw, t0 + size[1] / sh
+    place = from_square(corner_points(pic.quad))
+    pts = [place(s, t) for s, t in ((s0, t0), (s1, t0), (s1, t1), (s0, t1))] if place else [None]
+    if any(p is None for p in pts):
+        return pic.quad                              # past where the distortion reaches: the corners stay
+    quad = tuple(v for u, w in pts for v in ((u - s0) / (s1 - s0), (w - t0) / (t1 - t0)))
+    return quad if convex(corner_points(quad), 1e-9, either=False) else pic.quad
+
+
+def _fitted(size: float, asked: int, low: float, high: float) -> int:
+    """The width (or height) of a distorted picture's own box, near `size`,
+    that makes the box around its corners `asked` pixels wide, or as near
+    to that as a whole number of pixels comes. The corners lie from `low`
+    to `high` across the box, as fractions of it."""
+    def off(n: int) -> int:
+        return abs(math.ceil(high * n - 1e-9) - math.floor(low * n + 1e-9) - asked)
+    near = max(1, round(size))
+    return min((n for n in (near, near - 1, near + 1) if n >= 1), key=lambda n: (off(n), abs(n - size)))
+
+
 class RotatesAboutMiddle:
     """For a kind with `x`, `y`, `angle`, `flip` and a `middle()`."""
 
@@ -216,6 +259,7 @@ class PlacedImage(RotatesAboutMiddle):
     interp = NEAREST          # a field of the kinds that can change it
     backdrop = CHECKER        # a field of the kinds that have frames (BACKDROPS)
     pin = None                # a field of the kinds whose canvas can grow (`Pin`)
+    quad = None               # a field of the kinds that can be distorted (`Quad`)
 
     def __post_init__(self):
         if self.interp not in MODES:
@@ -252,10 +296,114 @@ class PlacedImage(RotatesAboutMiddle):
         """The size of the picture's own pixels."""
         raise NotImplementedError
 
+    # -- distorted: its four corners placed apart from its box (Object > Transform > Distort) -------
+    # The distortion comes first: the picture is drawn in its four corners,
+    # which are given as fractions of its box, and the box is then
+    # stretched, mirrored and rotated as it always is. So resizing,
+    # rotating and mirroring a distorted picture change its box and leave
+    # `quad` as it is. Everything is still sampled once (pixels/distort.py),
+    # and a quarter rotation or a mirroring moves the pixels of the
+    # distorted picture exactly, as it moves any picture's
+    # (`distorted_image`).
+    def corners_before_rotating(self) -> List[Tuple[float, float]]:
+        """Where the picture's four corners are on the slide before it is
+        mirrored and rotated: top-left, top-right, bottom-right,
+        bottom-left."""
+        ox, oy, w, h, _px, _py = (float(v) for v in self.geometry())
+        q = self.quad or IDENTITY
+        return [(ox + q[2 * i] * w, oy + q[2 * i + 1] * h) for i in range(4)]
+
+    def moved_exactly(self) -> bool:
+        """Is it mirrored or rotated by quarters and nothing else? Then
+        its pixels are moved, each onto a pixel, and not sampled again."""
+        return self.angle % 90 == 0 and self.is_rotated
+
+    def on_slide(self, pts) -> List[Tuple[float, float]]:
+        """These points of the picture before it is mirrored and rotated,
+        where they are on the slide. A picture rotated by quarters rotates
+        about a point that takes each pixel onto a pixel: the points are
+        placed as the pixels of its own box are (`quarter_box`), which can
+        be half a pixel from where its middle would take them."""
+        if not self.is_rotated:
+            return list(pts)                     # exactly: the pixels a quarter rotation moves are these
+        ox, oy, w, h, px, py = (float(v) for v in self.geometry())
+        out = [rotate_point(x, y, self.angle, px, py, self.flip) for x, y in pts]
+        if not self.moved_exactly():
+            return out
+        x, y, bw, bh = box_of([(ox, oy), (ox + w, oy + h)])
+        qx, qy, _w, _h = quarter_box((x, y, bw, bh), self.angle, px, py, self.flip)
+        ends = [rotate_point(a, b, self.angle, px, py, self.flip) for a, b in ((x, y), (x + bw, y + bh))]
+        dx, dy = qx - min(a for a, _b in ends), qy - min(b for _a, b in ends)
+        return [(a + dx, b + dy) for a, b in out] if dx or dy else out
+
+    def corners_on_slide(self) -> List[Tuple[float, float]]:
+        """Where the picture's four corners are on the slide, between
+        pixels: top-left, top-right, bottom-right, bottom-left, as the
+        picture itself has them (a mirrored picture's top-left is on the
+        right)."""
+        return self.on_slide(self.corners_before_rotating())
+
+    def vertices(self):
+        """Its four corners as slide pixels, for the Select tool to grab
+        while Distort is on (editor/points.py): the pixel of the picture in
+        each corner."""
+        if not self.DISTORTS:
+            return None
+        inward = [(x + ix, y + iy) for (x, y), (ix, iy) in zip(self.corners_before_rotating(), _INWARD)]
+        return [(math.floor(x + 1e-9), math.floor(y + 1e-9)) for x, y in self.on_slide(inward)], True
+
+    def distorted_image(self, img: Image, mode: str, palette=None) -> Tuple[Image, int, int]:
+        """`img` drawn in the picture's four corners, where the picture is:
+        (its pixels, their x, their y). `palette`, a photo's, is put on the
+        pixels sampled. A picture that is mirrored or rotated by quarters
+        is distorted before that, and the pixels are then moved exactly,
+        after `palette`, so a quarter rotation changes no pixel."""
+        if not self.moved_exactly():
+            out, x, y = distorted(img, self.corners_on_slide(), mode)
+            return (palette(out) if palette else out), x, y
+        out, x0, y0 = distorted(img, self.corners_before_rotating(), mode)
+        if palette:
+            out = palette(out)
+        ends = self.on_slide([(x0, y0), (x0 + out.w, y0 + out.h)])
+        x, y = round(min(a for a, _b in ends)), round(min(b for _a, b in ends))
+        if self.flip:
+            out = mirrored(out, True)
+        return quarter_rotated(out, self.angle % 360 // 90), x, y
+
+    def with_vertices(self, pts):
+        """With its corners moved to these slide pixels (see `vertices`).
+        Only a corner that moved changes, by as far as it moved. If the
+        corners would no longer make a convex outline, or would make it
+        the other way around (a side taken past the opposite side), the
+        picture stays as it is."""
+        got = self.vertices()
+        if got is None:
+            return self
+        _ox, _oy, w, h, _px, _py = (float(v) for v in self.geometry())
+        c, s = cos_sin(self.angle)
+        q = list(self.quad or IDENTITY)
+        for i, (new, old) in enumerate(zip(pts, got[0])):
+            dx, dy = new[0] - old[0], new[1] - old[1]
+            if dx or dy:
+                bx, by = dx * c + dy * s, -dx * s + dy * c       # along the box's own sides
+                q[2 * i] += (-bx if self.flip else bx) / w
+                q[2 * i + 1] += by / h
+        if not convex([(u * w, v * h) for u, v in corner_points(q)], either=False):
+            return self                          # dented, folded over or almost flat at a corner
+        plain = all(abs(a - b) < 1e-9 for a, b in zip(q, IDENTITY))
+        return replace(self, quad=None if plain else tuple(q))
+
+    def undistorted(self, **kw):
+        """Changed by `kw`, with its corners back on its box."""
+        return replace(self, quad=None, **kw) if self.quad is not None else replace(self, **kw)
+
     def placed(self, img: Image, interp: Optional[str] = None) -> Raster:
         """`img` drawn where the picture is: sampled as the picture is
         (or as `interp` says). It is worked out at the slide's top-left
         corner and moved, so it is the same wherever the picture is."""
+        if self.quad is not None:
+            img, x, y = self.distorted_image(img, interp or self.interp)
+            return Raster().add_image(img, x, y)
         if self.pinned():
             ox, oy, w, h, px, py = self.geometry()
             img, x, y = transformed_about(img, ox, oy, w, h, px, py, self.angle, self.flip, interp or self.interp)
@@ -267,7 +415,9 @@ class PlacedImage(RotatesAboutMiddle):
         """The bounding box of the picture's pixels where they are drawn
         (`placed`). After a rotation by quarters, the box has exactly the
         picture's width and height, exchanged by one or three quarters
-        (`placed_box`)."""
+        (`placed_box`). A distorted picture's box holds its four corners."""
+        if self.quad is not None:
+            return box_of(self.corners_on_slide())
         if self.pinned():
             ox, oy, w, h, px, py = self.geometry()
             if all(v == math.floor(v) for v in (ox, oy, w, h)):      # whole numbers: its pixels are moved, not resampled
@@ -307,6 +457,16 @@ class PlacedImage(RotatesAboutMiddle):
         x, y, w, h = box
         if tuple(box) == self.box():
             return self
+        if self.quad is not None:
+            # Distorted: the box that holds its corners takes the size
+            # asked for, so its own box changes in the same proportion.
+            _bx, _by, bw, bh = self.box()
+            if self.angle % 180 == 90:
+                w, h, bw, bh = h, w, bh, bw              # its own across is the slide's down
+            us, vs = self.quad[0::2], self.quad[1::2]
+            nw = _fitted(self.w * w / max(bw, 1), w, min(us), max(us))
+            nh = _fitted(self.h * h / max(bh, 1), h, min(vs), max(vs))
+            return self.unpinned(w=nw, h=nh).anchored_at(x, y)
         if not self.is_rotated:
             return self.unpinned(x=x, y=y, w=max(1, w), h=max(1, h))
         bx, by, bw, bh = self.box()
@@ -326,7 +486,7 @@ class PlacedImage(RotatesAboutMiddle):
         than its own size is shown at 1/d of it (see `whole_step`). A linear
         picture has no blocks to keep even, so it takes any size."""
         free = self.resized(box)
-        if self.any_size():
+        if self.any_size() or self.quad is not None:     # a distorted picture has no even blocks either
             return free
         sw, sh = self.source_size()
         if len(sides) == 2:
@@ -365,12 +525,21 @@ class PlacedImage(RotatesAboutMiddle):
         depends on where its pixels are and not on its walls."""
         x, y = upright_at(self)
         w, h = self.source_size()
-        return self.unpinned(x=x, y=y, w=w, h=h, angle=0, flip=False)
+        return self.unpinned(x=x, y=y, w=w, h=h, angle=0, flip=False).undistorted()
 
     def own_scale(self):
         """How many times its own size it is shown, across and down."""
         sw, sh = self.source_size()
         return self.w / sw, self.h / sh
 
+    def size_shown(self) -> Tuple[int, int]:
+        """Its width and height before rotating, as the status readout
+        gives them: its box's, or for a distorted picture those of the box
+        that holds its four corners."""
+        if self.quad is None:
+            return self.w, self.h
+        _ox, _oy, w, h, _px, _py = (float(v) for v in self.geometry())
+        return box_of([(u * w, v * h) for u, v in corner_points(self.quad)])[2:]
+
     def describe(self, frame: int = 0) -> str:
-        return f"{self.KIND} {self.w}x{self.h}"     # its own size, whichever way it is rotated
+        return "{} {}x{}".format(self.KIND, *self.size_shown())     # its own size, whichever way it is rotated

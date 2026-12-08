@@ -29,7 +29,7 @@ from .base import FRAMES, GIF, ORIGINAL_SIZE, PIXELS
 from .gif import DEFAULT_MS, Frames, Gif
 from .bitmap import Bitmap
 from .mirroring import shifted
-from .rotatable import canvas_cut, regrown, upright_at
+from .rotatable import canvas_cut, regrown, regrown_quad, upright_at
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,8 @@ class GifFrame(Bitmap):
                                           # was until a stroke grew it (`whole_gif`)
 
     KIND = "GIF"
+    DISTORTS = False         # a frame is drawn in upright; the GIF it belongs to keeps the distortion
+    GRABS_SIDES = False
     PROPS = frozenset({ORIGINAL_SIZE, PIXELS, GIF, FRAMES})
     HELP = "gif.editing"
 
@@ -63,7 +65,7 @@ class GifFrame(Bitmap):
         if g.frame_count() > 1:
             return g
         return Bitmap(g.x, g.y, g.w, g.h, self.src_w, self.src_h, self.rgba, g.id, g.angle, g.flip,
-                      interp=g.interp, backdrop=g.backdrop, pin=g.pin, mirror=g.mirror)
+                      interp=g.interp, backdrop=g.backdrop, pin=g.pin, mirror=g.mirror, quad=g.quad)
 
     def gif_box(self) -> Tuple[int, int, int, int]:
         """Where the GIF's frames lie, upright and pixel for pixel (slide
@@ -96,7 +98,8 @@ class GifFrame(Bitmap):
         f = self.gif.frames()
         cels = tuple(own if k == self.frame else canvas_cut(cel, size, at, box) for k, cel in enumerate(f.cels))
         nx, ny, nw, nh, pin = regrown(self.gif, (x, y), (w, h))
-        return replace(self.gif, x=nx, y=ny, w=nw, h=nh, pin=pin, asset=None, edited=Frames(w, h, cels, f.times))
+        return replace(self.gif, x=nx, y=ny, w=nw, h=nh, pin=pin, asset=None, edited=Frames(w, h, cels, f.times),
+                       quad=regrown_quad(self.gif, (x, y), (w, h)))
 
     # -- how it plays and reads ----------------------------------------------------------------
     @property
@@ -172,4 +175,4 @@ def as_gif(pic: Bitmap) -> Gif:
     """A bitmap as a GIF of one frame, placed as it is."""
     return Gif(pic.x, pic.y, pic.w, pic.h, edited=Frames(pic.src_w, pic.src_h, (pic.rgba,), (DEFAULT_MS,)),
                id=pic.id, angle=pic.angle, flip=pic.flip, interp=pic.interp, backdrop=pic.backdrop, pin=pic.pin,
-               mirror=pic.mirror)
+               mirror=pic.mirror, quad=pic.quad)

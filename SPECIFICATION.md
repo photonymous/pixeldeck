@@ -375,7 +375,14 @@ when a mirror line has been dragged away from the middle. In `mirror`,
 left or top edge. Each of these keys is written only when it is set, and
 `mirror` is written only when at least one of them is set. A `mirror`
 that is not a mapping, or a line position that is not a number within
-range, makes the deck damaged. A polygon rotated to
+range, makes the deck damaged. A distorted bitmap, GIF or photo records
+its four corners (`quad`, eight numbers, section 5.5). The corners are
+listed in the order top-left, top-right, bottom-right, bottom-left. Each
+corner is an x and a y in normalized coordinates: fractions of the width
+and height of the picture's box before rotation. `quad` is written only
+when the picture is distorted. A `quad` that is not eight numbers within
+range, or whose corners do not form a convex polygon in that order, makes
+the deck damaged. A polygon rotated to
 an angle that is not a quarter rotation records that angle (`angle`) and
 the point it rotates about (`about`, two numbers, each a whole number or a
 half, section 5.5); a pivot that is not two numbers within range makes the
@@ -417,7 +424,9 @@ of gradient: a gradient background's `colors`, `angle`, `smooth` and
 `dither`, and a style's `gradient`. Format 4 added the QR code, an
 object of the kind `qr`. Format 5 added a GIF's `start`, the click that
 starts the GIF in present mode (section 9): a whole number, written only
-when it is not 0. A deck of format 1, 2, 3 or 4 is upgraded as it is
+when it is not 0. Format 5 also added a picture's `quad`, the four
+corners of a distorted bitmap, GIF or photo (section 5.5), written only
+when the picture is distorted. A deck of format 1, 2, 3 or 4 is upgraded as it is
 read (`pdeck.UPGRADES`); a deck of format 2, 3 or 4 needs no change. A
 deck saved in format 2 does not open in version 0.1.0, a deck saved in
 format 3 does not open in versions 0.1.0 and 0.2.0, a deck saved in
@@ -484,6 +493,9 @@ makes:
 - Every width and height is at least 1 pixel.
 - A bitmap, a GIF or a photo is at most 2^24 pixels in area, and so is
   the exact box that its `pin` records.
+- The bounding box of the four corners of a distorted picture, measured
+  before any rotation, is at most 32768 pixels wide, 32768 pixels high
+  and 2^24 pixels in area.
 - A rectangle, a circle, a line, a polygon and a text object each cover at
   most 2^20 pixels, measured before any rotation. That is about 18 slides,
   and four times the area around the slide that an object can be moved in
@@ -635,6 +647,7 @@ keys, in Object > Order, and in every object's right-click menu.
 |---|---|---|
 | Any one object, of any kind, with the Select tool | A twinkling outline on its outermost pixels (its box), which can be dragged to resize it (below), and a round rotation handle above the middle of the top side (below the bottom side when there is no room above). A rotated object's box rotates with it (below). A line has no box: its outline runs along the line, and its ends can be dragged. There are no corner handles. | `resize_circle`, `resize_gif`, `pick_outline_line`, `drag_text` |
 | A polygon in point editing (`Enter`, a double-click, the `↵` mark, Edit **p**oints) | A ring on each of its points, as while it is being drawn, and no box: its points and sides can be dragged (below) with the Polygon tool. | |
+| A bitmap, GIF or photo with Distort on (Object > Transform > **D**istort, section 5.5) | A corner handle on each of its four corners, drawn as a ring. A twinkling outline along the sides of the 4-sided polygon defined by the corner handles. Its rotation handle. The picture has no walls: its corner handles and sides can be dragged with the Select tool. | `distort` |
 | Any one object, with any other tool active | Only its twinkling outline, which cannot be dragged. With Line, Rectangle, Circle or Polygon active, a press always starts a new shape, even on the selected object. The Pencil's walls and the Select pixels rectangle are separate (sections 6, 6.2). | |
 | Several objects | Each object has its own twinkling outline. There is no rotation handle, and the outlines do not resize. | `select_several`, `context_several` |
 
@@ -882,10 +895,12 @@ because `Shift` at the click adds to the selection.
 
 ### 5.5 Rotating and mirroring
 
-- **Object > Rotate** rotates the selection: Rotate **r**ight (`Ctrl+R`)
-  and Rotate **l**eft (`Ctrl+L`) by a quarter rotation, Rotate **1**80
-  degrees, Flip **h**orizontal and Flip **v**ertical. Each object rotates
-  about its own center.
+- **Object > Transform** rotates and mirrors the selection: Rotate
+  **r**ight (`Ctrl+R`) and Rotate **l**eft (`Ctrl+L`) by a quarter
+  rotation, Rotate **1**80 degrees, Flip **h**orizontal and Flip
+  **v**ertical. Each object rotates about its own center. The submenu
+  also holds the **D**istort function, which stretches a picture to fit a
+  4-sided polygon (below).
 - **A quarter rotation is exact.** The object's box becomes exactly as
   wide as it was high and as high as it was wide, and every pixel of a
   picture or a text object lands on a pixel. A quarter rotation maps the
@@ -998,10 +1013,115 @@ because `Shift` at the click adds to the selection.
     cosine and sine of 30, 45, 60 degrees and so on are exactly one half,
     or exactly equal to each other. So a pixel lands the same way however
     far the canvas has grown.
-- **Untransform** (Object > **U**ntransform, just below Rotate, and in
+- **Distort** (Object > Transform > **D**istort, and the Transform
+  submenu of the right-click menu of a bitmap, GIF or photo) gives a
+  picture four corner handles. Each corner handle can be dragged to a new
+  position. The Distort function needs exactly one selected bitmap, GIF
+  or photo. Text objects and shapes cannot be distorted. Object > Fuse
+  into bitmap converts them to a bitmap first.
+  - **The picture is stretched to fit the 4-sided polygon defined by the
+    corner handles.** The mapping is a perspective transformation
+    (`pixels/distort.py`). Each corner of the picture maps to its own
+    corner of the polygon, and straight lines remain straight. A picture
+    can therefore be shown in perspective.
+  - **The polygon is always convex.** Its corners keep the order of the
+    picture's own corners. No interior angle reaches 180 degrees, and no
+    two sides intersect. The triangle formed by a corner and its two
+    adjacent corners has an area of at least 0.25 square pixels. If a
+    drag would violate this rule, the polygon keeps its last valid
+    shape until the pointer returns to a valid position.
+  - **While Distort is on**, the Select tool is active. Each corner has a
+    corner handle, drawn as a ring, as on a polygon's points (section
+    5.4). The twinkling outline follows the sides of the polygon. The
+    picture has no walls and no `↵` mark. The picture keeps its rotation
+    handle in its usual position, so that the angle and the corners can
+    be adjusted together. When the status readout shows, it says
+    `DISTORT`.
+    - Dragging a corner handle moves that corner alone. The tag by the
+      pointer shows the corner's position (`176,90`). The grab area of a
+      corner is the corner's own pixel and the adjacent outline pixel
+      along each of its two sides.
+    - Dragging a side moves both of its corners together. The tag shows
+      the distance moved (`+4,-2`). `Shift` constrains the drag to one
+      axis. The grab area of a side is the rest of the twinkling outline.
+    - Over a corner or a side, the pointer is a grabber, as on a
+      polygon's points and sides. The grabbed pixels are white with a
+      black border.
+    - A drag anywhere else inside the picture moves the entire picture.
+      A drag of the rotation handle rotates the picture (above). Distort
+      stays on, and the corner handles move with the picture.
+    - A corner or a side stops half a slide away from the slide, as a
+      wall does (section 5.7).
+    - Each drag is one undo step. A picture whose corner handles are
+      back at the corners of its bounding box is no longer distorted.
+    - The hint line says `Esc:done ?:help`. The hint line does not list
+      the drags, because the corner handles show them. `?` on the
+      picture opens the help topic for Distort.
+  - **Distort ends** with `Esc`. The picture stays selected with the
+    Select tool. Distort also ends when another object is selected, when
+    the picture is deselected, when another tool is chosen, and in the
+    50% view. The picture stays distorted. Distort is an editor mode and
+    is not stored in the deck. Choosing Distort again shows the corner
+    handles at their current positions.
+  - **The corners are stored in normalized coordinates.** Each corner is
+    a fraction of the width and height of the picture's box before
+    rotation (the picture's `quad`, section 5). The perspective
+    transformation is applied first. The box is then scaled, mirrored and
+    rotated as usual. Moving, resizing, rotating and mirroring a
+    distorted picture therefore change the box and leave the `quad`
+    unchanged. A quarter rotation or a mirroring moves the pixels of the
+    distorted picture exactly and changes none of them, as for any
+    picture (`PlacedImage.distorted_image`). Rotate right followed by
+    Rotate left restores the picture exactly.
+  - **A distorted picture's walls are the bounding box of its four
+    corners**, measured in the picture's own orientation. The walls
+    therefore rotate with the picture, as every object's walls do. The
+    status readout and the tag give the size of this bounding box (`GIF
+    64x50`). Dragging a wall scales the picture, and the opposite wall
+    stays in place. A distorted picture is not limited to whole
+    multiples of its native size, so it resizes freely, without `Ctrl`
+    and without `INTEGER SCALING MODE` (section 9). The width and height
+    of the picture's own box are whole numbers, so a dragged wall can
+    stop one pixel away from the pointer.
+  - **A distorted picture is rasterized in one resampling pass**, as a
+    stretched and rotated picture is (above). Each slide pixel inside
+    the polygon is mapped directly back to the picture's source pixels.
+    - Nearest uses nearest-neighbor interpolation. Each slide pixel takes
+      the color of the source pixel under its center. No new color is
+      produced, and the edge is not antialiased. The slide pixels whose
+      centers lie inside the polygon are drawn.
+    - Linear chooses its filter for each row of slide pixels, because
+      the scale of a distorted picture varies across the picture. A row
+      that shows the picture at its native size or larger uses bilinear
+      interpolation. A row that shows the picture smaller is
+      supersampled on a grid of 3 by 3 to 8 by 8 points for each slide
+      pixel. A row that shows the picture at less than a quarter of its
+      native size samples a copy of the picture that was first
+      downsampled by a factor of 2, 4, 8 and so on.
+    - With Linear, the outer edge is antialiased over a width of one
+      pixel, as a rotated picture's edge is.
+    - A photo's palette is applied after resampling (section 9).
+    - Rasterizing a full-slide picture takes about 5 ms with Nearest and
+      about 60 ms with Linear, at each step of a drag. Moving a distorted
+      picture requires no resampling, as for any picture.
+  - **Drawing in a distorted bitmap** shows the bitmap upright at its
+    native size, with `EDITING 1:1` (section 6). The bitmap is distorted
+    again when drawing ends. When a stroke or a dragged wall changes the
+    bitmap's canvas, the `quad` is recalculated for the new canvas, so
+    that every existing pixel keeps its position on the slide
+    (`rotatable.regrown_quad`). There is one exception. A perspective
+    transformation has a vanishing line, where the picture's parallel
+    lines converge. A canvas that reaches or crosses the vanishing line
+    cannot be mapped. In that case the `quad` is unchanged, and the
+    picture is stretched to fit the same polygon. The same rules apply
+    to a GIF's frames, which are edited upright (section 9.1).
+  - **Untransform** removes the distortion (below).
+  Screens: `distort`, `menu_object_transform`.
+- **Untransform** (Object > **U**ntransform, just below Transform, and in
   every object's right-click menu) resets the selected objects to their
   original size and rotation (`Obj.original`). A bitmap, GIF or photo
-  returns to its native size, upright and unmirrored, on whole pixels,
+  returns to its native size, upright, unmirrored and no longer
+  distorted (Distort, above), on whole pixels,
   exactly where it appears while it is being drawn in (Editing 1:1,
   section 6). That position depends on where its pixels are, not on its
   walls, so it is the same however much its canvas has grown. What was
@@ -1330,7 +1450,7 @@ object. While you are working inside a picture (drawing in it with the
 Pencil, Floodfill or Select pixels, or editing a GIF's frames), they
 never delete the picture either: with nothing selected they do nothing,
 and Cut and Delete in the Edit menu are gray. Rotating and flipping
-(`Ctrl+R`, `Ctrl+L`, Object > Rotate) work the same way: they act on the
+(`Ctrl+R`, `Ctrl+L`, Object > Transform) work the same way: they act on the
 selected pixels, or do nothing. The entire picture can be deleted, cut or
 rotated once `Esc` has returned to it as an object, just as it can be
 moved then (section 4, the arrow keys). The stacking order keys (`]` `[`
@@ -3123,8 +3243,8 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   a number: 0 for Off and n for frame n. A `hold` of `true` or `false` is
   read as frame 1 or Off (section 5).
 - Untransform returns a bitmap or GIF to its native size, where each of
-  its pixels covers exactly one slide pixel, and makes it upright and
-  unmirrored (section 5.5).
+  its pixels covers exactly one slide pixel, makes it upright and
+  unmirrored, and removes its distortion (section 5.5).
 - **Export GIF** (in the File menu, the Object menu and the GIF's
   right-click menu) writes the selected GIF to a separate file (section
   11.5). A deck's GIFs play in a deck exported as a web page (Export
@@ -3173,6 +3293,33 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   entire set is visible.) With several pictures selected, Linear is set
   on those that can be blended.
   The file stores the setting only when it is Linear.
+- **Distort** (Object > Transform, and the Transform submenu of the
+  right-click menu of a bitmap, GIF or photo) gives the picture four
+  corner handles. The picture is stretched to fit the 4-sided polygon
+  defined by the corner handles (section 5.5). The Interpolation setting
+  applies to a distorted picture as it does to a rotated picture: Nearest
+  uses nearest-neighbor interpolation, and Linear blends.
+  - Every frame of a distorted GIF is stretched to fit the same polygon.
+    The GIF's frames are edited upright (section 9.1). Export GIF writes
+    the GIF's source pixels, which are not distorted (section 11.5). A
+    bitmap that becomes a GIF keeps its `quad`. A GIF that is left with
+    one frame and becomes a bitmap also keeps its `quad`.
+  - A distorted photo is resampled in its source colors, and its palette
+    is applied last. The dither pattern is therefore generated for the
+    pixels shown, as for a rotated photo (above). Where the photo is
+    shown smaller, it is supersampled. Elsewhere it uses nearest-neighbor
+    interpolation, or bilinear interpolation for a photo at `full` with
+    Linear. A photo at `auto` is neither dithered nor blended: it uses
+    nearest-neighbor interpolation on the palette picture. A distorted
+    photo is dithered again at each step of a drag of a corner handle, a
+    side or a wall, and at each new angle that is not a multiple of 90
+    degrees. The photo is not dithered again while it is moved, mirrored
+    or rotated by quarters.
+  - Convert to bitmap converts a distorted photo to a bitmap of the
+    pixels shown, upright, in their bounding box, as for a rotated
+    photo. The bitmap is not distorted.
+  - Every export renders a distorted picture as the slide does (PNGs,
+    PDF, HTML and Export image).
 - **Replace color** (Object > Image, and the Image submenu of a bitmap's
   or GIF's right-click menu) opens a box that changes every pixel of one
   exact color to another color, in the selected bitmaps and in every frame
@@ -3757,7 +3904,7 @@ than chosen (`editor/menus.py`; a rule test enforces it):
    of the selection (11.1, 11.4).
 
 When a menu becomes too long, a group of its entries moves into a submenu,
-as with Order and Rotate, or a group of settings moves into a box, as with
+as with Order and Transform, or a group of settings moves into a box, as with
 the Outline box; no command leaves the menu bar to make room.
 
 ### 11.1 Rules
@@ -4007,7 +4154,7 @@ Brush's, which is separate; `+` and `-` step through the sizes without
 opening the menu.
 
 **Object** (`menu_object_text`, `menu_object_gif`, `menu_object_next`,
-`gif_frames_menu`)
+`menu_object_transform`, `gif_frames_menu`)
 
 The menu has eleven rows: the commands that apply to any object, then an
 entry for each kind of content an object can be made of (a box or a
@@ -4017,7 +4164,7 @@ never scrolls, and at most five rows are gray.
 | Entry | Shortcut | For |
 |---|---|---|
 | **O**rder ▸ | Raise to **t**op `}`, **R**aise `]`, **L**ower `[`, Lower to **b**ottom `{` | Everything |
-| **R**otate ▸ | Rotate **r**ight `Ctrl+R`, Rotate **l**eft `Ctrl+L`, Rotate **1**80 degrees, Flip **h**orizontal, Flip **v**ertical | Everything |
+| T**r**ansform ▸ | Rotate **r**ight `Ctrl+R`, Rotate **l**eft `Ctrl+L`, Rotate **1**80 degrees, Flip **h**orizontal, Flip **v**ertical, then **D**istort: a picture gets four corner handles to drag (section 5.5) | Everything; Distort for a bitmap, GIF or photo (one) |
 | **U**ntransform (section 5.5) | | Everything (gray when nothing would change) |
 | **F**use into bitmap | | Everything |
 | Out**l**ine... (**L**ine... for a line or an open polygon): the Outline box (section 8.3) | | Line, Rectangle, Circle, Polygon |
@@ -4092,7 +4239,9 @@ can be done to the clicked item.
 2. Cu**t**, **C**opy, Copy as **b**itmap, **D**uplicate, D**e**lete, and
    **G**roup or Un**g**roup when it applies. Paste is not here (Paste here
    is in the empty slide's menu, and `Ctrl+V` works everywhere).
-3. **O**rder ▸, **R**otate ▸, **U**ntransform and **F**use into bitmap.
+3. **O**rder ▸, T**r**ansform ▸, **U**ntransform and **F**use into bitmap.
+   Transform holds **D**istort only when the menu is for one bitmap, GIF
+   or photo. Its letter is `R` because `T` belongs to Cu**t**.
 4. The Object menu's entries that apply to that kind of object
    (Out**l**ine... or **L**ine..., I**n**terior, Edit **p**oints, Text
    **s**tyle..., Edit te**x**t, Character **m**ap..., **I**mage), each
@@ -4107,8 +4256,8 @@ can be done to the clicked item.
    (whose Linear entry is gray rather than omitted for a photo in a
    palette: section 9). When several objects are selected, the menu has
    every entry that any of them has, except the entries that require
-   exactly one object (Edit text, Character map, Add frame, Frames, Export
-   GIF); Interpolation, like GIF playback, sets every selected bitmap and
+   exactly one object (Edit text, Character map, Distort, Add frame,
+   Frames, Export GIF); Interpolation, like GIF playback, sets every selected bitmap and
    GIF.
 
 So the rule in 11.1 also holds inside the submenus: an entry that does not

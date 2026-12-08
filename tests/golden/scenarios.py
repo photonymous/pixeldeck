@@ -916,6 +916,37 @@ def _():
     return d.drag((124, 76), (112, 60), release=False)       # its top-left corner
 
 
+def distorted_slime() -> Driver:
+    """Slide 7's 4x GIF with Distort on (Object > Transform > Distort) and its
+    two top corners dragged inward and down, so that it leans back."""
+    d = Driver().open_sample(6)
+    d.click(*d.pixel_of("slime4")).key("Alt+o", "r", "d")
+    return d.drag((124, 76), (138, 94)).drag((187, 76), (176, 90))
+
+
+@golden("distort")
+def _():
+    # Distort on, with the pointer on the top-right corner: a ring on each
+    # corner, the twinkling outline from corner to corner, the corner's
+    # grabber, the rotation handle, and `Esc:done` in the hint line.
+    d = distorted_slime()
+    d.at(GIF_TIME)
+    return d.move(176, 90)
+
+
+@golden("menu_object_transform")
+def _():
+    # The 2x GIF distorted, Distort ended with Esc, and Object > Transform
+    # open with the pointer on Distort. The GIF is selected as any object
+    # is: its walls are the box that holds its four corners, and the status
+    # readout gives that box's size.
+    d = Driver().open_sample(6)
+    d.click(*d.pixel_of("slime2")).key("Alt+o", "r", "d")
+    d.drag((66, 108), (73, 115)).drag((97, 108), (92, 113)).key("Esc")
+    d.at(GIF_TIME)
+    return d.key("Alt+o").open_at("Transform").point_at("Distort")
+
+
 @golden("slide_list")
 def _():
     return Driver().open_sample(2).key("Tab")

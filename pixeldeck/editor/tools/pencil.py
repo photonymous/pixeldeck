@@ -45,7 +45,7 @@ from dataclasses import replace
 
 from ...doc.objects import Bitmap, new_sketch
 from ...doc.objects.base import PIXELS
-from ...doc.objects.rotatable import regrown
+from ...doc.objects.rotatable import regrown, regrown_quad
 from ...pixels.events import LEFT
 from ...pixels import shapes
 from ...ui import theme as T
@@ -60,13 +60,14 @@ from .walls import DragsWalls, WallDrag
 
 def shown_as_before(up: Bitmap, shown: Bitmap) -> Bitmap:
     """The upright bitmap `up` (after strokes) as it is kept: stretched,
-    mirrored and rotated like `shown`, the bitmap drawing began with, its
+    mirrored, rotated and distorted like `shown`, the bitmap drawing began with, its
     old pixels staying where they were on the slide, wherever its walls
     went (`rotatable.regrown`)."""
     if shown.as_drawn:
         return up
     x, y, w, h, pin = regrown(shown, (up.x, up.y), (up.src_w, up.src_h))
-    return replace(up, x=x, y=y, w=w, h=h, angle=shown.angle, flip=shown.flip, pin=pin)
+    return replace(up, x=x, y=y, w=w, h=h, angle=shown.angle, flip=shown.flip, pin=pin,
+                   quad=regrown_quad(shown, (up.x, up.y), (up.src_w, up.src_h)))
 
 
 class Sketching(PictureEditing):

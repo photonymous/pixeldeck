@@ -59,7 +59,7 @@ BAR = {
 # kinds it is for. The Object menu and an object's right-click menu are the
 # same groups and submenus: gray in the one, left out of the other.
 OBJECT_GROUPS = [
-    ["obj.order", "obj.rotate", "obj.untransform", "obj.merge"],
+    ["obj.order", "obj.transform", "obj.untransform", "obj.merge"],
     ["obj.outline", "obj.fill_menu", "obj.edit_points", "obj.text", "obj.edit_text", "edit.char_map", "obj.edit_qr", "obj.image"],
 ]
 # What the right-click menus never hold: nothing at present. (Image >
@@ -69,7 +69,7 @@ BAR_ONLY: frozenset = frozenset()
 # What does something at the place clicked, and so has no home in the bar.
 POSITIONAL = {"edit.paste_here"}
 CLIPBOARD = ["edit.cut", "edit.copy", "edit.copy_bitmap", "edit.duplicate", "edit.delete"]
-SINGLE_ONLY = {"obj.edit_text", "obj.edit_points", "file.export_gif", "obj.edit_frames"}  # exactly one
+SINGLE_ONLY = {"obj.edit_text", "obj.edit_points", "file.export_gif", "obj.edit_frames", "obj.distort"}  # exactly one
 
 SUBMENUS = {
     "fill": ["obj.fill", "obj.dither", "obj.gradient"],
@@ -84,7 +84,8 @@ SUBMENUS = {
     "tip": [f"tip.{r}" for r in range(len(TIP_SIZES))],
     "mirror": ["mirror.across", "mirror.down", SEP, "mirror.center"],
     "order": ["obj.top", "obj.raise", "obj.lower", "obj.bottom"],
-    "rotate": ["rotate.right", "rotate.left", "rotate.half", SEP, "rotate.across", "rotate.down"],
+    "transform": ["rotate.right", "rotate.left", "rotate.half", SEP, "rotate.across", "rotate.down", SEP,
+                  "obj.distort"],
     "interpolation": ["interp.nearest", "interp.linear"],
     "frames": ["obj.edit_frames", SEP, "frame.next", "frame.previous", "frame.play", "frame.hold", "frame.onion", SEP,
                "frame.remove", "frame.earlier", "frame.later", SEP, "frame.time", "frame.list"],
