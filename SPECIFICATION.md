@@ -5235,9 +5235,9 @@ character typed into a text object or a name.
 - The box is 176 px wide and centered on the screen; a long query shows
   its end. Screen: `help_search`.
 
-Every feature must be easy to discover. `?:help` is therefore shown on
-the menu bar, in the heading of every right-click menu, in every hint
-line and on the title menu.
+Every feature must be easy to discover. The menu bar therefore shows
+`Help:?`. The heading of every right-click menu, every hint line and the
+title menu show `?:help`.
 
 ## 15. Mouse pointers
 
