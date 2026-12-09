@@ -22,6 +22,7 @@ from pixeldeck.editor.outline import outline_of
 from pixeldeck.pixels.rotate import mirrored, quarter_rotated
 from pixeldeck.pixels.surface import Image
 from pixeldeck.present import web
+from pixeldeck.ui import pointers
 
 from devtools.driver import Driver
 
@@ -151,6 +152,24 @@ def test_a_corner_handle_and_the_rotation_handle_grab_on_their_3x3_rings_and_nev
     assert "rotate" not in {ed.pointer(hx + i, hy + j) for i, j in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2))}
     d.drag((x - 1, y - 1), (x - 11, y - 1))          # from the ring's corner pixel
     assert corners(d)[0] == (x - 10, y)
+
+
+def test_the_pointer_over_a_corner_handle_and_while_dragging_the_corner_is_the_move_pointer():
+    d = distorting()
+    app = d.app
+
+    def shows_move_pointer(x: int, y: int) -> bool:
+        app.pointer_visible = False
+        expected = app.frame()
+        pointers.draw(expected, x, y, "move")
+        app.pointer_visible = True
+        return app.frame().to_bytes() == expected.to_bytes()
+
+    x, y = TR
+    d.move(x + 1, y - 1)
+    assert shows_move_pointer(x + 1, y - 1)
+    d.down(x + 1, y - 1).move(x + 6, y + 4)
+    assert shows_move_pointer(x + 6, y + 4)
 
 
 def test_another_tool_another_selection_and_the_50_percent_view_end_distort():

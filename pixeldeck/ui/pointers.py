@@ -103,8 +103,10 @@ GRAB = _four_arrows()
 ROTATE = ((5, 5), ["...kkkkk...", "..k.....k..", ".k.......k.", ".k.......k.", "kkk.....kkk", ".k.......k."])
 # Over the ants (or a mirror line), the pointer is no sprite here: it is
 # drawn on the ants of what it grabs (editor/marks.py, `grabber`).
+# Over a point's handle (a polygon's point, a distorted picture's corner),
+# a drag moves the point, so the pointer is the move pointer.
 POINTERS = {"arrow": ((0, 0), _pointer(8, 4, 2)), "help": ((0, 0), _pointer(15, 6, 3)), "grab": GRAB,
-            "move": GRAB, "rotate": ROTATE}
+            "move": GRAB, "point": GRAB, "rotate": ROTATE}
 HELP_MARK_AT = (2, 2)     # where the help pointer's '?' sits, from its hot spot
 POINTERS["cross"] = CROSSHAIR
 # The eyedropper (Ctrl held with the Pencil or Floodfill, and `E` in a color
