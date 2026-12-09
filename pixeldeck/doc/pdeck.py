@@ -344,6 +344,14 @@ def fits(obj) -> bool:
     return True
 
 
+def savable(obj) -> bool:
+    """Can a deck that holds this object be saved? Every object inside the
+    object is a kind of object that the file format knows (`KINDS`), and is
+    within the limits that `fits` checks. Paste refuses any other object,
+    such as the frame of a GIF whose frames are edited."""
+    return all(KINDS.get(o.TYPE) is type(o) and fits(o) for o in obj.walk())
+
+
 def dumps(deck: Deck, folder: Optional[str] = None, checked: bool = True) -> bytes:
     """Return the deck as the bytes of its file. A deck that `loads` would
     refuse is not written: `Refused` is raised instead (`check`). When

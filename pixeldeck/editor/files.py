@@ -59,6 +59,7 @@ PREVIEW_PIXELS = 24_000_000   # a PNG larger than this is not decoded for a prev
 class FileOps:
     def __init__(self, ed):
         self.ed = ed
+        self.quit_box = None         # the UNSAVED CHANGES box that Quit opened (`quit`)
 
     @property
     def fs(self):
@@ -132,9 +133,10 @@ class FileOps:
         return posixpath.basename(path)
 
     # -- unsaved changes ------------------------------------------------------------------
-    def unless_unsaved(self, then: Callable[[], None]) -> None:
+    def unless_unsaved(self, then: Callable[[], None]):
         """Run `then`, first asking Save / Discard / Cancel if there are
-        changes. Everything in progress on the slide is finished first, so that
+        changes. The result is the UNSAVED CHANGES box, or None when
+        nothing was asked. Everything in progress on the slide is finished first, so that
         the deck holds every change before it is compared with the saved
         deck: a drag is canceled, lifted pixels are placed, and a text
         object or a picture being edited is finished. Lifted pixels are
@@ -143,7 +145,7 @@ class FileOps:
         self.ed.cancel_gestures()
         if not self.session.modified:
             then()
-            return
+            return None
 
         def answer(choice):
             if choice == "save":
@@ -154,7 +156,9 @@ class FileOps:
             elif choice == "discard":
                 then()
 
-        self.push(ask_unsaved(self.ed, self.session.filename, answer))
+        box = ask_unsaved(self.ed, self.session.filename, answer)
+        self.push(box)
+        return box
 
     # -- new, open --------------------------------------------------------------------------
     def new_deck(self) -> None:
@@ -178,13 +182,38 @@ class FileOps:
         self.push(FileDialog(self.ed, "open", "OPEN DECK", self.folder(), "open", picked))
 
     def open_path(self, path: str) -> None:
+        """Open the deck at `path`. A file that cannot be opened is reported
+        before the question about unsaved changes. The file is read again
+        after the question, because Save may have just written the file."""
+        data = self.read_deck(path)
+        if data is None:
+            return
+
+        def go():
+            got = self.read_deck(path, data)
+            if got is None:
+                return
+            self.ed.app.stack.close_all(FileDialog)
+            self.session.load(got[1], path)
+            self.fs.add_recent(path)
+            self.ed.app.slide_changed()
+
+        self.unless_unsaved(go)
+
+    def read_deck(self, path: str, before=None):
+        """(bytes, deck) of the deck file at `path`, or None after the
+        message that says why the file cannot be opened. `before` is the
+        result of an earlier read. When the file still holds the same bytes,
+        the deck of that earlier read is used again."""
         name = self.base(path)
         try:
             data = self.fs.read(path)
         except OSError:
             self.fail("CANNOT OPEN",
                             f"{name} cannot be read. Your open deck is unchanged.")
-            return
+            return None
+        if before is not None and before[0] == data:
+            return before
         try:
             deck = pdeck.loads(data, posixpath.dirname(path))
         except pdeck.DeckError as e:
@@ -197,15 +226,8 @@ class FileOps:
                 why = "is not a Pixel Deck file, or it is damaged"
             text = (f"{name} {why}." if why.startswith("is") else f"{name} cannot be opened: {why}.")
             self.fail("CANNOT OPEN", text + " Your open deck is unchanged.")
-            return
-
-        def go():
-            self.ed.app.stack.close_all(FileDialog)
-            self.session.load(deck, path)
-            self.fs.add_recent(path)
-            self.ed.app.slide_changed()
-
-        self.unless_unsaved(go)
+            return None
+        return data, deck
 
     # -- save -----------------------------------------------------------------------------
     def write(self, path: str) -> bool:
@@ -263,7 +285,14 @@ class FileOps:
                 "Change or delete that object, then save again.")
 
     def save(self) -> None:
-        self.ed.cancel_gestures()
+        ed = self.ed
+        if ed.tool.placing_points():
+            # An unfinished polygon stays unfinished. The deck is saved
+            # without the polygon, and more points can be added after.
+            ed.finish_typing()
+            ed.finish_sketching()
+        else:
+            ed.cancel_gestures()
         if self.own_path() is None:
             self.save_as_dialog()
         else:
@@ -732,7 +761,12 @@ class FileOps:
 
     # -- quit ----------------------------------------------------------------------------------
     def quit(self) -> None:
-        self.unless_unsaved(self.fs.quit)
+        """File > Quit, and the window's close button. While the UNSAVED
+        CHANGES box for quitting is open, a second request does nothing."""
+        box = self.quit_box
+        if box is not None and any(layer is box for layer in self.ed.app.stack):
+            return
+        self.quit_box = self.unless_unsaved(self.fs.quit)
 
     # -- what the file list shows -----------------------------------------------------------------
     def size_note(self, path: str) -> str:

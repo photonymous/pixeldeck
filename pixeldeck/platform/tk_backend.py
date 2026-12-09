@@ -49,6 +49,7 @@ KEYSYMS.update({f"F{n}": f"F{n}" for n in range(1, 13)})
 # Tk's bits for the keys held in an event's `state`.
 SHIFT_BIT, CTRL_BIT = 0x1, 0x4
 WHEEL_NOTCH = 120          # what `<MouseWheel>` reports for one notch of a wheel
+BUTTON_MASK = 0x1f00       # the bits of an event's state for mouse buttons 1 to 5, held down
 
 
 def alt_bits(on_windows: bool = WINDOWS) -> Tuple[int, ...]:
@@ -175,6 +176,7 @@ class TkPlatform(DiskFiles, Platform):
         self.picture = self.view.create_image(0, 0, image=self.big, anchor="nw")
         self.view.pack(fill="both", expand=True)
         self.root.geometry(f"{self.size[0]}x{self.size[1]}")
+        self.root.minsize(W, H)              # at least one screen pixel for each canvas pixel
         self.hidden = hidden                 # fullscreen comes once the window is shown: see take_focus
         self.app = None
         self.last: Optional[bytes] = None
@@ -186,6 +188,7 @@ class TkPlatform(DiskFiles, Platform):
         self.wheel = 0              # what the wheel has turned short of a whole notch (`on_wheel`)
         self.fine = False           # Windows' 1 ms timer held, while animating (`time_finely`)
         self.frame: Optional[int] = None    # the outermost window, once shown, with its taskbar pin set
+        self.outside = False        # the pointer is in the bars of a window, and the system pointer shows
 
     # -- Platform ------------------------------------------------------------------------
     def display_size(self):
@@ -193,6 +196,8 @@ class TkPlatform(DiskFiles, Platform):
 
     def set_fullscreen(self, on: bool) -> None:
         self.fullscreen = on
+        if on and self.outside:
+            self.show_system_pointer(False)
         self.root.attributes("-fullscreen", on)
         if not on:
             self.root.geometry(f"{self.window[0]}x{self.window[1]}")
@@ -263,7 +268,7 @@ class TkPlatform(DiskFiles, Platform):
         r = self.root
         r.bind("<KeyPress>", self.on_key)
         r.bind("<KeyRelease>", self.on_key_up)
-        r.bind("<Motion>", lambda e: self.send(MouseMove(*self.canvas_xy(e), mouse_mods(e.state))))
+        r.bind("<Motion>", self.on_motion)
         r.bind("<ButtonPress>", self.on_button)
         r.bind("<ButtonRelease>", self.on_release)
         r.bind("<MouseWheel>", self.on_wheel)
@@ -319,14 +324,48 @@ class TkPlatform(DiskFiles, Platform):
 
     def canvas_xy(self, e) -> Tuple[int, int]:
         """Where a mouse event is, in canvas pixels, never off the screen:
-        a position in the bars is held at the canvas's edge, and the hidden
-        system pointer is moved back there too, where the system allows it
-        (X11 does; Wayland ignores it), so that moving back answers at once."""
+        a position in the bars is held at the canvas's edge. While the
+        pointer is held at the edge (`holds_at_edge`), the hidden system
+        pointer is moved back there too, where the system allows it (X11
+        does; Wayland ignores it), so that moving back answers at once."""
         x, y = scaling.to_canvas(e.x, e.y, *self.size)
         cx, cy = scaling.onto_canvas(e.x, e.y, *self.size)
-        if (cx, cy) != (x, y) and e.type in (tk.EventType.Motion, tk.EventType.ButtonPress):
+        if (cx, cy) != (x, y) and e.type in (tk.EventType.Motion, tk.EventType.ButtonPress) \
+                and self.holds_at_edge(e):
             self.warp_to(cx, cy, e.state)
         return cx, cy
+
+    def in_bars(self, e) -> bool:
+        """Is the mouse event outside the canvas, in the bars or past the window?"""
+        return scaling.to_canvas(e.x, e.y, *self.size) != scaling.onto_canvas(e.x, e.y, *self.size)
+
+    def holds_at_edge(self, e) -> bool:
+        """Is the pointer held at the edge of the canvas when it moves into
+        the bars? Always in fullscreen, and in a window while a mouse button
+        is held down or pressed, so that a drag cannot end off the slide.
+        Otherwise the pointer leaves the window freely (`on_motion`)."""
+        return self.fullscreen or e.type == tk.EventType.ButtonPress or bool(e.state & BUTTON_MASK)
+
+    def on_motion(self, e) -> None:
+        """The mouse moved. In a window with no mouse button held down, the
+        pointer crosses the bars freely: Pixel Deck's own pointer is hidden
+        there (`Leave`), and the system pointer shows instead."""
+        if self.in_bars(e) and not self.holds_at_edge(e):
+            if not self.outside:
+                self.show_system_pointer(True)
+                self.send(Leave())
+            return
+        if self.outside:
+            self.show_system_pointer(False)
+        self.send(MouseMove(*self.canvas_xy(e), mouse_mods(e.state)))
+
+    def show_system_pointer(self, on: bool) -> None:
+        """Show the system pointer (in the bars of a window) or hide it (over
+        the canvas, where Pixel Deck draws its own pointer)."""
+        self.outside = on
+        cursor = "" if on else "none"
+        self.root.configure(cursor=cursor)
+        self.view.configure(cursor=cursor)
 
     def move_pointer(self, cx: int, cy: int) -> None:
         self.warp_to(cx, cy, 0)
@@ -409,6 +448,8 @@ class TkPlatform(DiskFiles, Platform):
         if e.num in (4, 5):
             self.send(Wheel(*self.canvas_xy(e), -1 if e.num == 4 else 1))
         elif e.num in (1, 3):
+            if self.outside:                   # a press in the bars of a window: held at the edge from now on
+                self.show_system_pointer(False)
             self.send(MouseDown(*self.canvas_xy(e), e.num, mouse_mods(e.state)))
 
     def on_release(self, e) -> None:
@@ -454,12 +495,18 @@ class TkPlatform(DiskFiles, Platform):
         self.last = rgb
         if box is None:
             return
-        k, left, top = scaling.placement(*self.size)
-        x0, y0, x1, y1 = box                # only that area goes into the small picture
+        k = scaling.placement(*self.size)[0]
+        # Only the area that changed goes into the small picture. A window
+        # smaller than the canvas shows only part of that area, because Tk
+        # refuses a negative position (`scaling.shown_area`).
+        shown = scaling.shown_area(box, *self.size)
+        if shown is None:
+            return
+        x0, y0, x1, y1, to_x, to_y = shown
         area = b"".join(rgb[3 * (y * W + x0):3 * (y * W + x1)] for y in range(y0, y1))
         self.small.tk.call(self.small, "put", ppm(area, x1 - x0, y1 - y0), "-format", "ppm", "-to", x0, y0)
         self.big.tk.call(self.big, "copy", self.small, "-from", x0, y0, x1, y1,
-                         "-to", left + x0 * k, top + y0 * k, "-zoom", k, k)
+                         "-to", to_x, to_y, "-zoom", k, k)
 
 
 # -- python3 -m pixeldeck --diagnose ----------------------------------------------------------

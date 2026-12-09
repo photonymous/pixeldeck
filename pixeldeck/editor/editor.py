@@ -415,6 +415,28 @@ class Editor(Layer):
             self.sketching.finish()
             self.sketching = None
 
+    def end_lost_editing(self) -> None:
+        """The picture edited in place was removed, or became another kind
+        of object, by an undo or a redo. The editing ends, and the active
+        tool stays active."""
+        sk = self.sketching
+        if sk is not None:
+            if isinstance(sk, GifEditing):
+                sk.restore_tool = None
+            self.finish_sketching()
+
+    def drop_editing(self) -> bool:
+        """Ends the editing in place after the editing raised an exception
+        (`App.drop_failing`). False if nothing is edited in place."""
+        if self.editing is None:
+            return False
+        try:
+            self.cancel_gestures()
+        finally:
+            self.editing = None
+            self.session.drop_working()
+        return True
+
     # -- objects under the pointer ----------------------------------------------------------
     def hit(self, x: int, y: int):
         """The topmost object at (x, y). Every kind is hit by its own pixels
@@ -670,9 +692,10 @@ class Editor(Layer):
     # -- menus ---------------------------------------------------------------------------
     def open_context_menu(self, x: int, y: int) -> None:
         """A right-click that opens the right-click menu: what the tool is
-        doing is canceled, and lifted pixels are placed, first."""
-        if self.tool.busy:
-            self.tool.cancel(self)
+        doing is interrupted (an unfinished polygon is kept as an open
+        polygon, and anything else is canceled), and lifted pixels are
+        placed, first."""
+        self.tool.interrupt(self)
         self.put_down_lifted()
         self.context_menu(x, y)
 
@@ -1217,6 +1240,12 @@ class Editor(Layer):
             self.tool.cancel(self)
         step = self.session.redo() if redo else self.session.undo()
         if step:
+            if self.tool.draws_in_bitmaps and self.session.selected_one(PHOTO) is not None:
+                # An undo or a redo never asks to convert a photo: the photo
+                # it brings back is left selected with the Select tool.
+                self.converted = None
+                self.set_tool("select")
+                sk = None
             if sk is not None and step == "deck":
                 sk.after_history()
             if self.tool.draws_in_bitmaps and self.sketching is not None:

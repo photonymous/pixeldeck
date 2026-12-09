@@ -121,6 +121,7 @@ class GifEditing(PictureEditing):
         w = self.working
         if w is not None:
             self.frame = w.frame
+        super().after_history()
 
     # -- what the editor asks of what is edited in place -------------------------------------------
     def note(self):

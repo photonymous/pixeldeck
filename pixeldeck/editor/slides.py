@@ -62,13 +62,14 @@ class SlideOps:
         s = self.session
         n = s.slide_no if after is None else after
         blank = deck_ops.blank_after(s.base, n, self.new_title)
-        s.commit(deck_ops.insert_after(s.base, n, blank), (), slide_no=n + 1)
+        s.commit(deck_ops.insert_after(s.base, n, blank), (), slide_no=n + 1, affected=(n, n + 1))
         self.changed()
 
     def duplicate(self, n: Optional[int] = None) -> None:
         s = self.session
         n = s.slide_no if n is None else n
-        s.commit(deck_ops.insert_after(s.base, n, deck_ops.copy_of(s.base, n)), (), slide_no=n + 1)
+        s.commit(deck_ops.insert_after(s.base, n, deck_ops.copy_of(s.base, n)), (), slide_no=n + 1,
+                 affected=(n, n + 1))
         self.changed()
 
     def remove(self, n: Optional[int] = None) -> None:
@@ -77,14 +78,19 @@ class SlideOps:
         if len(s.base.slides) < 2:
             return
         deck = deck_ops.remove(s.base, n)
-        s.commit(deck, (), slide_no=min(s.slide_no, len(deck.slides) - 1))
+        last = len(deck.slides) - 1
+        if n < s.slide_no:                         # a slide before the current slide: the same slide stays current
+            s.commit(deck, s.selection, slide_no=s.slide_no - 1, affected=(n, min(n, last)))
+        else:
+            s.commit(deck, () if n == s.slide_no else s.selection, slide_no=min(s.slide_no, last),
+                     affected=(n, min(n, last)))
         self.changed()
 
     def move_slide(self, n: int, step: int) -> int:
         s = self.session
         deck, m = deck_ops.swap(s.base, n, step)
         if m != n:
-            s.commit(deck, s.selection, slide_no=deck_ops.followed(s.slide_no, n, m))
+            s.commit(deck, s.selection, slide_no=deck_ops.followed(s.slide_no, n, m), affected=(n, m))
         return m
 
     def move(self, step: int) -> None:

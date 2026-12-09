@@ -186,6 +186,10 @@ class PolygonTool(GrabsSelected, Tool):
             return ev.key == "Enter"            # in already: nothing
         if not self.points:
             return False
+        name = ed.key_action(ev)
+        if name is not None and (name.startswith("tool.") or name in ("slide.next", "slide.previous")):
+            self.interrupt(ed)                         # then the key does what it always does
+            return False
         if ev.key == "Enter":
             self.finish(ed, closed=not ev.shift)       # Shift+Enter: left open
             return True
@@ -230,6 +234,18 @@ class PolygonTool(GrabsSelected, Tool):
         obj = Polygon(tuple(pts), style, closed, s.new_id())
         s.commit_slide(s.current.add(obj), {obj.id})      # the new polygon is selected (see ShapeDrag.up)
         ed.set_tool("select")
+
+    def interrupt(self, ed):
+        """A tool key, PgDn, PgUp or a right-click while points are placed: the
+        polygon is finished as an open polygon, as Shift+Enter finishes it.
+        A polygon with a single point is discarded (`finish`)."""
+        if self.drag is None and self.points:
+            self.finish(ed, closed=False)
+        else:
+            super().interrupt(ed)
+
+    def placing_points(self) -> bool:
+        return self.drag is None and bool(self.points)
 
     def cancel(self, ed):
         if self.drag is not None:

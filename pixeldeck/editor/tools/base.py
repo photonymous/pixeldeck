@@ -110,6 +110,17 @@ class Tool:
         if d is not None:
             d.cancel(ed)
 
+    def interrupt(self, ed) -> None:
+        """Another action interrupts the work under way (a right-click that
+        opens the right-click menu). By default, the work is canceled."""
+        if self.busy:
+            self.cancel(ed)
+
+    def placing_points(self) -> bool:
+        """Are points of an unfinished polygon placed? Save then keeps the
+        points (`FileOps.save`)."""
+        return False
+
     def cancel_gesture(self, ed) -> None:
         """Esc while it is busy: what the mouse is doing stops, and nothing
         else (what is drawn in and what is chosen stay)."""

@@ -230,11 +230,15 @@ class SlideList(NumberedList):
 
     def key(self, ev: Key) -> None:
         """Ctrl+Z and Ctrl+Y (Ctrl+Shift+Z) undo and redo with the list open:
-        a slide removed by mistake comes back where it was, highlighted."""
+        a slide removed by mistake comes back where it was, highlighted.
+        The highlight goes to the slide that the step affected, or to the
+        current slide when the step did not record a slide."""
         k = ev.key.lower() if len(ev.key) == 1 else ev.key
         if ev.ctrl and k in ("z", "y"):
+            s = self.ed.session
+            s.stepped_slide = None
             self.ed.run("edit.redo" if k == "y" or ev.shift else "edit.undo")
-            self.highlight(self.ed.session.slide_no)
+            self.highlight(s.stepped_slide if s.stepped_slide is not None else s.slide_no)
             return
         super().key(ev)
 

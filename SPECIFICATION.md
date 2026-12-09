@@ -71,9 +71,10 @@ the program drew and that were approved.
 | Interface | Drawn inside the same 320x180 grid as the slide. There is no larger window around it. |
 | Launch | Always fullscreen. |
 | Fullscreen toggle | `F11`, or View > Fullscreen. |
+| Window size | While fullscreen is off, the window is at least 320x180, one screen pixel for each canvas pixel. A window manager that makes the window smaller anyway gets the middle of the canvas, cropped on every side. |
 | Scaling | The largest whole-number factor that fits the window or screen: `max(1, min(width // 320, height // 180))`. |
 | Resampling | None. Only nearest neighbor is used; every canvas pixel becomes an NxN block of identical screen pixels. The only interpolation in the program is the one a bitmap or GIF uses for itself when it is set to Linear (section 9). |
-| Pointer | Never leaves the screen, at any zoom. When the mouse moves into the bars, or past the edge of the window during a drag, the pointer stays on the nearest canvas pixel at the edge, and it points and clicks there. Where the system allows it (X11, but not Wayland), the hidden system pointer is moved back to the same place as well, so that moving the mouse back the other way moves the pointer immediately. |
+| Pointer | In fullscreen, the pointer never leaves the screen, at any zoom. When the mouse moves into the bars, or past the edge of the window during a drag, the pointer stays on the nearest canvas pixel at the edge, and it points and clicks there. Where the system allows it (X11, but not Wayland), the hidden system pointer is moved back to the same place as well, so that moving the mouse back the other way moves the pointer immediately. While fullscreen is off, the pointer crosses the bars and leaves the window freely, unless a mouse button is held down (section 15). |
 | Left-over space | The scaled canvas is centered, and the rest of the screen is filled with bars. The bars are gray while editing: dark (64, 64, 64) in Dark mode and light (192, 192, 192) in Light mode, or a single color chosen for them in File > Preferences... (section 11.5). They are black while presenting (section 16). |
 
 At 1920x1080 the factor is 6 and there are no bars. At 1366x768 the factor
@@ -172,7 +173,7 @@ bottom.
   immediately. (Windows repeats only the press, and sends the release
   once.) If the release goes missing (because the window lost keyboard
   focus), the next key or click ends the preview and does nothing else.
-  Slide > Previe**w** shows the preview until the next key or click. There
+  View > Previe**w** shows the preview until the next key or click. There
   is no keyboard key for a GIF's Play: the preview shows the GIF playing
   along with the rest of the slide, and the `▶` button in the frame bar
   plays the GIF by itself.
@@ -185,6 +186,12 @@ bottom.
 - A `KEYS` panel in `key:action` form (section 12): `Esc:this menu`,
   `Alt:menu bar`, `F11:fullscreen`, `F5:present`, `?:help`, `Tab:slide list`,
   `PgUp/PgDn:previous/next slide`, `Right-click:context menu`.
+- Each key that the `KEYS` panel lists works while the title menu is
+  open. `F5` and `Shift+F5` close the title menu and start the
+  presentation. `Tab` closes the title menu and opens the slide list.
+  `PgUp` and `PgDn` close the title menu and change the slide. `F11`
+  toggles fullscreen and leaves the title menu open, because `F11`
+  changes only the window.
 - A `TOOLS` panel that names each tool with its key letter in yellow:
   **S**elect, Mar**q**uee, **L**ine, **R**ectangle, C**i**rcle,
   Poly**g**on, **P**encil, **F**lood fill, **T**ext. The names are laid
@@ -915,6 +922,10 @@ because `Shift` at the click adds to the selection.
   whether or not anything else was done in between. A group rotates about the point chosen for the group's own
   box, so its members keep their positions relative to each other. Rotate
   180 degrees leaves the box where it is.
+- **An object at any other angle** rotates about the center of its
+  bounding box. Flip horizontal, Flip vertical and Rotate 180 degrees
+  leave the bounding box where it is, and a quarter rotation leaves the
+  center of the bounding box where it is.
 - **Dragging the round handle** above a single selected object rotates it
   to any whole number of degrees; with `Shift`, to a multiple of 15
   degrees relative to its unrotated orientation (the angle the tag shows,
@@ -1141,6 +1152,9 @@ because `Shift` at the click adds to the selection.
 - A group is selected, moved, resized, rotated, ordered and styled as one
   object. A style value is applied to each member that has that property.
 - The slide's title is never part of a group, because it names the slide.
+  When the title is stacked between the selected objects, the title moves
+  just above the new group, so that the title stays above the objects that
+  were below it.
 - A GIF in a group plays as it does on its own.
 
 ### 5.7 Around the slide
@@ -1272,7 +1286,7 @@ all would reach it.
 | Line | `L` | Drag from one end to the other. | |
 | Rectangle | `R` | Drag from one corner to the opposite corner. | `drag_rectangle` |
 | Circle | `I` | Drag from one corner of its bounding box to the opposite corner. | |
-| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point's handle, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
+| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point's handle, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. A tool key, `PgDn`, `PgUp` and a right-click also finish a polygon of two points or more as an open polygon. Each of them then does what it always does. A polygon with a single point is discarded. `Ctrl+S` saves the deck without the unfinished polygon. The polygon stays unfinished, so more points can be placed. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
 | Pencil | `P` | Draws freehand into a bitmap (below), and can also drag that bitmap's walls. While Select pixels has pixels selected, the Pencil draws only in those pixels (section 6, Drawing only in the selected pixels). It has a square tip of 1x1, 2x2, 3x3, 5x5, 7x7 or 9x9 px; `+` and `-` change the tip size, and the readout shows it, for example `PENCIL 5x5`. With the 1x1 tip, a stroke has no doubled corners (below). The 2x2 tip has no center pixel, so it covers the pixel under the pointer and the pixels above and to the left of it. `Ctrl`+click picks up a color (below). The pointer shows the tip itself, in the left button's color, inside a ring (section 15). | `pencil_stroke`, `menu_draw_pencil_tip`, `drawing_aids` |
 | Floodfill | `F` | Click in a bitmap to flood it with the drawing color (below); if Select pixels has pixels selected, the flood stays within them (section 6). It works only in bitmaps, and it is gray unless a bitmap or GIF is selected. The pointer shows four pixels around the pixel a click would fill (section 15). | `fill_flooded` |
 | Text | `T` | Click, and a block cursor blinks; then type. Click an existing text object to type in it, with the cursor placed on the character clicked. | `typing_text` |
@@ -2046,7 +2060,9 @@ stroke without doubled corners described above.)
   characters to the system clipboard as text, and `Ctrl+X` cuts them; when
   no characters are selected, these keys do nothing. `Ctrl+V` inserts the
   text on the system clipboard at the cursor, replacing any selected
-  characters, as one undo step; it never pastes an object there.
+  characters, as one undo step; it never pastes an object there. While
+  the system clipboard still holds the picture that Pixel Deck copied,
+  `Ctrl+V` types nothing.
 - **Typing ends** with `Esc`, a click anywhere else, or a key or command
   that cannot run while typing, and **it leaves the text object
   selected**: a second `Esc` clears the selection, as it does everywhere.
@@ -2066,9 +2082,19 @@ stroke without doubled corners described above.)
   where it was.
 - **Undo while typing** undoes one word at a time, and typing continues.
   Each typed word is one undo step, both during typing and afterward.
+  When the undo removes the first word of a new text object, typing
+  continues in an empty text object at the same place, with the same
+  style. `Ctrl+Y` brings the word back.
 - **A rotated or mirrored text object** is shown upright while it is being
   edited, and it is shown rotated again when typing ends and in every undo
-  step.
+  step. When typing changes a
+  rotated text object, one point of the upright text object stays on the
+  same slide pixel. For a left-aligned text object, this point is the
+  top-left corner. For a centered text object, it is the middle of the
+  top edge. For a right-aligned text object, it is the top-right corner.
+  The rotation is applied about the new center. At a rotation that is not a quarter
+  rotation, the pixels are rasterized again. A pixel at the edge of a
+  character can change.
 - **Double-clicking a text object** with the Select tool (a second click
   on the same text object within 400 ms and 2 px of the first) starts
   editing it, with the cursor on the clicked character. In a rotated text
@@ -3228,7 +3254,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     (the answer `Enter` gives; the tool is then ready to draw in the
     bitmap) and **Keep photo** (also `Esc`: returns to the Select tool
     with nothing changed). `Ctrl+Z` after converting makes it a photo
-    again and returns to the Select tool, without asking again. Replace
+    again and returns to the Select tool, without asking again. An undo
+    or a redo never asks the question. When an undo or a redo brings back
+    a selected photo while the Pencil or the Floodfill tool is active, the
+    Select tool becomes active. Replace
     color and Edit frames are gray for a photo, and their help says to
     convert it first. (The author is told before a photo stops being a
     photo.)
@@ -3792,8 +3821,10 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   The wheel and the scroll bar scroll it (section 7.1). `Ctrl+Z` and
   `Ctrl+Y` (`Ctrl+Shift+Z`) undo and redo while the list is open, and the
   list highlights the slide that the step affected, so a slide removed by
-  mistake can be restored immediately. Screens: `slide_list`,
-  `slide_list_long`.
+  mistake can be restored immediately. After an undo, that slide is
+  numbered as it was before the step. After a redo, it is numbered as it
+  is after the step. Removing a slide other than the current slide keeps
+  the same slide current. Screens: `slide_list`, `slide_list_long`.
 - **Background:** a color, a dither, a gradient or an image, with Apply to
   all. It is available from Slide > Background or by right-clicking an
   empty area of the slide.
@@ -3871,6 +3902,11 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   Advancing from the last slide does nothing; the deck stays on its last
   slide until `Esc` is pressed. Going back from the first slide does
   nothing either.
+- **Fullscreen while presenting.** Present and Present here always start
+  the show fullscreen, even when fullscreen is off in the editor. `F11`
+  toggles fullscreen during the show, as it does in the editor. The slide
+  does not change. `Esc` returns to the editor with the window as
+  it was before the show, fullscreen or not.
 - **Restarting the slide of a one-slide deck.** In a deck that has only
   one slide, every key and button that would change slides restarts the
   slide instead: the Next slide keys and the left click, the Previous
@@ -4355,7 +4391,9 @@ topmost one; the slide does not change by a single pixel. A former line,
 shape or text object becomes pixels: the pencil can draw on it, and it
 can no longer be restyled or retyped. A GIF contributes its first frame.
 Parts that lie off the slide are kept. The slide's title is excluded,
-just as it is excluded from groups. For a group, the menu offers whatever
+just as it is excluded from groups. A title that is stacked between the
+selected objects moves just above the new bitmap, as it does for a group.
+For a group, the menu offers whatever
 its members' styles offer.
 
 **Help** (`menu_help`)
@@ -4543,7 +4581,8 @@ to what is clicked.
   saves a deck where the deck was opened.
 - **New deck, Open and Quit with unsaved changes** ask first: **S**ave,
   **D**iscard or **C**ancel. Screen: `ask_unsaved`. The window's close
-  button does what File > Quit does. Before the question, everything in
+  button does what File > Quit does. While the question for quitting is
+  open, another click on the close button does nothing. Before the question, everything in
   progress on the slide is finished, so that the question sees every
   change: a drag is canceled, lifted pixels are placed, and a text object
   or a picture being edited is finished. Lifted pixels are only a preview
@@ -4565,12 +4604,15 @@ to what is clicked.
   version; a log larger than 1 MB starts over), and an error box,
   `SOMETHING WENT WRONG`, says "Your deck is still open. The details are
   in ...". Only one box appears, however many errors occur. When drawing
-  fails, whatever failed is closed first (the topmost box or menu, the
-  presentation, the preview), and the frame is drawn again, so the screen
-  never freezes. If even the editor alone cannot be drawn, the deck is
+  fails, the program first closes the part that failed. Then it draws the
+  frame again, so the screen never freezes. The program closes the topmost box or
+  menu, the presentation, the preview, or the editing in place of a text
+  object, a bitmap or a GIF. If even the editor alone cannot be drawn, the deck is
   written to `recovered.pdeck` in the config folder, and a plain screen
   says so and where the details are, with `Esc` to quit. A Save that
-  fails for any reason says `CANNOT SAVE`. A failure during startup, when
+  fails for any reason says `CANNOT SAVE`. A read-only file is never
+  replaced on any system: Save says `CANNOT SAVE`, and an export says
+  `CANNOT EXPORT`. A failure during startup, when
   there is no terminal to print to, is written to `pixeldeck-error.txt`
   in the home folder.
 - **Save refuses a deck that could not be opened again** (section 5),
@@ -5249,6 +5291,12 @@ toward white or black. This keeps the hue and never goes out of range,
 so a pointer shows on anything and looks like a lighter or darker part
 of what it is over. Nothing switches abruptly as the pointer moves: each
 pointer pixel follows the pixel under it (`pixeldeck/ui/pointers.py`).
+
+While fullscreen is off, the pointer crosses the bars and leaves the
+window freely. Pixel Deck hides its own pointer when the pointer enters
+the bars. The system pointer shows there instead. While a mouse
+button is held down, the pointer stays at the edge of the slide, as it
+does in fullscreen (section 2), so that a drag cannot end off the slide.
 
 | Pointer | Shape |
 |---|---|

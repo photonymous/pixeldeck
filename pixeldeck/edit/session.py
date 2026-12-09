@@ -91,12 +91,23 @@ class _Working:
         return self.obj is not self.clean and self.obj != self.clean
 
 
+def changed_slide(before: Deck, after: Deck) -> Optional[Tuple[int, int]]:
+    """(n, n) when `after` differs from `before` in slide n alone, and None
+    otherwise. Slides are values, so a slide that did not change is the
+    same object in both decks."""
+    if len(before.slides) != len(after.slides):
+        return None
+    changed = [n for n, (a, b) in enumerate(zip(before.slides, after.slides)) if a is not b]
+    return (changed[0], changed[0]) if len(changed) == 1 else None
+
+
 class Session:
     def __init__(self, deck: Optional[Deck] = None, path: Optional[str] = None,
                  paper: Optional[Color] = None, ink: Optional[Color] = None):
         """`paper`: the slide of a new deck (black if not given); `ink`: the
         drawing color to start with (the style's own if not given)."""
         self.history = History()
+        self.stepped_slide: Optional[int] = None   # the slide that the last undo or redo affected
         self.clipboard: Tuple[Obj, ...] = ()
         self.style = Style()                 # the style of the last object drawn or styled: the next
                                              # object's, whose ink and fill are the drawing colors (`bg_ink`)
@@ -272,6 +283,11 @@ class Session:
         self._working = None
         return changed
 
+    def drop_working(self) -> None:
+        """Stop editing in place without keeping the working object, after
+        the editing raised an exception (`Editor.drop_editing`)."""
+        self._working = None
+
     def kept_slide(self) -> Slide:
         """The current slide as it looks right now, with the object being
         edited in place as it is kept (a GIF playing, a bitmap stretched and
@@ -294,10 +310,15 @@ class Session:
 
     # -- changing the deck ----------------------------------------------------------
     def commit(self, deck: Deck, selection: Optional[Iterable[int]] = None,
-               slide_no: Optional[int] = None, join: bool = False) -> bool:
+               slide_no: Optional[int] = None, join: bool = False,
+               affected: Optional[Tuple[int, int]] = None) -> bool:
         """Make `deck` (built on `base`) the deck, as one undoable step. False
         if nothing changed. With `join` it is part of the step before it
-        (`commit_nudge`): undo goes back to where that one started."""
+        (`commit_nudge`): undo goes back to where that one started.
+        `affected` gives the number of the slide that the step affects,
+        before and after the step. By default, a step that changes a single
+        slide affects that slide (`changed_slide`). After an undo or a redo,
+        `stepped_slide` gives that slide's number."""
         self.preview = None
         w = self._working
         obj = None
@@ -323,7 +344,9 @@ class Session:
                 self.selection = frozenset(selection)
             return False
         if not join:
-            self.history.push(self._state())
+            if affected is None:
+                affected = changed_slide(self.deck, deck)
+            self.history.push(self._state()._replace(affected=affected))
         if self.unused_colors:
             deck = self._use_colors(deck)
         self.deck = deck
@@ -445,10 +468,14 @@ class Session:
         changed only what Select pixels had selected, "" if there is none.
         A change to the working object that was not kept yet (`checkpoint`)
         is dropped."""
-        return self._restore(self.history.undo(self._state()))
+        got = self.history.undo(self._state())
+        self.stepped_slide = got.affected[0] if got is not None and got.affected is not None else None
+        return self._restore(got)
 
     def redo(self) -> str:
-        return self._restore(self.history.redo(self._state()))
+        got = self.history.redo(self._state())
+        self.stepped_slide = got.affected[1] if got is not None and got.affected is not None else None
+        return self._restore(got)
 
     def _restore(self, got: Optional[Entry]) -> str:
         if got is None:

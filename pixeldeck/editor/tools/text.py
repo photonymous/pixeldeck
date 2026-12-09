@@ -20,6 +20,7 @@ from ...doc.objects.base import TEXT
 from ...doc.render import render_slide
 from ...pixels.events import LEFT
 from ...pixels.geom import inside
+from ...pixels.rotate import rotate_point
 from ...ui.layers import caret_on
 from ..aim import Aim
 from ..editing import Editing
@@ -59,12 +60,30 @@ def upright(text: Text) -> Text:
     return replace(text, angle=0, flip=False) if text.is_rotated else text
 
 
+# The point of the upright block that stays on the same slide pixel when
+# typing changes a rotated text object, as a fraction of the block's width
+# along its top edge (`rotated_again`).
+ALIGN_FIXED = {"left": 0.0, "center": 0.5, "right": 1.0}
+
+
 def rotated_again(text: Text, origin: Text) -> Optional[Text]:
-    """The text as it is kept: rotated as it was. A text with nothing typed in
-    it is not kept."""
+    """The text object as it is kept: rotated and mirrored as `origin` was.
+    A text object rotates about the middle of its lit pixels, and that
+    middle moves when the text grows. The kept text object is therefore
+    moved so that one point of its upright block lands on the slide pixel
+    where `origin` put that point. The point is on the top edge of the
+    block: the left end for left alignment, the middle for centered text,
+    and the right end for right alignment (specification, section 7). A
+    text object with nothing typed in it is not kept."""
     if text.text == "":
         return None
-    return replace(text, angle=origin.angle, flip=origin.flip)
+    kept = replace(text, angle=origin.angle, flip=origin.flip)
+    if not kept.is_rotated:
+        return kept
+    f = ALIGN_FIXED[kept.align]
+    was = rotate_point(origin.x + f * origin.size()[0], origin.y, origin.angle, *origin.middle(), origin.flip)
+    now = rotate_point(kept.x + f * kept.size()[0], kept.y, kept.angle, *kept.middle(), kept.flip)
+    return replace(kept, x=kept.x + round(was[0] - now[0]), y=kept.y + round(was[1] - now[1]))
 
 
 class Typing(TextEdit, Editing):
@@ -161,10 +180,18 @@ class Typing(TextEdit, Editing):
         """Ctrl+Z / Ctrl+Y while typing: the step goes, typing carries on."""
         ed, s = self.ed, self.ed.session
         self.checkpoint()
+        before = self.obj
         if not (s.redo() if redo else s.undo()):
             return True
-        if self.obj is None:                 # the step that made the text is gone
-            ed.typing = None
+        if self.obj is None:                 # the step that made the text object is gone
+            if before is None or s.slide_no != self.slide:
+                ed.typing = None
+                return True
+            # Typing continues in an empty text object at the same place,
+            # with the same style. Nothing is kept unless something is typed.
+            s.begin_working(replace(before, text=""), upright, rotated_again)
+            self.caret, self.anchor, self.run = 0, None, None
+            s.select(())
             return True
         self.caret = min(self.caret, len(self.obj.text))
         self.anchor = None

@@ -61,6 +61,7 @@ class App:
         self.stack.push(self.editor)
         self.mode = "editor"
         self.player: Optional[Player] = None
+        self.fullscreen_before = True          # was the window fullscreen when the show started?
         self.pointer_pos: Optional[Tuple[int, int]] = None
         self.pointer_visible = False
         self.bar = MenuBarState()  # whether the menu bar shows (Alt held or tapped), and its highlight
@@ -160,7 +161,9 @@ class App:
             bar.hide(by_click=True)        # a click away from the bar hides it, and goes no further
             return
         if self.mode == "present":
-            if not self.player.handle(ev, self.now):
+            if isinstance(ev, Key) and ev.key == "F11" and not ev.mods:
+                self.toggle_fullscreen()           # only the window changes: the show goes on
+            elif not self.player.handle(ev, self.now):
                 self.stop_present()
             return
         if isinstance(ev, Key) and ev.key == "Space" and not ev.mods and self.can_preview():
@@ -259,6 +262,8 @@ class App:
             self.previewing = ""
         elif self.stack.top is not None and self.stack.top is not self.editor:
             self.stack.top.close()
+        elif self.mode == "editor" and self.editor.drop_editing():
+            pass                               # the editing in place ends, and the session stays
         else:
             return False
         return True
@@ -458,12 +463,19 @@ class App:
         self.player = Player(self.session.deck, n, self.now)
         self.pointer_visible = False                # hidden until the mouse moves
         self.platform.set_backdrop(T.BLACK)         # presenting is the same in every mode
+        # The show is always fullscreen. F11 toggles fullscreen during the
+        # show, and the editor gets back the window it had (`stop_present`).
+        self.fullscreen_before = self.platform.fullscreen
+        if not self.platform.fullscreen:
+            self.platform.set_fullscreen(True)
 
     def stop_present(self) -> None:
         n = self.player.n
         self.mode = "editor"
         self.player = None
         self.platform.set_backdrop(self.bars_color())
+        if self.platform.fullscreen != self.fullscreen_before:
+            self.platform.set_fullscreen(self.fullscreen_before)
         self.session.go(n)
         self.slide_changed()
 

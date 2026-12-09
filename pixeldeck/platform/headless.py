@@ -73,6 +73,11 @@ class Headless(Platform):
         self.clipboard_png, self.clipboard_text = None, text
 
     def get_clipboard_text(self) -> Optional[str]:
+        """The text on the clipboard. While the clipboard holds a picture,
+        tkinter returns the bytes of the picture as text, and so does this
+        platform."""
+        if self.clipboard_png is not None:
+            return self.clipboard_png.decode("latin-1")
         return self.clipboard_text
 
     def get_clipboard_image(self) -> Optional[bytes]:

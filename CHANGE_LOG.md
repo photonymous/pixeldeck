@@ -6,6 +6,11 @@ messages have the details.
 ## Unreleased
 
 - Reorganized the menus.
+- Presenting is always fullscreen. While fullscreen is off, the pointer
+  can leave the window.
+- Fixed three errors that caused Pixel Deck to hang.
+- Fixed a bug that lost changes when the open deck was opened again.
+- Fixed smaller bugs in text, polygons, the slide list and the title menu.
 
 ## 0.6.0 (December 8, 2026)
 

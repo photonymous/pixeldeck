@@ -110,8 +110,12 @@ class ObjectOps:
         if inner is not None:
             inner.copy(self)
             return
-        s.clipboard = tuple(s.selected())
-        self.offer(clipboard.flatten(s.clipboard), s.clipboard)
+        # A picture edited in place is copied as it is kept in the deck: a
+        # GIF and not its frame, and a rotated bitmap rotated.
+        kept = s.kept_slide()
+        objs = tuple(kept.find(o.id) or o for o in s.selected())
+        self.offer(clipboard.flatten(objs), objs)
+        s.clipboard = objs                         # only once the copy has succeeded
 
     def copy_bitmap(self) -> None:
         """Copy as bitmap: the selected objects drawn into one bitmap,
@@ -197,7 +201,13 @@ class ObjectOps:
             return
         if self.typing():
             # While a text is typed, Ctrl+V types the system clipboard's
-            # text at the cursor, as one undo step, and nothing else.
+            # text at the cursor, as one undo step, and nothing else. While
+            # the clipboard holds the picture that this program offered,
+            # nothing newer was copied, and reading text would read the
+            # picture's bytes as text (tkinter does that): nothing is typed.
+            data = self.app.platform.get_clipboard_image()
+            if data is not None and data == self.offered_png:
+                return
             if not self.typing().paste(clipboard.clean_text(self.app.platform.get_clipboard_text())):
                 self.app.stack.push(note(self.ed, "CANNOT PASTE", TOO_LONG))
             return
@@ -272,6 +282,11 @@ class ObjectOps:
         self.add_copies(self.session.selected(), ops.PASTE_OFFSET, ops.PASTE_OFFSET)
 
     def add_copies(self, objs, dx: int, dy: int) -> None:
+        """Paste copies of `objs`. An object that the deck could not save is
+        left out (`pdeck.savable`)."""
+        objs = [o for o in objs if pdeck.savable(o)]
+        if not objs:
+            return
         s = self.session
         s.commit_slide(*ops.add_copies(s.current, objs, dx, dy, s.new_id()))
 

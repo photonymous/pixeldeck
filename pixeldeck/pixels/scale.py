@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Tuple
+from typing import Optional, Tuple
 
 from .geom import clamp
 from .surface import H, W
@@ -17,6 +17,23 @@ def placement(width: int, height: int) -> Tuple[int, int, int]:
     """(scale, left bar, top bar): the scaled canvas is centered, the rest black."""
     k = factor(width, height)
     return k, (width - W * k) // 2, (height - H * k) // 2
+
+
+def shown_area(box, width: int, height: int) -> Optional[Tuple[int, int, int, int, int, int]]:
+    """The part of the canvas area `box` (x0, y0, x1, y1, the last row and
+    column left out) that a window of this size shows, and the window
+    position of its top-left pixel: (x0, y0, x1, y1, window x, window y).
+    The result is None when the window shows none of the area. The canvas
+    stays centered, so a window smaller than the canvas crops the canvas
+    on every side."""
+    k, left, top = placement(width, height)
+    x0 = max(box[0], (k - 1 - left) // k)       # the first column whose pixels lie entirely in the window
+    y0 = max(box[1], (k - 1 - top) // k)
+    x1 = min(box[2], (width - left) // k)
+    y1 = min(box[3], (height - top) // k)
+    if x0 >= x1 or y0 >= y1:
+        return None
+    return x0, y0, x1, y1, left + x0 * k, top + y0 * k
 
 
 def to_canvas(x: int, y: int, width: int, height: int) -> Tuple[int, int]:

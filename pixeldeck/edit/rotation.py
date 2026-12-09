@@ -56,17 +56,18 @@ def rotate(slide: Slide, slide_no: int, objs: Sequence[Obj], before: Optional[Ro
 def pivot_for(obj: Obj, angle: int) -> Tuple[float, float]:
     """The point that `obj` rotates about when it is rotated by `angle`.
 
-    In general, this point is the object's own pivot. The rule differs
-    when `angle` is a multiple of 90 degrees and the object itself is
-    upright or rotated by quarters. The point is then the middle of the
-    bounding box of the object's pixels, so that a rotation by 180
-    degrees leaves the bounding box in place. For one or three quarters,
-    that middle is moved to a point that maps the pixel grid onto itself
-    (`quarter_pivot`). Every pixel of the object then lands exactly on a
-    pixel, and the members of a group keep their positions relative to
-    each other."""
-    if angle % 90 or obj.angle % 90:
+    When `angle` is a multiple of 90 degrees, as for the flips and the
+    rotations in the Object menu, the point is the middle of the bounding
+    box of the object's pixels, at any angle of the object. A flip or a
+    rotation by 180 degrees then leaves the bounding box in place
+    (specification, section 5.5). For one or three quarters of an object
+    that is upright or rotated by quarters, that middle is moved to a
+    point that maps the pixel grid onto itself (`quarter_pivot`). Every
+    pixel of the object then lands exactly on a pixel, and the members of
+    a group keep their positions relative to each other. For any other
+    `angle`, the point is the object's own pivot."""
+    if angle % 90:
         return obj.pivot()
     x, y, w, h = obj.box()
     cx, cy = x + w / 2, y + h / 2
-    return quarter_pivot(cx, cy) if angle % 180 else (cx, cy)
+    return quarter_pivot(cx, cy) if angle % 180 and not obj.angle % 90 else (cx, cy)

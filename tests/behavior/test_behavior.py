@@ -349,8 +349,8 @@ def test_7_undo_while_typing_takes_back_a_word_and_typing_carries_on():
     assert d.app.editor.typing.obj.text == "HELLO "
     d.type("SMALL")                                           # still typing, at the end
     assert d.app.editor.typing.obj.text == "HELLO SMALL"
-    d.key("Ctrl+z", "Ctrl+z")
-    assert d.app.editor.typing is None and len(d.session.deck.slides[4].objects) == n
+    d.key("Ctrl+z", "Ctrl+z")                                 # typing continues in an empty text object
+    assert d.app.editor.typing.obj.text == "" and len(d.session.deck.slides[4].objects) == n
     d.key("Ctrl+y")
     assert d.session.deck.slides[4].objects[-1].text == "HELLO "
 

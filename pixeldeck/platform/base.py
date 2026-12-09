@@ -287,12 +287,18 @@ class DiskFiles:
         """Written whole or not at all: into a new file beside it, then put
         in its place. A symbolic link is followed, so the file it points to
         is the one replaced; on Windows a name Windows cannot hold is
-        refused (the name after the last slash of either kind)."""
+        refused (the name after the last slash of either kind). A file that
+        cannot be written is refused with `PermissionError`."""
         if self.on_windows and not windows_name_ok(posixpath.basename(path.replace("\\", "/"))):
             raise OSError(f"{path}: not a name Windows can hold")
         if self.on_windows and path.startswith("/") and not path.startswith("//"):
             raise PermissionError(path)       # the list of drives holds no files
         real = os.path.realpath(path)
+        if os.path.exists(real) and not os.access(real, os.W_OK):
+            # A read-only file is refused. On Linux and macOS, renaming the
+            # new file over the target needs only permission to write in the
+            # folder, so the rename alone would replace the file.
+            raise PermissionError(path)
         fd, tmp = tempfile.mkstemp(prefix=".pixeldeck-", suffix=".part", dir=os.path.dirname(real) or ".")
         try:
             with os.fdopen(fd, "wb") as fp:

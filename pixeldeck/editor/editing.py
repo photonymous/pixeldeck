@@ -103,6 +103,14 @@ class PictureEditing(Editing):
         """A key of this kind of picture's own, while nothing is dragged."""
         return False
 
+    def after_history(self) -> None:
+        """After undo or redo: when the step removed the picture or changed
+        its kind, the session no longer has a working object, and the
+        editing ends. The active tool stays active. A GIF that became a
+        bitmap again is then drawn in as a bitmap (`Editor.sync_sketching`)."""
+        if self.ed.session.working is None:
+            self.ed.end_lost_editing()
+
     def key(self, ev) -> bool:
         ed = self.ed
         busy = ed.tool.busy

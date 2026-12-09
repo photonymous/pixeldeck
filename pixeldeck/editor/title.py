@@ -22,6 +22,12 @@ KEYS = [
     [("PgUp/PgDn", "previous/next slide")],
     [("Right-click", "context menu")],
 ]
+# What each key that KEYS lists does while the title menu is open: the
+# action that runs. Each of these keys closes the title menu first, except
+# F11, which changes only the window and leaves the title menu open.
+LISTED_KEYS = {("F5", False): "slide.present", ("F5", True): "slide.present_here", ("Tab", False): "slide.list",
+               ("PgUp", False): "slide.previous", ("PgDn", False): "slide.next"}
+STAYS_OPEN = {("F11", False): "file.fullscreen"}
 PANEL = (12, 50, 296, 120)    # the box under the logo; its height has room for three rows of tools
 PANEL_X, PANEL_Y, _, PANEL_H = PANEL
 RULE_X = 118              # the rule between the entries and the keys
@@ -115,7 +121,13 @@ class TitleMenu(Layer):
     def handle(self, ev) -> bool:
         if isinstance(ev, Key):
             k = ev.key
-            if k == "Esc":
+            listed = (k, ev.shift) if not ev.ctrl and not ev.alt else None
+            if listed in LISTED_KEYS:
+                self.close()
+                self.ed.run(LISTED_KEYS[listed])
+            elif listed in STAYS_OPEN:
+                self.ed.run(STAYS_OPEN[listed])
+            elif k == "Esc":
                 self.close()
             elif k in ("Up", "Down", "Home", "End"):
                 # Home and End: the first or last entry that can be chosen, as the arrows reach it.

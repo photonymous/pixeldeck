@@ -8,7 +8,7 @@ list; nothing has a hand-written inverse.
 
 from __future__ import annotations
 
-from typing import List, NamedTuple, Optional
+from typing import List, NamedTuple, Optional, Tuple
 
 DEPTH = 200      # undo keeps the last 200 steps
 
@@ -21,6 +21,9 @@ class Entry(NamedTuple):
     selection: frozenset           # the ids of the selected objects
     pixels: object = None          # what Select pixels has selected (pixels/region.py, `Selected`)
     pixels_only: bool = False      # did that step change `pixels` and nothing else?
+    # The slide that the step affected: its number before the step and its
+    # number after the step. None when the step did not record a slide.
+    affected: Optional[Tuple[int, int]] = None
 
 
 class History:
@@ -48,7 +51,7 @@ class History:
         if not taken:
             return None
         got = taken.pop()
-        given.append(current._replace(pixels_only=got.pixels_only))
+        given.append(current._replace(pixels_only=got.pixels_only, affected=got.affected))
         return got
 
     def forget_pixels(self) -> None:

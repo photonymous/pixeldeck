@@ -181,15 +181,29 @@ def group_or_ungroup(slide: Slide, selection: Iterable[int], new_id: int) -> Opt
     if len(chosen) < 2:
         return None
     group = Group(tuple(chosen), new_id)
+    return in_place_of(slide, chosen, group), {group.id}
+
+
+def in_place_of(slide: Slide, chosen: Sequence[Obj], new: Obj) -> Slide:
+    """The slide with `new` in place of the objects `chosen`, at the stacking
+    position of the topmost object of `chosen`. The title never joins the
+    new object. A title that was stacked between objects of `chosen` moves
+    just above the new object, so that the title stays above the objects
+    that were below it."""
     ids = {o.id for o in chosen}
     top = max(slide.index(o.id) for o in chosen)
+    low = min(slide.index(o.id) for o in chosen)
+    title = slide.title_obj
+    lift = title is not None and title.id not in ids and low < slide.index(title.id) < top
     objs = []
     for n, o in enumerate(slide.objects):
         if n == top:
-            objs.append(group)
-        elif o.id not in ids:
+            objs.append(new)
+            if lift:
+                objs.append(title)
+        elif o.id not in ids and not (lift and o is title):
             objs.append(o)
-    return slide.with_objects(objs), {group.id}
+    return slide.with_objects(objs)
 
 
 def merge(slide: Slide, selection: Iterable[int], new_id: int) -> Optional[Tuple[Slide, Set[int]]]:
@@ -203,10 +217,7 @@ def merge(slide: Slide, selection: Iterable[int], new_id: int) -> Optional[Tuple
     if got is None:
         return None
     bitmap = Bitmap.from_image(*got, new_id)
-    ids = {o.id for o in chosen}
-    top = max(slide.index(o.id) for o in chosen)
-    objs = [bitmap if n == top else o for n, o in enumerate(slide.objects) if n == top or o.id not in ids]
-    return slide.with_objects(objs), {bitmap.id}
+    return in_place_of(slide, chosen, bitmap), {bitmap.id}
 
 
 # -- style, text, bitmaps --------------------------------------------------------------------

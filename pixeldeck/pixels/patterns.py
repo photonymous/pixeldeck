@@ -288,7 +288,10 @@ class RampPaint:
 
     # -- Floyd-Steinberg ---------------------------------------------------------------------
     def diffusion(self, x: int, y: int) -> int:
-        """Which of the colors Floyd-Steinberg gives pixel (x, y) of `box`."""
+        """Which of the colors Floyd-Steinberg gives pixel (x, y) of `box`.
+        A gradient with a single color gives every pixel that color."""
+        if not self.last:
+            return 0
         if self.diffused is None:
             self.diffused = self.diffuse()
         x0, y0, x1, y1 = self.box
@@ -299,12 +302,15 @@ class RampPaint:
         """Each pixel of `box`, row by row from the top, takes whichever of
         the two colors around it is nearer to its blended color plus the
         error carried to it, and passes its own error on: 7/16 to the pixel
-        after it, and 3/16, 5/16 and 1/16 to the three pixels below."""
+        after it, and 3/16, 5/16 and 1/16 to the three pixels below. A
+        gradient with a single color gives every pixel that color."""
         colors = [tuple(float(v) for v in c) for c in self.ramp.colors]
         last = self.last
         x0, y0, x1, y1 = self.box
         w = x1 - x0 + 1
         out = bytearray(w * (y1 - y0 + 1))
+        if not last:
+            return out
         scale = self.scale               # smooth: one step from one color to the next
         du = self.dx * scale
         here = [[0.0] * 4 for _ in range(w + 2)]
@@ -342,7 +348,7 @@ class RampPaint:
         if not self.opaque:
             return None
         ramp = self.ramp
-        if ramp.smooth and ramp.dither:
+        if ramp.smooth and ramp.dither and self.last:     # a single color: `run` gives that color
             colors = [bytes(c[:3]) for c in ramp.colors]
             return b"".join([colors[self.diffusion(x, y)] for x in range(x0, x1)])
         if self.dx == 0:                 # the same along the row, but for the dither's 4-pixel tile
