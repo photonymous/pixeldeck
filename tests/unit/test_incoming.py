@@ -46,21 +46,17 @@ def test_block_scale_finds_the_largest_blocks_and_one_pixel_out_of_place_spoils_
     assert inc.block_scale(small) == 1
 
 
-def test_the_sizes_are_fit_then_one_nth_then_fill_each_only_if_it_differs():
+def test_the_sizes_are_fit_then_one_nth_then_fill_with_pixel_arts_own_size_first_and_a_gif_gets_whole_fractions():
     assert [s.text() for s in inc.sizes(200, 100)] == ["200x100"]
     assert [s.text() for s in inc.sizes(4032, 3024)] == ["fit 240x180", "1/17 237x177", "fill 320x180"]
     assert [s.text() for s in inc.sizes(1920, 1080)] == ["fit 320x180"]
     assert [s.text() for s in inc.sizes(1280, 1080)] == ["fit 213x180", "fill 320x180"]     # 1/6 is fit
     assert [s.text() for s in inc.sizes(2000, 150)] == ["fit 320x24", "1/7 285x21", "fill 320x180"]
-
-
-def test_pixel_art_is_offered_at_its_own_size_first_and_a_size_the_same_as_it_is_left_out():
+    # Pixel art is offered at its own size first, and a size the same as it is left out.
     assert [s.text() for s in inc.sizes(600, 600, 3)] == ["1/3 200x200", "fit 180x180", "1/4 150x150", "fill 320x180"]
     assert [s.text() for s in inc.sizes(640, 360, 8)] == ["1/8 80x45", "fit 320x180"]
     assert [s.text() for s in inc.sizes(640, 360, 2)] == ["1/2 320x180"]
-
-
-def test_a_gif_is_offered_every_whole_fraction_down_to_the_first_that_fits_and_to_its_blocks():
+    # A GIF is offered every whole fraction down to the first that fits, and down to its blocks.
     assert [s.text() for s in inc.gif_sizes(200, 100)] == ["200x100"]
     assert [s.text() for s in inc.gif_sizes(600, 600)] == ["1/1 600x600", "1/2 300x300", "1/3 200x200", "1/4 150x150"]
     assert [s.n for s in inc.gif_sizes(640, 360, 4)] == [1, 2, 3, 4]       # 1/2 fits, and its blocks are 4x4
@@ -75,17 +71,14 @@ def blocks(img, n):
     return Image(img.w * n, img.h * n, b"".join(rows))
 
 
-def test_the_frames_of_a_gif_are_blocks_of_the_largest_size_that_every_frame_has():
+def test_a_gifs_frames_are_blocks_of_the_largest_size_they_all_have_and_decimation_takes_each_blocks_center():
     a, b = flat(4, 2, [RED, BLUE]), flat(4, 2, [BLUE, RED, RED])
     assert inc.frames_block_scale([blocks(a, 6), blocks(b, 6)]) == 6
     assert inc.frames_block_scale([blocks(a, 6), blocks(blocks(b, 2), 3)]) == 6
     assert inc.frames_block_scale([blocks(a, 6), blocks(flat(12, 6, [RED, BLUE, BLUE]), 2)]) == 2     # 2x2 blocks alone
     assert inc.frames_block_scale([blocks(a, 6), flat(24, 12, [RED, BLUE])]) == 1
-
-
-def test_decimation_takes_the_pixel_at_each_blocks_center_and_leaves_a_part_block_out():
     img = Image(7, 5, b"".join(bytes((x, y, 0, 255)) for y in range(5) for x in range(7)))
-    got = inc.decimated(img, 3)
+    got = inc.decimated(img, 3)                                 # a part block at the edge is left out
     assert got.size == (2, 1) and got.pixel(0, 0) == (1, 1, 0, 255) and got.pixel(1, 0) == (4, 1, 0, 255)
     got = inc.decimated(img, 2)
     assert got.size == (3, 2) and got.pixel(2, 1) == (5, 3, 0, 255)

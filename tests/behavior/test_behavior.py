@@ -25,7 +25,7 @@ from pixeldeck.ui.boxtext import help_box_size, help_scroll_track
 from pixeldeck.ui.widgets import scrolled_to
 
 from devtools import files as F
-from devtools.driver import DECKS, Driver, menu_names, noise_over
+from devtools.driver import DECKS, HOME, Driver, menu_names, noise_over
 from tests.decks import deck_json
 
 
@@ -162,7 +162,7 @@ def test_3_right_enters_a_submenu_and_left_comes_back_out():
     assert d.app.stack.top.name == "Slide"
 
 
-def test_3_f5_presents_from_the_first_slide_and_shift_f5_from_this_one():
+def test_3_f5_presents_from_the_first_slide_and_shift_f5_from_this_one_always_in_fullscreen():
     d = Driver().open_sample(3).key("F5")
     assert d.app.mode == "present" and d.app.player.n == 0
     d.key("Esc")
@@ -170,6 +170,24 @@ def test_3_f5_presents_from_the_first_slide_and_shift_f5_from_this_one():
     d.session.go(3)
     d.key("Shift+F5")
     assert d.app.player.n == 3
+    for start in ("F5", "Shift+F5"):                 # from a window: fullscreen, F11 switches it,
+        d = Driver().open_sample(2).key("F11")      # and Esc returns to the window
+        assert not d.platform.fullscreen
+        d.key(start)
+        assert d.app.mode == "present" and d.platform.fullscreen
+        d.key("F11")
+        assert d.app.mode == "present" and not d.platform.fullscreen
+        d.key("F11")
+        assert d.app.mode == "present" and d.platform.fullscreen
+        d.key("Esc")
+        assert d.app.mode == "editor" and not d.platform.fullscreen
+    d = Driver().open_sample(2).key("F5", "F11")     # from fullscreen: Esc returns to fullscreen
+    assert d.app.mode == "present" and not d.platform.fullscreen
+    n = d.app.player.n
+    d.key("F11")
+    assert d.app.player.n == n                       # F11 does not change slides
+    d.key("F11", "Esc")
+    assert d.app.mode == "editor" and d.platform.fullscreen
 
 
 # -- 4. Input ------------------------------------------------------------------------
@@ -353,6 +371,21 @@ def test_7_undo_while_typing_takes_back_a_word_and_typing_carries_on():
     assert d.app.editor.typing.obj.text == "" and len(d.session.deck.slides[4].objects) == n
     d.key("Ctrl+y")
     assert d.session.deck.slides[4].objects[-1].text == "HELLO "
+    d = Driver().key("t").click(100, 60).type("Hi")         # the first word of a new text object, undone
+    first = d.app.editor.typing.obj
+    kept = lambda: d.session.deck.slides[0].objects
+    d.key("Ctrl+z")
+    assert d.app.editor.typing is not None and kept() == ()
+    d.key("Ctrl+y")                                           # and brought back
+    assert d.app.editor.typing.obj.text == "Hi" and [o.text for o in kept()] == ["Hi"]
+    d.key("Ctrl+z").type("Hello")                             # typing continues where the word was
+    t = d.app.editor.typing
+    assert d.session.tool == "text" and t is not None and t.obj.text == "Hello"
+    assert (t.obj.x, t.obj.y, t.obj.style, t.obj.font) == (first.x, first.y, first.style, first.font)
+    d.key("Esc")
+    assert [o.text for o in kept()] == ["Hello"]
+    d = Driver().key("t").click(100, 60).type("Hi").key("Ctrl+z", "Esc")
+    assert d.session.deck.slides[0].objects == ()            # an empty text object is not kept
 
 
 def test_7_the_cursor_shows_on_the_line_it_is_on():
@@ -592,12 +625,25 @@ def test_11_the_outline_is_named_line_for_a_line():
     assert "Outline..." in [i.plain for i in d.app.stack.top.levels[0].items if i]
 
 
-def test_11_open_recent_opens_the_deck_and_clear_recent_empties_the_list():
+def test_11_open_recent_opens_the_deck_clear_recent_empties_the_list_and_the_open_deck_reopens_as_saved():
     d = F.driver(recent=[DECKS + "/demo.pdeck"])
     d.key("Alt+f", "r", "1")
     assert d.session.path == DECKS + "/demo.pdeck" and len(d.session.deck.slides) == 12
     d.key("Alt+f", "r", "r")                                    # Clear recent, at the bottom
     assert d.platform.recent() == []
+    for reopen in (("Alt+f", "r", "1"), ("Ctrl+o", "t", "e", "s", "t", "Enter")):   # after a save and a change,
+        d = Driver()                                            # by Open recent and by Open
+        d.key("r").drag((30, 30), (80, 70))
+        d.key("Ctrl+s").key("Backspace", times=20).type("test").key("Enter")
+        assert d.session.path == HOME + "/test.pdeck" and not d.session.modified
+        d.key("r").drag((150, 30), (200, 70))                   # a change since the save
+        assert len(d.session.slide.objects) == 2 and d.session.modified
+        d.key(*reopen)
+        assert d.top.title == "UNSAVED CHANGES"
+        d.key("s")                                              # Save
+        assert d.top_name == "Editor" and len(d.session.slide.objects) == 2 and not d.session.modified
+        d.key("Ctrl+s")
+        assert len(pdeck.loads(d.platform.read(HOME + "/test.pdeck")).slides[0].objects) == 2
 
 
 # -- 14. Help ---------------------------------------------------------------------------------
@@ -795,7 +841,7 @@ def test_quit_with_changes_asks_save_and_saves_first():
     assert d.platform.quit_requested and not d.session.modified
 
 
-def test_the_windows_close_button_quits_as_ctrl_q_does():
+def test_the_windows_close_button_quits_as_ctrl_q_does_and_a_second_click_opens_no_second_box():
     from pixeldeck.pixels.events import CloseRequested
     d = Driver().open_sample(4)
     d.app.handle(CloseRequested())
@@ -803,6 +849,13 @@ def test_the_windows_close_button_quits_as_ctrl_q_does():
     d = Driver().open_sample(4, modified=True)
     d.app.handle(CloseRequested())
     assert not d.platform.quit_requested and isinstance(d.app.stack.top, MessageBox)   # unsaved: asked first
+    d.app.handle(CloseRequested())
+    unsaved = lambda: [l for l in d.app.stack if isinstance(l, MessageBox) and l.title == "UNSAVED CHANGES"]
+    assert len(unsaved()) == 1
+    d.key("c")                                       # Cancel
+    assert d.top_name == "Editor" and not d.platform.quit_requested and unsaved() == []
+    d.app.handle(CloseRequested())                   # asked again after Cancel
+    assert d.top.title == "UNSAVED CHANGES"
 
 
 def test_a_read_only_folder_gives_an_error_and_keeps_the_star():
@@ -1114,13 +1167,28 @@ def test_ctrl_g_groups_the_selection_and_the_group_moves_resizes_and_takes_color
     assert len(slide().objects) == n - 1                   # back to the group
 
 
-def test_the_slide_title_stays_out_of_a_group():
+def test_the_slide_title_stays_out_of_a_group_and_group_and_fuse_leave_every_pixel_as_it_was():
     d = Driver().open_sample(4)
     slide = d.session.deck.slides[4]
     d.key("Ctrl+a", "Ctrl+g")
     after = d.session.deck.slides[4]
     assert after.title_id == slide.title_id and after.title_obj is not None
     assert len(after.objects) == 2
+    for how in ("group", "merge"):                   # around a title stacked between other objects
+        for which in ("all", "below", "above"):
+            d = Driver().open_sample(7)
+            slide = d.session.slide
+            t = slide.index(slide.title_id)
+            assert 0 < t < len(slide.objects) - 1
+            before = render_slide(slide).to_bytes()
+            if which == "all":
+                d.key("Ctrl+a")
+            else:
+                d.session.select(o.id for o in (slide.objects[:t] if which == "below" else slide.objects[t + 1:]))
+            d.key("Ctrl+g") if how == "group" else d.app.editor.run("obj.merge")
+            after = d.session.slide
+            assert len(after.objects) < len(slide.objects) and after.title_id == slide.title_id, (how, which)
+            assert render_slide(after).to_bytes() == before, (how, which)
 
 
 # -- Rotating ------------------------------------------------------------------------------------
@@ -1222,6 +1290,14 @@ def test_pasting_our_own_picture_never_reads_its_bytes_as_text():
     d.key("Ctrl+v")
     assert [o.KIND for o in d.session.selected()] == ["BITMAP"]
     assert len(d.session.deck.slides[4].objects) == n + 1
+    d = Driver().open_sample(2)                      # while typing: nothing is typed
+    d.click_on("bar0").key("Ctrl+c")
+    assert d.platform.clipboard_png is not None
+    d.key("t").click(20, 150).type("ab").key("Ctrl+v")
+    assert d.app.editor.typing.obj.text == "ab"
+    d.platform.put_clipboard_text("cd")              # text copied in another program since: typed
+    d.key("Ctrl+v")
+    assert d.app.editor.typing.obj.text == "abcd"
 
 
 @pytest.mark.commit
@@ -1242,12 +1318,23 @@ def test_copy_as_bitmap_is_transparent_around_the_objects_and_pastes_as_a_bitmap
     assert d.session.selected()[0].KIND == "RECT"
 
 
-def test_esc_clears_the_selection_before_it_opens_the_title_menu():
+def test_esc_clears_the_selection_before_it_opens_the_title_menu_whose_listed_keys_close_it_but_f11():
     d = Driver().open_sample(4).click_on("rect")
     d.key("Esc")
     assert not d.session.selection and d.top_name == "Editor"
     d.key("Esc")
     assert d.top_name == "TitleMenu"
+    for key, done in (("F5", lambda d: d.app.mode == "present" and d.app.player.n == 0),
+                      ("Shift+F5", lambda d: d.app.mode == "present" and d.app.player.n == 2),
+                      ("Tab", lambda d: d.top_name == "SlideList"),
+                      ("PgUp", lambda d: d.top_name == "Editor" and d.session.slide_no == 1),
+                      ("PgDn", lambda d: d.top_name == "Editor" and d.session.slide_no == 3)):
+        d = Driver().open_sample(2).key("Esc", key)  # each key the menu lists closes it and does its action
+        assert done(d) and all(type(l).__name__ != "TitleMenu" for l in d.app.stack), key
+    d = Driver().open_sample(2).key("Esc", "F11")    # F11 changes only the window: the menu stays open
+    assert d.top_name == "TitleMenu" and not d.platform.fullscreen
+    d.key("F11")
+    assert d.top_name == "TitleMenu" and d.platform.fullscreen
 
 
 # -- Bitmaps: the pencil draws in any bitmap --------------------------------------------------

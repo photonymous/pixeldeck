@@ -5,13 +5,14 @@ they cross the walls and drawn as a zipper or a dotted line."""
 
 import pytest
 
+from pixeldeck.doc import pdeck
 from pixeldeck.doc.style import Style
 from pixeldeck.edit import folds
 from pixeldeck.pixels import shapes
 from pixeldeck.editor import marks
 from pixeldeck.ui import theme as T
 
-from devtools.driver import Driver, noise_over
+from devtools.driver import DECKS, Driver, noise_over
 
 pytestmark = pytest.mark.commit
 
@@ -696,6 +697,36 @@ def test_each_point_of_a_polygon_being_placed_is_undone_and_redone_on_its_own():
     assert tool.points == [(130, 40)] and tool.busy
     d.key("Ctrl+z", "Ctrl+z")                                      # no points left: the deck's own undo
     assert len(d.session.slide.objects) == 0
+
+
+def test_an_unfinished_polygon_is_left_out_of_a_save_kept_open_when_the_tool_ends_and_dropped_with_one_point():
+    d = Driver(dirs=[DECKS]).open_sample(2)
+    n = len(d.session.slide.objects)
+    d.key("g").click(20, 120).click(60, 150).click(20, 160).key("Ctrl+s")
+    assert d.top_name == "Editor" and not d.session.modified     # saved without it
+    assert len(pdeck.loads(d.platform.read(DECKS + "/pitch.pdeck")).slides[2].objects) == n
+    d.click(5, 140).key("Enter")                                   # and it takes more points
+    poly = d.session.slide.objects[-1]
+    assert len(d.session.slide.objects) == n + 1 and poly.closed and len(poly.points) == 4
+    for how in ("tool key", "PgDn", "PgUp", "right-click"):        # each of these keeps it as an open polygon
+        d = Driver().open_sample(2)
+        d.key("g").click(20, 120).click(60, 150)
+        if how == "right-click":
+            d.right_click(100, 100)
+            assert d.top_name == "ContextMenu"
+            d.key("Esc")
+        else:
+            d.key("p" if how == "tool key" else how)
+            assert (d.session.tool, d.session.slide_no) == {"tool key": ("pencil", 2), "PgDn": ("select", 3),
+                                                            "PgUp": ("select", 1)}[how]
+        poly = d.session.deck.slides[2].objects[n:]
+        assert len(poly) == 1 and not poly[0].closed and poly[0].points == ((20, 120), (60, 150)), how
+        d.key("Ctrl+z")
+        assert len(d.session.deck.slides[2].objects) == n, how
+    d = Driver().open_sample(2)                                    # a single point is dropped
+    deck = d.session.deck
+    d.key("g").click(20, 120).key("p")
+    assert d.session.deck is deck and d.session.tool == "pencil"
 
 
 def test_a_new_point_ends_redo_and_the_finished_polygon_is_one_step():

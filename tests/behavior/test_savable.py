@@ -47,7 +47,7 @@ def longest_line(font: str = "calculator") -> int:
 
 # -- text of any length ----------------------------------------------------------------------------
 @pytest.mark.commit
-def test_pasting_text_too_long_for_one_text_object_is_refused_with_a_message():
+def test_pasting_text_too_long_for_one_text_object_is_refused_and_an_object_the_deck_cannot_save_left_out():
     d = saved_sample()
     d.platform.put_clipboard_text("W" * 12000)        # one line, 72,000 slide pixels wide
     d.key("Ctrl+v")
@@ -55,6 +55,14 @@ def test_pasting_text_too_long_for_one_text_object_is_refused_with_a_message():
     assert not d.session.modified and not d.session.selection
     d.key("Enter", "Ctrl+s")
     assert pdeck.loads(d.platform.files[PITCH]) == d.session.deck
+    d = Driver().open_sample(6)                       # a GIF's frame, edited in place, is no object
+    d.click_on("slime2").key("Enter")                 # a deck can hold
+    frame = d.session.working
+    d.key("Esc", "Esc")
+    d.session.clipboard = (frame,)
+    deck = d.session.deck
+    d.key("s", "Ctrl+v")
+    assert d.session.deck is deck
 
 
 @pytest.mark.commit

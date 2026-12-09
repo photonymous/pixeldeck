@@ -194,7 +194,21 @@ def test_enter_shows_a_row_scrolled_out_of_sight_before_it_goes_there():
     assert d.app.stack.top is not p and d.session.slide_no == 16
 
 
-def test_undo_works_in_the_slide_list_and_the_slide_comes_back_highlighted():
+def in_list(*keys):
+    """The slide list opened on slide 5, slide 3 highlighted, then `keys`."""
+    def run(d):
+        d.key("Tab", "Up", "Up")
+        assert d.top.current == 2
+        d.key(*keys)
+    return run
+
+
+def titled(d):
+    d.key("Tab", "Up", "Up", "t")
+    d.type("X").key("Enter")
+
+
+def test_undo_works_in_the_slide_list_and_highlights_the_slide_that_the_step_affected():
     d, p = long_deck_list()
     slides = d.session.deck.slides
     d.key("r")
@@ -203,6 +217,26 @@ def test_undo_works_in_the_slide_list_and_the_slide_comes_back_highlighted():
     assert d.app.stack.top is p and d.session.deck.slides == slides and p.current == 16
     d.key("Ctrl+y")
     assert d.app.stack.top is p and len(d.session.deck.slides) == len(slides) - 1
+    # (what is done in the list, the highlighted slide after an undo, after a redo)
+    for act, undone, redone in ((in_list("r"), 2, 2), (in_list("Ctrl+Up"), 2, 1), (in_list("Ctrl+Down"), 2, 3),
+                                (in_list("d"), 2, 3), (in_list("n", "f"), 2, 2), (titled, 2, 2)):
+        d = Driver().open_sample(4)
+        deck = d.session.deck
+        act(d)
+        assert d.top_name == "SlideList" and d.session.deck != deck
+        d.key("Up", "Up", "Ctrl+z")                             # the highlight moved away first
+        assert d.session.deck == deck and d.top.current == undone
+        d.key("Up", "Up", "Ctrl+y")
+        assert d.session.deck != deck and d.top.current == redone
+    d = Driver().open_sample(0).key("PgDn", times=4)            # a slide removed before the current slide:
+    assert d.session.slide.title == "Draw things"               # the current slide stays current
+    removed = d.session.deck.slides[1]
+    d.key("Tab", "Up", "Up", "Up", "r")
+    assert d.session.slide.title == "Draw things" and d.top.current == 1
+    d.key("Ctrl+z")
+    assert d.session.deck.slides[1] == removed and d.top.current == 1
+    d.key("Esc")
+    assert d.session.slide.title == "Draw things"
 
 
 def test_enter_in_a_file_list_shows_the_chosen_row_first_if_it_was_scrolled_away():

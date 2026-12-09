@@ -307,29 +307,25 @@ def gif_with_holes(**kw):
     {}, {"w": 39, "h": 27}, {"w": 7, "h": 5}, {"w": 29, "h": 11}, {"angle": 90, "w": 26, "h": 18},
     {"flip": True, "w": 26, "h": 18}, {"angle": 15, "w": 26, "h": 18},
     {"w": 26, "h": 18, "quad": (0.1, 0, 1, 0.2, 0.9, 1, 0, 0.8)},
-    {"interp": "linear", "w": 26, "h": 18}, {"interp": "linear", "angle": 15, "w": 30, "h": 20}],
+    {"interp": "linear", "w": 26, "h": 18}, {"interp": "linear", "angle": 15, "w": 30, "h": 20},
+    {"grown": 0}, {"grown": 30}, {"grown": 90}],
     ids=["1x", "3x", "smaller", "odd size", "quarter rotation", "mirrored", "15 degrees", "distorted",
-         "linear", "linear at 15 degrees"])
+         "linear", "linear at 15 degrees", "grown", "grown at 30 degrees", "grown at 90 degrees"])
 def test_a_playing_gif_is_hit_on_exactly_the_pixels_that_its_frames_draw_together(kw):
+    """The "grown" cases are the GIF grown by a stroke past its edge: at
+    fractional positions, pinned (`at_geometry`), and at that angle."""
     from pixeldeck.doc.objects.base import raster_of
     from pixeldeck.doc.objects.gif import ANY_FRAME
-    g = gif_with_holes(**kw)
+    if "grown" in kw:
+        g = gif_with_holes().at_geometry(7.5, 5.25, 26.5, 18.0, 20.75, 14.25, kw["grown"])
+        assert g.pinned()
+    else:
+        g = gif_with_holes(**kw)
     together = set().union(*(raster_of(g, f).pixels() for f in range(g.frame_count())))
     assert raster_of(g, ANY_FRAME).pixels() == together
     x0, y0, bw, bh = g.box()
     assert all(g.hit(x, y, raster_of(g, 0)) == ((x, y) in together)
                for y in range(y0 - 1, y0 + bh + 1) for x in range(x0 - 1, x0 + bw + 1))
-
-
-def test_a_grown_playing_gif_is_hit_on_exactly_the_pixels_that_its_frames_draw_together():
-    from pixeldeck.doc.objects.base import raster_of
-    from pixeldeck.doc.objects.gif import ANY_FRAME
-    g = gif_with_holes()
-    for angle in (0, 30, 90):
-        grown = g.at_geometry(7.5, 5.25, 26.5, 18.0, 20.75, 14.25, angle)
-        assert grown.pinned()
-        together = set().union(*(raster_of(grown, f).pixels() for f in range(grown.frame_count())))
-        assert raster_of(grown, ANY_FRAME).pixels() == together
 
 
 def test_hovering_over_a_pixel_that_every_frame_leaves_clear_draws_only_the_frame_shown(monkeypatch):
@@ -464,10 +460,18 @@ def test_s3_frame_keys_on_a_gif_that_is_not_edited_start_the_editing_first():
     assert ge(d) is not None and ge(d).working.frame == 2
 
 
-def test_s3_see_it_move_the_bar_and_the_menu_play_it_and_stop_it_on_the_frame_showing():
+def test_s3_see_it_move_the_bar_and_the_menu_play_it_with_every_frame_where_the_gif_is_and_stop_it_on_the_frame_showing():
+    from pixeldeck.doc.objects import raster_of
     d = editing()
     bar_click(d, "play")
     assert ge(d).playing and d.session.working.animates()
+    w = d.session.working
+    x, y = w.gif_box()[:2]
+    assert (x, y) != (0, 0)                                   # drawn at the corner and moved back (raster_of)
+    for k in range(w.frame_count()):
+        own = w.gif.images()[k]
+        x0, y0, x1, y1 = raster_of(w, k).bounds()
+        assert x <= x0 and y <= y0 and x1 <= x + own.w and y1 <= y + own.h, k
     d.at(GIF_TIME + 800 * 2)                                   # slime2 is eight times slower: 800 ms a frame
     shown = ge(d).shown_frame()
     d.move(160, 20)                                            # off the bar, whose buttons have hints of their own
@@ -478,19 +482,6 @@ def test_s3_see_it_move_the_bar_and_the_menu_play_it_and_stop_it_on_the_frame_sh
     d.key("Alt+o", "i", "e")
     play = next(i for i in d.app.stack.top.levels[-1].items if i and i.plain == "Play")
     assert play.key == "" and not play.check                  # no key: Space previews
-
-
-def test_s3_while_it_plays_every_frame_is_drawn_where_the_gif_is():
-    from pixeldeck.doc.objects import raster_of
-    d = editing()
-    bar_click(d, "play")
-    w = d.session.working
-    x, y = w.gif_box()[:2]
-    assert (x, y) != (0, 0)                                   # drawn at the corner and moved back (raster_of)
-    for k in range(w.frame_count()):
-        own = w.gif.images()[k]
-        x0, y0, x1, y1 = raster_of(w, k).bounds()
-        assert x <= x0 and y <= y0 and x1 <= x + own.w and y1 <= y + own.h, k
 
 
 def test_s3_the_pencil_draws_in_the_frame_and_each_stroke_is_one_undo_step():
@@ -813,13 +804,45 @@ def test_s5_add_frame_on_a_selected_bitmap_animates_it_and_gives_it_its_second_f
     assert d.session.deck.slides[4].find(pic.id) == pic
 
 
-def test_s5_add_frame_while_drawing_in_a_bitmap_keeps_the_drawing():
+def sketch_animated(*keys):
+    """A new deck with a Pencil stroke, made a GIF by Object > Image > Add
+    frame while the Pencil draws in the stroke's bitmap, then `keys`."""
+    d = Driver()
+    d.key("p").drag((100, 50), (140, 90)).key("Esc")
+    d.key("Alt+o", "i", "a", *keys)
+    assert ge(d) is not None
+    return d
+
+
+def draws_in_the_bitmap(d):
+    """The bitmap is selected, the Pencil is active, and a stroke draws in
+    the bitmap."""
+    d.app.frame()
+    bm = d.session.selected()
+    assert d.top_name == "Editor" and ge(d) is None
+    assert [o.KIND for o in bm] == ["BITMAP"] and d.session.tool == "pencil"
+    d.drag((115, 60), (120, 85))
+    objs = d.session.slide.objects
+    assert [o.KIND for o in objs] == ["BITMAP"] and objs[0].id == bm[0].id and objs[0].rgba != bm[0].rgba
+
+
+def test_s5_add_frame_while_drawing_in_a_bitmap_keeps_the_drawing_and_its_undo_draws_in_the_bitmap_again():
     d, pic = animating()
     x, y = d.pixel_of("pen0")
     d.key("p").drag((x + 2, y + 2), (x + 6, y + 3))
     d.key("Alt+o", "i", "a")
     g = d.session.deck.slides[4].find(pic.id)
     assert g.KIND == "GIF" and g.frame_count() == 2 and g.raster() != pic.raster()
+    d = sketch_animated()                                      # a stroke in the frame, then undo twice
+    d.drag((105, 52), (145, 95)).key("Ctrl+z", "Ctrl+z")
+    draws_in_the_bitmap(d)
+    for keys in ([","], ["."], ["Esc", "Enter"]):              # other keys first, then undo
+        d = sketch_animated(*keys).key("Ctrl+z")
+        draws_in_the_bitmap(d)
+    d = sketch_animated().key("Ctrl+z")                        # a redo ends the drawing in the bitmap
+    d.app.frame()
+    d.key("Ctrl+y").app.frame()
+    assert [o.KIND for o in d.session.slide.objects] == ["GIF"] and d.top_name == "Editor"
 
 def test_s5_a_stretched_bitmap_animated_keeps_its_place_and_size():
     d, pic = animating()
@@ -910,7 +933,7 @@ def overlap(a, b):
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
-def test_nothing_covers_a_gif_being_edited_at_the_bottom_of_the_slide_or_its_frame_bar():
+def test_nothing_covers_a_gif_being_edited_at_the_bottom_of_the_slide_and_nothing_overlaps_around_a_large_gif():
     for x in (8, 150, 290):
         d = Driver().open_sample(6)
         s = d.session
@@ -925,12 +948,9 @@ def test_nothing_covers_a_gif_being_edited_at_the_bottom_of_the_slide_or_its_fra
         for part in [hint] + status:
             assert not overlap(part, frame) and not overlap(part, bar), (x, part)
         assert not any(overlap(hint, b) for b in status)
-
-
-def test_the_hint_line_the_readout_and_the_frame_bar_never_overlap_around_a_large_gif():
-    """A GIF too large to leave a corner free: the frame bar is placed
-    first, and the hint line and the readout are pushed apart from it and
-    from each other."""
+    # A GIF too large to leave a corner free: the frame bar is placed first,
+    # and the hint line and the readout are pushed apart from it and from
+    # each other.
     from pixeldeck.doc.objects import Gif
     from pixeldeck.doc.objects.gif import Frames
     for gw, gh, gx, gy in ((200, 180, 60, 0), (320, 180, 0, 0), (300, 170, 0, 10), (120, 175, 200, 5)):

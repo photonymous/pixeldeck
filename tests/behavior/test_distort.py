@@ -74,7 +74,17 @@ def distorted(*objs) -> Driver:
     return d
 
 
-def test_distort_from_the_menu_through_every_drag_to_esc():
+def shows_move_pointer(d, x: int, y: int) -> bool:
+    """Is the frame the frame without the pointer, with the move pointer drawn at (x, y)?"""
+    app = d.app
+    app.pointer_visible = False
+    expected = app.frame()
+    pointers.draw(expected, x, y, "move")
+    app.pointer_visible = True
+    return app.frame().to_bytes() == expected.to_bytes()
+
+
+def test_distort_from_the_menu_through_every_drag_to_esc_and_the_other_ways_it_ends():
     shape = Rect(10, 10, 30, 20, Style(), 3)
     other = replace(bitmap(), id=8, x=200, y=120)
     d = Driver().open(Deck((Slide((bitmap(), shape, other)),)))
@@ -93,17 +103,29 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     d.right_click(*INSIDE).key("r", "d")
     assert ed.status.text() == "DISTORT" and d.session.tool == "select"
 
-    # A ring on each corner, its sides between them, its rotation handle, and no walls.
+    # A ring on each corner, its sides between them, its rotation handle, and no walls. The rotation
+    # handle grabs on its 3x3 ring and never on its keyline (test_targets.py sweeps the corner handles).
+    # Over a corner's ring, and while a corner is dragged, the pointer is the move pointer.
     assert corners(d) == [TL, TR, BR, BL]
     assert [ed.pointer(*p) for p in (TL, BR, (130, 60), (100, 80), INSIDE, (130, 59))] == \
         ["point", "point", "side", "side", "move", "arrow"]
-    handle = outline_of(sel(d), ed.view).handle_at()
-    assert ed.pointer(*handle) == "rotate" and ed.enter_mark() is None
+    hx, hy = outline_of(sel(d), ed.view).handle_at()
+    ring = [(i, j) for j in (-1, 0, 1) for i in (-1, 0, 1)]
+    assert {ed.pointer(hx + i, hy + j) for i, j in ring} == {"rotate"} and ed.enter_mark() is None
+    assert "rotate" not in {ed.pointer(hx + i, hy + j) for i, j in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2))}
     assert ed.status.hint() == [("Esc", "done"), ("?", "help")]
+    x, y = TR
+    d.move(x + 1, y - 1)
+    assert shows_move_pointer(d, x + 1, y - 1)
+    d.down(x + 1, y - 1).move(x + 6, y + 4)
+    assert shows_move_pointer(d, x + 6, y + 4)
+    d.key("Esc").up(x + 6, y + 4)                                 # Esc cancels the drag: the corner stays
+    assert corners(d) == [TL, TR, BR, BL] and ed.status.text() == "DISTORT"
 
     # A corner moves alone, a side with both of its corners, and the inside moves it all: one undo step each.
+    # A drag from the corner pixel of a corner's ring moves the corner by as much as the pointer moves.
     undos = len(d.session.history.undo_stack)
-    d.drag(TL, (110, 70))
+    d.drag((99, 59), (109, 69))
     assert corners(d) == [(110, 70), TR, BR, BL] and sel(d).quad == pytest.approx((10 / 60, 10 / 40, 1, 0, 1, 1, 0, 1))
     d.drag((159, 80), (150, 76), shift=True)                      # Shift: across alone
     assert corners(d) == [(110, 70), (150, 60), (150, 99), BL]
@@ -136,54 +158,20 @@ def test_distort_from_the_menu_through_every_drag_to_esc():
     d.key("Esc")
     assert ed.status.text().startswith("BITMAP") and d.session.selection == {7} and ed.status.hint() is None
     assert ed.enter_mark() is not None and sel(d).quad is not None
-    d.key("Esc")
-    assert not d.session.selection
 
-
-def test_a_corner_handle_and_the_rotation_handle_grab_on_their_3x3_rings_and_never_on_their_keylines():
-    d = distorting()
-    ed = d.app.editor
-    ring = [(i, j) for j in (-1, 0, 1) for i in (-1, 0, 1)]
-    x, y = TL
-    assert {ed.pointer(x + i, y + j) for i, j in ring} == {"point"}
-    assert ed.pointer(x - 2, y - 2) == "arrow" and ed.pointer(x + 2, y + 2) == "move"     # the keyline
-    hx, hy = outline_of(sel(d), ed.view).handle_at()
-    assert {ed.pointer(hx + i, hy + j) for i, j in ring} == {"rotate"}
-    assert "rotate" not in {ed.pointer(hx + i, hy + j) for i, j in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2))}
-    d.drag((x - 1, y - 1), (x - 11, y - 1))          # from the ring's corner pixel
-    assert corners(d)[0] == (x - 10, y)
-
-
-def test_the_pointer_over_a_corner_handle_and_while_dragging_the_corner_is_the_move_pointer():
-    d = distorting()
-    app = d.app
-
-    def shows_move_pointer(x: int, y: int) -> bool:
-        app.pointer_visible = False
-        expected = app.frame()
-        pointers.draw(expected, x, y, "move")
-        app.pointer_visible = True
-        return app.frame().to_bytes() == expected.to_bytes()
-
-    x, y = TR
-    d.move(x + 1, y - 1)
-    assert shows_move_pointer(x + 1, y - 1)
-    d.down(x + 1, y - 1).move(x + 6, y + 4)
-    assert shows_move_pointer(x + 6, y + 4)
-
-
-def test_another_tool_another_selection_and_the_50_percent_view_end_distort():
-    other = replace(bitmap(), id=8, x=10, y=10, w=20, h=20)
-    d = distorting(bitmap(), other)
-    ed = d.app.editor
-    d.key("r", "s")                                               # another tool, and back
-    assert d.session.selection == {7} and ed.status.text() == "BITMAP 60x40"
-    d.key("Alt+o", "r", "d").click(15, 15).click(*INSIDE)         # another object, and back
-    assert d.session.selection == {7} and ed.status.text() == "BITMAP 60x40"
+    # Another tool, another selection and the 50% view also end Distort, and the picture stays selected.
+    text, pts = ed.status.text(), corners(d)
+    middle = (sum(x for x, _ in pts) // 4, sum(y for _, y in pts) // 4)
+    d.key("Alt+o", "r", "d", "r", "s")                            # another tool, and back
+    assert d.session.selection == {7} and ed.status.text() == text
+    d.key("Alt+o", "r", "d").click(210, 130).click(*middle)      # another object, and back
+    assert d.session.selection == {7} and ed.status.text() == text
     d.key("Alt+o", "r", "d").wheel(160, 90, 1, times=2)           # the 50% view
     assert ed.view.half and ed.tool.editing is None
     d.wheel(160, 90, -1, times=2)
-    assert not ed.view.half and ed.status.text() == "BITMAP 60x40"
+    assert not ed.view.half and ed.status.text() == text
+    d.key("Esc")
+    assert not d.session.selection
 
 
 def test_a_distorted_picture_is_resized_rotated_mirrored_and_untransformed():

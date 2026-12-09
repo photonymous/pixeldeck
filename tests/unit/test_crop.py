@@ -34,34 +34,22 @@ def cropped(obj):
     return new
 
 
-def test_a_bitmap_past_the_top_left_corner_keeps_only_what_the_slide_shows():
-    b = Bitmap(-10, -4, 40, 30, 40, 30, speckled(40, 30), 1)
+def test_a_bitmap_keeps_only_what_the_slide_shows_at_any_size_with_its_mirrors_folds_in_place():
+    b = Bitmap(-10, -4, 40, 30, 40, 30, speckled(40, 30), 1)          # past the top-left corner
     c = cropped(b)
     assert (c.x, c.y, c.w, c.h, c.src_w, c.src_h, c.pin) == (0, 0, 30, 26, 30, 26, None)
     assert c.image().data == b.image().cut(10, 4, 30, 26).data
     assert shown(c) == shown(b)
-
-
-def test_a_bitmap_past_the_bottom_right_corner_is_cut_there():
-    b = Bitmap(300, 170, 40, 30, 40, 30, speckled(40, 30), 1)
+    b = Bitmap(300, 170, 40, 30, 40, 30, speckled(40, 30), 1)         # past the bottom-right corner
     c = cropped(b)
     assert (c.x, c.y, c.w, c.h) == (300, 170, 20, 10) and shown(c) == shown(b)
-
-
-def test_a_stretched_bitmap_keeps_a_block_that_lies_partly_on_the_slide():
-    b = Bitmap(-5, -7, 60, 60, 20, 20, speckled(20, 20), 1)          # 3x: the slide's edge cuts a block
-    c = cropped(b)
+    b = Bitmap(-5, -7, 60, 60, 20, 20, speckled(20, 20), 1)          # 3x: the slide's edge cuts a block,
+    c = cropped(b)                                                   # which is kept whole
     assert (c.src_w, c.src_h) == (19, 18) and (c.w, c.h) == (57, 54) and (c.x, c.y) == (-2, -1)
     assert shown(c) == shown(b)
-
-
-def test_a_shrunk_bitmap_is_cut_between_the_pixels_it_shows():
-    b = Bitmap(-6, 0, 30, 20, 60, 40, speckled(60, 40), 1)            # 1/2
+    b = Bitmap(-6, 0, 30, 20, 60, 40, speckled(60, 40), 1)            # 1/2: cut between the pixels it shows
     c = cropped(b)
     assert (c.x, c.w, c.src_w) == (0, 24, 48) and shown(c) == shown(b)
-
-
-def test_a_mirror_keeps_its_folds_where_they_were_on_the_slide():
     b = Bitmap(-10, 0, 40, 30, 40, 30, speckled(40, 30), 1, mirror=Mirroring(True, False, 50, None))
     c = cropped(b)
     assert c.mirror.fx == 30                                        # the fold at 25 px of 40 is at 15 px of 30
@@ -77,15 +65,12 @@ def test_every_frame_of_a_gif_is_cut_alike_and_keeps_its_time():
         assert shown(c, k) == shown(g, k)
 
 
-def test_a_photo_at_its_own_size_is_cut_with_its_palette_kept():
+def test_a_photo_at_its_own_size_is_cut_with_its_palette_kept_and_one_that_whole_numbers_cannot_place_is_not():
     img = Image(40, 30, speckled(40, 30))
     p = Photo.from_image(img, -10, 0, 1, bits=FULL)
     c = cropped(p)
     assert (c.x, c.w) == (0, 30) and c.bits == FULL and c.source.frames[0] == img.cut(10, 0, 30, 30)
     assert shown(c) == shown(p)
-
-
-def test_a_photo_that_whole_numbers_cannot_place_after_the_crop_is_not_cropped():
     p = Photo.from_image(Image(40, 30, speckled(40, 30)), -5, 0, 1, bits=FULL)
     shrunk = Photo(-5, 0, 30, 30, p.source, 1, bits=FULL)            # 0.75 across: the cut falls inside a pixel
     assert not ops.can_crop(shrunk) and ops.cropped_to_slide(shrunk) is None

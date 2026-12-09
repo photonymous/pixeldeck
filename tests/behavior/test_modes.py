@@ -5,9 +5,12 @@ specification lists it (section 19)."""
 
 import pytest
 
+from pixeldeck.doc.objects import Text
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
 from pixeldeck.edit import ops
+from pixeldeck.editor.tools.text import rotated_again, upright
+from pixeldeck.pixels.rotate import rotate_point
 
 from devtools.driver import Driver, noise_over
 
@@ -185,6 +188,29 @@ def test_redo_while_typing_in_a_rotated_text_keeps_it_rotated():
     assert d.obj("title").angle == 90 and d.obj("title").text == rotated.text + " ONE TWO"
     d.key("Ctrl+z")                                            # each undo step is rotated too
     assert d.obj("title").angle == 90 and d.obj("title").text == rotated.text + " ONE "
+
+
+def test_typing_in_a_rotated_text_object_keeps_the_point_that_its_alignment_fixes_in_place():
+    d = Driver()
+    d.key("t").click(100, 60).type("HELLO").key("Esc", "Ctrl+r")
+    before = d.session.selected()[0]
+    assert before.angle == 90
+    d.key("Enter", "End").type(" WORLD").key("Esc")             # typed at the end: every character stays
+    after = d.session.slide.find(before.id)
+    assert after.text == "HELLO WORLD" and set(before.points()) <= set(after.points())
+    for angle, flip in ((90, False), (180, False), (30, False), (0, True), (90, True)):
+        for align in ("left", "center", "right"):
+            for added in (" WORLD", "\nAB"):
+                origin = Text(100, 60, "HELLO", angle=angle, flip=flip, align=align, id=1)
+                kept = rotated_again(upright(origin).with_text("HELLO" + added), origin)
+                case = (angle, flip, align, added)
+                assert (kept.angle, kept.flip, kept.text) == (angle, flip, "HELLO" + added), case
+                f = {"left": 0, "center": 0.5, "right": 1}[align]    # along the top edge of the upright block
+                was = rotate_point(origin.x + f * origin.size()[0], origin.y, angle, *origin.middle(), flip)
+                now = rotate_point(kept.x + f * kept.size()[0], kept.y, angle, *kept.middle(), flip)
+                assert abs(was[0] - now[0]) <= 0.5 and abs(was[1] - now[1]) <= 0.5, case
+                if angle % 90 == 0 and (align == "left" or added == "\nAB"):
+                    assert set(origin.points()) <= set(kept.points()), case    # exact: every old pixel stays
 
 
 def test_alt_opens_the_menu_bar_while_typing_and_the_typing_carries_on():

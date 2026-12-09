@@ -12,10 +12,12 @@ from pixeldeck.doc import pdeck
 from pixeldeck.doc.objects import Text
 from pixeldeck.edit import clipboard
 from pixeldeck.editor.dialogs.message import MessageBox
+from pixeldeck.editor.gifedit import GifEditing
 from pixeldeck.pixels.font import mended
 from pixeldeck.platform.base import ERROR_LOG, DiskFiles
 from pixeldeck.platform.tk_backend import key_from
 from pixeldeck.ui.layers import Layer
+from tests.behavior.test_gif import sketch_animated
 from tests.decks import with_deck_json
 
 HALF, PAIR = "\ud83d", "😀"
@@ -72,7 +74,7 @@ class Breaks(Layer):
         raise RuntimeError("drawing went wrong")
 
 
-def test_an_error_in_drawing_closes_what_failed_and_says_so():
+def test_an_error_in_drawing_closes_what_failed_and_says_so(monkeypatch):
     d = Driver().open_sample(0)
     bad = d.app.stack.push(Breaks())
     out = d.app.step(0)
@@ -83,6 +85,11 @@ def test_an_error_in_drawing_closes_what_failed_and_says_so():
     assert any("drawing went wrong" in e for e in d.platform.errors)
     d.app.step(16)                                     # and it goes on drawing
     assert d.app.broken is None
+    d = sketch_animated()                              # an error in editing a GIF's frames in place
+    monkeypatch.setattr(GifEditing, "hint", lambda self, pointer: 1 / 0)
+    d.app.step(0)                                      # ends the editing, and the session goes on
+    assert d.app.broken is None and d.app.editor.editing is None
+    assert d.top_name == "MessageBox" and [o.KIND for o in d.session.slide.objects] == ["GIF"]
 
 
 def test_one_box_at_a_time_however_many_errors():

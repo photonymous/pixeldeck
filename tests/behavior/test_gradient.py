@@ -8,7 +8,9 @@ from dataclasses import replace
 
 from pixeldeck.doc import pdeck
 from pixeldeck.doc.background import GradientBg
+from pixeldeck.doc.deck import Deck, Slide
 from pixeldeck.doc.objects import Rect
+from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
 from pixeldeck.editor.pickers.gradient import GradientPicker
 from pixeldeck.pixels.patterns import Gradient, Ramp
@@ -38,6 +40,26 @@ def test_the_first_color_is_at_the_edge_it_points_away_from_and_the_last_at_the_
                                (270, (5, 0), (5, 179))):
         paint = Ramp((RED, BLUE), 5, angle).across(0, 0, 320, 180)
         assert (paint.at(*first), paint.at(*last)) == (RED, BLUE), angle
+
+
+def test_a_gradient_of_a_single_color_draws_as_that_color_and_the_box_keeps_a_single_color():
+    green = (20, 160, 60, 255)
+    for smooth in (False, True):
+        for dither in (False, True):
+            ramp = Ramp((green,), 5, 30, smooth, dither)
+            rect = Rect(40, 30, 50, 40, Style(ink=None, gradient=ramp), 1)
+            back = pdeck.loads(pdeck.dumps(Deck((Slide((rect,), GradientBg(ramp=ramp)),))))
+            s = render_slide(back.slides[0])
+            assert {s.get(x, y) for y in range(0, 180, 3) for x in range(0, 320, 3)} == {green[:3]}
+            paint = ramp.across(0, 0, 320, 180)
+            assert paint.row_bytes(7, 0, 320) == bytes(green[:3]) * 320 and paint.at(9, 9) == green
+    d = Driver()                                               # the box's colors removed down to one
+    d.key("Alt+s", "b", "g").key("r", times=10).key("s", "Space")
+    d.app.frame()
+    assert d.top.ramp().colors == ((0, 0, 0, 255),) and d.top.ramp().smooth and d.top.ramp().dither
+    d.key("Enter")
+    d.app.frame()
+    assert d.top_name == "Editor" and d.session.slide.background.ramp.colors == ((0, 0, 0, 255),)
 
 
 def test_a_smooth_gradient_without_dither_blends_the_colors_pixel_by_pixel():

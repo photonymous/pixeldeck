@@ -13,6 +13,7 @@ import pytest
 from pixeldeck.doc import pdeck
 from pixeldeck.doc.deck import Deck, Slide
 from pixeldeck.doc.objects import Bitmap, Line, Polygon, Rect
+from pixeldeck.doc.objects.group import Group
 from pixeldeck.doc.style import Style
 from pixeldeck.pixels.geom import in_proportion, with_sides_crossed
 from pixeldeck.pixels.surface import Image
@@ -139,6 +140,33 @@ def test_the_rotation_tag_counts_from_unrotated_and_shift_steps_that_angle():
 def test_a_lines_angle_is_the_way_it_points():
     assert Line(0, 0, 10, 0).angle_shown() == 0 and Line(0, 0, 0, 10).angle_shown() == 90
     assert Line(10, 10, 0, 0).angle_shown() == 225
+
+
+def test_flip_and_rotate_by_quarters_keep_an_object_at_any_angle_where_its_bounding_box_was():
+    img = Image(12, 8, bytes([200, 30, 30, 255] * 96))
+    rect = Rect(100, 50, 50, 30, Style(fill=(0, 0, 200, 255)), 2)
+    objs = (Polygon(((100, 50), (160, 70), (120, 110)), Style(fill=(0, 200, 0, 255)), True, 1), rect,
+            Bitmap.from_image(img, 100, 50, 3),
+            Group((replace(rect, id=5), Polygon(((160, 60), (190, 70), (170, 95)), Style(), True, 6)), 4))
+    for obj in (o.rotated(41, *o.pivot()) for o in objs):
+        for action in ("rotate.across", "rotate.down", "rotate.half", "rotate.right"):
+            d = Driver().open(Deck((Slide((obj,)),)))
+            d.session.select({obj.id})
+            d.app.editor.run(action)
+            x, y, w, h = obj.box()
+            nx, ny, nw, nh = d.session.slide.find(obj.id).box()
+            if action == "rotate.right":                       # the middle stays, within half a pixel
+                assert abs(nx + nw / 2 - x - w / 2) <= 0.5 and abs(ny + nh / 2 - y - h / 2) <= 0.5, (obj.KIND, action)
+            else:
+                assert (nx, ny, nw, nh) == (x, y, w, h), (obj.KIND, action)
+    d = Driver()                                               # a polygon rotated by hand, flipped from the menu
+    d.key("g").click(100, 50).click(160, 70).click(120, 110).key("Enter")
+    poly = d.session.selected()[0]
+    d.session.commit_slide(d.session.slide.replace_obj(poly.rotated(17, *poly.pivot())), {poly.id})
+    before = d.session.selected()[0]
+    d.key("Alt+o", "r", "h")
+    after = d.session.selected()[0]
+    assert after != before and after.box() == before.box()
 
 
 def test_a_polygon_keeps_an_angle_turns_about_a_point_that_stays_and_is_saved():

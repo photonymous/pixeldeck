@@ -14,7 +14,7 @@ from pixeldeck.pixels.region import Region
 from pixeldeck.pixels.surface import Image
 from pixeldeck.ui.widgets import HELP
 
-from devtools.driver import Driver
+from devtools.driver import DECKS, Driver
 from tests.golden.scenarios import landscape
 
 RED, BLUE, CLEAR = b"\xff\x00\x00\xff", b"\x00\x00\xff\xff", bytes(4)
@@ -102,7 +102,7 @@ def crop_to_selection(d):
     return d.key("Alt+t").open_at("Select pixels").point_at("Crop to selection").key("Enter")
 
 
-def test_crop_to_selection_shrinks_the_canvas_to_the_selection_in_one_undo_step():
+def test_crop_to_selection_shrinks_the_canvas_to_the_selections_bounding_box_in_one_undo_step_on_every_frame():
     d = with_picture()
     d.key("q").drag((42, 41), (45, 44))
     before = len(d.session.history.undo_stack)
@@ -115,36 +115,11 @@ def test_crop_to_selection_shrinks_the_canvas_to_the_selection_in_one_undo_step(
     assert not menus.fits(d.app.editor, "pixels.crop")
     d.key("Ctrl+z")
     assert picture(d).box() == (40, 40, 8, 8)
-
-
-def test_shift_c_crops_to_the_selection_and_does_what_c_does_while_crop_is_gray():
-    d = with_picture()
-    d.key("q").drag((42, 41), (45, 44)).key("Shift+c")
-    assert picture(d).box() == (42, 41, 4, 4) and d.app.stack.top is d.app.editor
-    d.key("Shift+c")                                              # the entire picture is selected now
-    assert d.app.stack.top is not d.app.editor                    # the FILL WITH COLOR chooser, as C opens
-
-
-def test_crop_to_selection_uses_the_bounding_box_of_an_irregular_selection():
-    d = with_picture()
+    d = with_picture()                                            # an irregular selection: its bounding box
     d.key("a").click(46, 42)                                      # every red pixel: the left half, and one more
     crop_to_selection(d)
     assert picture(d).box() == (40, 40, 7, 8) and pixel(d, 46, 42) == RED
-
-
-def test_crop_to_selection_is_gray_with_nothing_or_the_entire_picture_selected():
-    d = with_picture().key("q")
-    assert not menus.fits(d.app.editor, "pixels.crop")
-    d.key("v")                                                    # the entire picture
-    assert not menus.fits(d.app.editor, "pixels.crop")
-    d.drag((42, 41), (45, 44))
-    assert menus.fits(d.app.editor, "pixels.crop")
-    d.key("p")                                                    # only Select pixels crops
-    assert not menus.fits(d.app.editor, "pixels.crop")
-
-
-def test_crop_to_selection_crops_every_frame_of_a_gif_the_same_way():
-    d = Driver().open_sample(6).click_on("slime2").key("Enter", "q")
+    d = Driver().open_sample(6).click_on("slime2").key("Enter", "q")      # a GIF: every frame alike
     ed = d.app.editor
     w = d.session.working
     x, y, bw, bh = w.box()
@@ -158,6 +133,22 @@ def test_crop_to_selection_crops_every_frame_of_a_gif_the_same_way():
     gx, gy, gw, gh = shown.box()
     k = gw // bw                                                  # the GIF is shown enlarged: it stays so
     assert g.box() == (gx + 2 * k, gy + 3 * k, (bw - 4) * k, (bh - 4) * k)
+
+
+def test_crop_to_selection_is_gray_with_nothing_or_the_entire_picture_selected_and_shift_c_then_does_what_c_does():
+    d = with_picture().key("q")
+    assert not menus.fits(d.app.editor, "pixels.crop")
+    d.key("v")                                                    # the entire picture
+    assert not menus.fits(d.app.editor, "pixels.crop")
+    d.drag((42, 41), (45, 44))
+    assert menus.fits(d.app.editor, "pixels.crop")
+    d.key("p")                                                    # only Select pixels crops
+    assert not menus.fits(d.app.editor, "pixels.crop")
+    d = with_picture()
+    d.key("q").drag((42, 41), (45, 44)).key("Shift+c")
+    assert picture(d).box() == (42, 41, 4, 4) and d.app.stack.top is d.app.editor
+    d.key("Shift+c")                                              # the entire picture is selected now
+    assert d.app.stack.top is not d.app.editor                    # the FILL WITH COLOR chooser, as C opens
 
 
 def test_shift_adds_and_ctrl_takes_away_with_any_shape():
@@ -208,7 +199,20 @@ def test_with_alt_held_a_right_click_on_the_bars_row_opens_no_menu_and_ends_noth
     assert d.app.editor.sketching is not None
 
 
-def test_the_lasso_chooses_what_it_encloses_and_ctrl_c_copies_only_that():
+def copies_the_entire_picture(d, obj):
+    """Select pixels in the selected picture `obj`, then Ctrl+C with no
+    pixels selected: the clipboard holds `obj` as it is kept. Pasted with
+    the Select tool, the copy equals `obj`, and Ctrl+S saves the deck."""
+    d.key("q", "Ctrl+c")
+    assert d.app.editor.sketching is not None and d.session.clipboard == (obj,)
+    d.key("Esc", "Esc", "s", "Ctrl+v")
+    pasted = d.session.slide.objects[-1]
+    assert pasted.id != obj.id and replace(pasted, id=obj.id, x=obj.x, y=obj.y) == obj
+    d.key("Ctrl+s")
+    assert d.top_name == "Editor" and not d.session.modified
+
+
+def test_the_lasso_chooses_what_it_encloses_and_ctrl_c_copies_only_that_or_with_none_the_entire_picture():
     d = with_picture()
     d.key("o").down(40, 40)
     for p in ((47, 40), (40, 47)):
@@ -221,6 +225,14 @@ def test_the_lasso_chooses_what_it_encloses_and_ctrl_c_copies_only_that():
     assert (copied.x, copied.y) == r.box[:2]
     img = copied.image()
     assert img.pixel(0, 0) == (255, 0, 0, 255) and img.pixel(img.w - 1, img.h - 1)[3] == 0
+    d = Driver(dirs=[DECKS]).open_sample(6)                     # no pixels selected in a GIF
+    d.click_on("slime2")
+    copies_the_entire_picture(d, d.obj("slime2"))
+    d = Driver(dirs=[DECKS]).open_sample(4)                     # nor in a stretched, rotated bitmap
+    img = Image(8, 6, bytes((30 * x, 40 * y, 90, 255)[i] for y in range(6) for x in range(8) for i in range(4)))
+    bm = replace(Bitmap.from_image(img, 140, 80, d.session.new_id()), w=24, h=12, angle=30)
+    d.session.commit_slide(d.session.slide.add(bm), {bm.id})
+    copies_the_entire_picture(d, bm)
 
 
 def test_the_brush_paints_pixels_in_from_a_single_one_and_ctrl_takes_them_away():

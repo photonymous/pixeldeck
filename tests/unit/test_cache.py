@@ -26,7 +26,7 @@ def test_the_least_recently_used_goes_first_and_the_last_put_always_stays():
     assert c.size == 2 and len(c) == 1
 
 
-def test_a_long_stroke_on_a_full_slide_bitmap_leaves_the_raster_cache_under_its_limit(monkeypatch):
+def test_the_raster_cache_stays_under_its_limit_for_a_long_stroke_and_keeps_every_frame_of_a_gif_that_fits(monkeypatch):
     limit = 2 * MB
     monkeypatch.setattr(base, "_rasters", Cache(limit, base._rasters.weigh))
     d = Driver()
@@ -39,6 +39,16 @@ def test_a_long_stroke_on_a_full_slide_bitmap_leaves_the_raster_cache_under_its_
         d.frame()
     d.up(33, 21)
     assert base._rasters.size <= limit and len(base._rasters) < 12
+    # Each entry of a GIF used to weigh all of the GIF's frames. A GIF of
+    # 20 frames that needs about half of the limit kept only a few entries,
+    # and every frame was drawn again on every loop.
+    from pixeldeck.doc.objects.gif import Frames, Gif
+    monkeypatch.setattr(base, "_rasters", Cache(MB, base._rasters.weigh))
+    w, h, n = 40, 30, 20
+    g = Gif(10, 10, w, h, edited=Frames(w, h, tuple(bytes([k, 50, 90, 255]) * (w * h) for k in range(n)), (40,) * n))
+    for f in range(n):
+        base.raster_of(g, f)
+    assert all((g, f) in base._rasters for f in range(n))
 
 
 def test_backgrounds_previewed_one_after_another_leave_the_cache_under_its_limit(monkeypatch):
@@ -47,19 +57,6 @@ def test_backgrounds_previewed_one_after_another_leave_the_cache_under_its_limit
     for n in range(12):
         render.render_slide(Slide((), ColorBg((n, 0, 0))))
     assert render._backgrounds.size <= limit and len(render._backgrounds) < 12
-
-
-def test_a_looping_gif_that_fits_under_the_limit_keeps_the_drawing_of_every_frame(monkeypatch):
-    """Each entry of a GIF used to weigh all of the GIF's frames. A GIF of
-    20 frames that needs about half of the limit kept only a few entries,
-    and every frame was drawn again on every loop."""
-    from pixeldeck.doc.objects.gif import Frames, Gif
-    monkeypatch.setattr(base, "_rasters", Cache(MB, base._rasters.weigh))
-    w, h, n = 40, 30, 20
-    g = Gif(10, 10, w, h, edited=Frames(w, h, tuple(bytes([k, 50, 90, 255]) * (w * h) for k in range(n)), (40,) * n))
-    for f in range(n):
-        base.raster_of(g, f)
-    assert all((g, f) in base._rasters for f in range(n))
 
 
 # -- every drawing has one owner, limited in bytes ---------------------------------------------------

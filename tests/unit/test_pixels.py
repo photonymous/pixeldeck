@@ -83,12 +83,9 @@ def test_the_pointer_is_held_on_the_canvas():
     assert scale.window_xy(0, 0, 2880, 1800) == (4, 94)
 
 
-def test_nearest_neighbor_picks_one_pixel_in_n_when_shrinking_by_a_whole_number():
-    assert nearest_indices(320, 80)[:3] == [2, 6, 10]
+def test_nearest_neighbor_takes_every_pixel_whole_from_the_source_pixel_under_its_center():
+    assert nearest_indices(320, 80)[:3] == [2, 6, 10]               # one pixel in n when shrinking by n
     assert nearest_indices(16, 64)[:8] == [0, 0, 0, 0, 1, 1, 1, 1]
-
-
-def test_a_nearest_resize_takes_every_pixel_whole_from_the_source_pixel_under_its_center():
     from pixeldeck.pixels.resample import NEAREST, resample_at
     for sw, sh, w, h in [(7, 5, 21, 15), (9, 6, 4, 3), (10, 7, 23, 13), (5, 5, 5, 11), (6, 4, 1, 1)]:
         img = Image(sw, sh, bytes((i * 37 + 11) % 256 for i in range(4 * sw * sh)))

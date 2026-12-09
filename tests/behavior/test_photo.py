@@ -189,9 +189,18 @@ def test_the_pencil_on_a_photo_asks_first_and_convert_makes_a_bitmap_that_looks_
     d.key("Ctrl+z")                                   # a photo again, and nothing asked again
     assert isinstance(d.session.selected()[0], Photo) and d.session.tool == "select"
     assert type(d.top).__name__ == "Editor"
+    d, pic = kept()                                   # converted, made a GIF and drawn in: undone,
+    d.key("p", "Enter", "Esc", "Alt+o", "i", "a")     # it is a photo again
+    assert d.app.editor.gif_editing is not None
+    x, y, w, h = d.app.editor.view.box(pic.box())
+    d.drag((x + 4, y + 4), (x + w - 4, y + h - 4))
+    d.key("Ctrl+z", "Ctrl+z", "Ctrl+z")
+    d.app.frame()
+    assert type(d.top).__name__ == "Editor" and isinstance(d.session.slide.find(pic.id), Photo)
+    assert d.app.editor.editing is None
 
 
-def test_the_fill_tool_on_a_photo_asks_too_and_keep_photo_changes_nothing():
+def test_the_fill_tool_on_a_photo_asks_too_keep_photo_changes_nothing_and_an_undo_never_asks():
     d, pic = kept()
     deck = d.session.deck
     d.key("f")
@@ -200,6 +209,18 @@ def test_the_fill_tool_on_a_photo_asks_too_and_keep_photo_changes_nothing():
     assert d.session.deck == deck and d.session.tool == "select" and type(d.top).__name__ == "Editor"
     d.key("p", "Esc")                                 # Esc keeps it too
     assert d.session.deck == deck and d.session.tool == "select"
+    for tool in ("p", "f"):                           # an undo that brings back a selected photo
+        d, pic = kept()                               # makes Select the active tool, and asks nothing
+        d.key("Del", tool)
+        assert d.session.slide.find(pic.id) is None and type(d.top).__name__ == "Editor"
+        d.key("Ctrl+z")
+        d.app.frame()
+        assert type(d.top).__name__ == "Editor" and d.session.tool == "select" and d.session.selected() == [pic]
+        d.key("Ctrl+y", tool, "Ctrl+z")
+        d.app.frame()
+        assert type(d.top).__name__ == "Editor" and d.session.tool == "select"
+        d.key(tool)                                   # choosing the tool again still asks
+        assert d.top.title == "CONVERT TO BITMAP?"
 
 
 def test_convert_to_bitmap_in_the_menu_asks_nothing_and_replace_color_waits_for_it():

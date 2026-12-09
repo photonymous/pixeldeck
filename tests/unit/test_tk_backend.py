@@ -229,8 +229,8 @@ def test_the_real_window_answers_every_call_the_file_boxes_make(platform, tmp_pa
     assert platform.display_path(platform.home()) == "~"
 
 
-# -- a window smaller than the canvas (BUG_FIX_PLAN.md, step 10) ------------------------------------
-def test_a_window_smaller_than_the_canvas_shows_the_middle_of_the_canvas():
+# -- a window smaller than the canvas ---------------------------------------------------------------
+def test_a_window_smaller_than_the_canvas_shows_the_middle_of_the_canvas_without_an_error(platform):
     from pixeldeck.pixels.scale import shown_area
     whole = (0, 0, 320, 180)
     assert shown_area(whole, 960, 540) == (0, 0, 320, 180, 0, 0)
@@ -239,9 +239,6 @@ def test_a_window_smaller_than_the_canvas_shows_the_middle_of_the_canvas():
     assert shown_area(whole, 319, 180) == (1, 0, 320, 180, 0, 0)
     assert shown_area((0, 0, 50, 30), 200, 100) is None                    # the area is cropped away
     assert shown_area((100, 50, 110, 60), 200, 100) == (100, 50, 110, 60, 40, 10)
-
-
-def test_the_window_shows_a_cropped_canvas_without_an_error(platform):
     assert platform.root.minsize() == (320, 180)
     platform.resize((200, 100))
     rgb = frame(5)
@@ -252,43 +249,33 @@ def test_the_window_shows_a_cropped_canvas_without_an_error(platform):
     platform.resize((960, 540))
 
 
-# -- the pointer in a window (BUG_FIX_PLAN.md, step 13) -----------------------------------------------
+# -- the pointer in the bars ---------------------------------------------------------------------------
 class _MouseEvent:
     def __init__(self, x, y, kind="Motion", state=0, num=1):
         self.x, self.y, self.state, self.num = x, y, state, num
         self.type = getattr(tk_backend.tk.EventType, kind)
 
 
-def pointer_events(platform, monkeypatch, fullscreen):
+def test_the_pointer_in_the_bars_is_held_at_the_edge_in_fullscreen_and_in_a_drag_and_crosses_them_otherwise(
+        platform, monkeypatch):
     warped, sent = [], []
-    monkeypatch.setattr(platform, "fullscreen", fullscreen)
     monkeypatch.setattr(platform, "warp_to", lambda cx, cy, state: warped.append((cx, cy)))
     monkeypatch.setattr(platform, "send", sent.append)
     platform.resize((700, 400))                       # 2x, with bars of 30 and 20 pixels
-    return warped, sent
-
-
-def test_in_fullscreen_the_pointer_in_the_bars_is_moved_back_to_the_edge(platform, monkeypatch):
-    warped, sent = pointer_events(platform, monkeypatch, True)
-    platform.on_motion(_MouseEvent(5, 100))
-    assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
-
-
-def test_in_a_window_the_pointer_crosses_the_bars_and_comes_back(platform, monkeypatch):
-    warped, sent = pointer_events(platform, monkeypatch, False)
-    platform.on_motion(_MouseEvent(5, 100))
+    monkeypatch.setattr(platform, "fullscreen", False)
+    platform.on_motion(_MouseEvent(5, 100))           # in a window: the pointer crosses the bars
     assert warped == [] and type(sent[-1]).__name__ == "Leave" and platform.outside
     assert str(platform.root.cget("cursor")) == ""                     # the system pointer shows
     platform.on_motion(_MouseEvent(3, 100))
     assert len(sent) == 1                                              # no second Leave
-    platform.on_motion(_MouseEvent(100, 100))
+    platform.on_motion(_MouseEvent(100, 100))         # and comes back
     assert type(sent[-1]).__name__ == "MouseMove" and (sent[-1].x, sent[-1].y) == (35, 40)
     assert not platform.outside and str(platform.root.cget("cursor")) == "none"
-
-
-def test_in_a_window_a_held_button_keeps_the_pointer_at_the_edge(platform, monkeypatch):
-    warped, sent = pointer_events(platform, monkeypatch, False)
-    platform.on_motion(_MouseEvent(5, 100, state=0x100))               # button 1 held down
+    platform.on_motion(_MouseEvent(5, 100, state=0x100))               # button 1 held down: held at the edge
     assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
     platform.on_button(_MouseEvent(5, 100, kind="ButtonPress"))        # a press in the bars
     assert warped[-1] == (0, 40) and type(sent[-1]).__name__ == "MouseDown"
+    warped.clear()
+    monkeypatch.setattr(platform, "fullscreen", True)
+    platform.on_motion(_MouseEvent(5, 100))           # in fullscreen: always held at the edge
+    assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
