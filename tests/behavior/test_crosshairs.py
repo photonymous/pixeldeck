@@ -38,7 +38,8 @@ def test_f6_draws_lines_across_the_screen_in_a_color_that_contrasts_with_each_pi
     assert {x for x, y in lines if y == Y} == set(range(0, X - 1)) | set(range(X + 10, W))
     assert {y for x, y in lines if x == X} == set(range(0, Y - 1)) | set(range(Y + 10, H))
     assert all(x == X or y == Y for x, y in lines)
-    assert all(on.get(x, y)[:3] == pointers.contrasting(off.get(x, y)) for x, y in lines)
+    assert all(on.get(x, y)[:3] == pointers.contrasting(off.get(x, y), pointers.CROSSHAIRS) for x, y in lines)
+    assert pointers.CROSSHAIRS == 0.5                          # half way: softer than the pointer's own lines
     d.key("F6")
     assert not d.session.crosshairs and changed(d.app.frame(), off) == set()
 

@@ -110,6 +110,13 @@ class Bitmap(PlacedImage, Obj):
         return replace(self, x=x, y=y, w=w, h=h, src_w=w, src_h=h, rgba=data,
                        mirror=shifted(self.mirror, self.x - x, self.y - y))
 
+    def with_cut(self, cut, x, y, w, h, pin) -> "Bitmap":
+        left, top, right, bottom = cut
+        cw, ch = right - left, bottom - top
+        data = canvas_cut(self.rgba, (self.src_w, self.src_h), (0, 0), (left, top, cw, ch))
+        return replace(self, x=x, y=y, w=w, h=h, src_w=cw, src_h=ch, rgba=data, pin=pin,
+                       mirror=shifted(self.mirror, -left, -top))
+
     def painted(self, points: Iterable[Tuple[int, int]], color) -> "Bitmap":
         """Shown pixel for pixel and upright (see `upright`): these slide pixels
         set to `color`. A color that is not fully clear grows the bitmap to

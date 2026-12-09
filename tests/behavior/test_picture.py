@@ -10,10 +10,10 @@ import threading
 
 import pytest
 
-from pixeldeck.doc.objects import Bitmap, Photo
+from pixeldeck.doc.objects import Bitmap, Gif, Photo
 from pixeldeck.editor import working
 from pixeldeck.editor.pickers.photo import COLORS, ROWS
-from pixeldeck.pixels import png
+from pixeldeck.pixels import gif, png
 from pixeldeck.pixels.palette import AUTO, FULL
 from pixeldeck.pixels.surface import Image
 
@@ -70,6 +70,22 @@ def colors(img):
 
 
 # -- as it is --------------------------------------------------------------------------------------
+def enlarged_gif(frames, n, ms=100):
+    """An animated GIF of these frames, each pixel an n x n block."""
+    return gif.write([enlarged(f, n) for f in frames], [ms] * len(frames))
+
+
+def pasted_gif(data, at=None):
+    d = Driver().open_sample(4)
+    d.move(300, 170)
+    d.platform.clipboard_png = data
+    if at is None:
+        d.key("Ctrl+v")
+    else:
+        d.right_click(*at).open_at("Paste here")
+    return d
+
+
 def test_a_picture_that_fits_of_few_colors_comes_in_as_it_is_with_no_box():
     img = screenshot(120, 80)
     d = pasted(img)
@@ -83,11 +99,32 @@ def test_pixel_art_that_fits_keeps_its_blocks():
     assert (pic.w, pic.h) == (120, 80)
 
 
-def test_pixel_art_larger_than_the_slide_comes_in_at_its_own_size_with_no_box():
+def test_pixel_art_larger_than_the_slide_starts_at_its_own_size_and_other_sizes_are_offered():
     small = screenshot(80, 45)
     d = pasted(enlarged(small, 8))                         # 640x360
+    b = d.top
+    assert d.top_name == "PhotoBox" and [s.text() for s in b.sizes] == ["1/8 80x45", "fit 320x180"]
+    assert b.chosen()[3] == 0 and b.below_text() == "8x8 blocks: 1/8 is lossless"
+    assert shown(d).image().data == small.data
+    d.key("Right")
+    assert (shown(d).w, shown(d).h) == (320, 180) and b.below_text() == "keeps its 4 colors"
+    d.key("Left", "Enter")
     pic = d.session.selected()[0]
     assert d.top_name == "Editor" and isinstance(pic, Bitmap) and pic.image().data == small.data
+
+
+def test_pixel_art_whose_own_size_is_the_only_size_comes_in_with_no_box():
+    small = screenshot(320, 180)
+    d = pasted(enlarged(small, 2))                         # 640x360: 1/2, fit and fill are all 320x180
+    pic = d.session.selected()[0]
+    assert d.top_name == "Editor" and isinstance(pic, Bitmap) and pic.image().data == small.data
+
+
+def test_pixel_art_sizes_are_measured_from_the_original_and_its_own_size_comes_first():
+    small = screenshot(200, 200)
+    d = pasted(enlarged(small, 3))                         # 600x600, its own size 200x200: taller than the slide
+    assert [s.text() for s in d.top.sizes] == ["1/3 200x200", "fit 180x180", "1/4 150x150", "fill 320x180"]
+    assert shown(d).image().data == small.data
 
 
 # -- larger than the slide, of few colors ------------------------------------------------------------
@@ -298,3 +335,90 @@ def test_esc_in_the_progress_box_stops_the_work_and_adds_nothing(monkeypatch):
     wait_for(w.job)
     d.at(1600)
     assert d.top_name == "Editor" and d.session.deck == deck and d.session.preview is None
+
+
+# -- an animated GIF ---------------------------------------------------------------------------------
+def gif_frames(w, h, n=3):
+    """n frames of a picture of few colors, each moved a pixel to the right."""
+    base = screenshot(w + n, h)
+    return [base.cut(k, 0, w, h) for k in range(n)]
+
+
+def test_an_animated_gif_that_fits_comes_in_as_its_file_with_no_box():
+    data = gif.write(gif_frames(120, 80), [100] * 3)
+    d = pasted_gif(data)
+    pic = d.session.selected()[0]
+    assert d.top_name == "Editor" and isinstance(pic, Gif) and pic.asset is not None and (pic.w, pic.h) == (120, 80)
+
+
+def test_an_animated_gif_of_blocks_starts_at_its_own_size_and_comes_in_decimated():
+    frames = gif_frames(200, 200)
+    d = pasted_gif(enlarged_gif(frames, 3))                 # 600x600
+    b = d.top
+    assert d.top_name == "GifSizeBox" and b.title == "PICTURE" and b.rows == ["size"]
+    assert b.facts == "pasted 600x600, 3 frames"
+    assert [s.text() for s in b.sizes] == ["1/1 600x600", "1/2 300x300", "1/3 200x200", "1/4 150x150"]
+    assert b.chosen()[3] == 2 and b.below_text() == "3x3 blocks: 1/3 is lossless"
+    pic = shown(d)
+    assert (pic.w, pic.h, pic.x, pic.y) == (200, 200, 60, -10)
+    assert [img.data for img in pic.images()] == [f.data for f in frames] and pic.times() == [100] * 3
+    d.key("Enter")
+    kept = d.session.selected()[0]
+    assert d.top_name == "Editor" and isinstance(kept, Gif) and kept.asset is None and kept.frames() == pic.frames()
+    d.key("Ctrl+z")
+    assert not [o for o in d.session.slide.objects if o.id == kept.id]      # one undo step
+
+
+def test_an_animated_gif_at_1_1_keeps_its_file_and_a_smaller_size_takes_one_pixel_of_each_block():
+    frames = gif_frames(200, 200)
+    data = enlarged_gif(frames, 3)
+    d = pasted_gif(data)
+    d.key("Left")
+    assert d.top.below_text() == "keeps the colors of every frame"
+    d.key("Left")
+    pic = shown(d)
+    assert pic.asset is not None and pic.asset.data == data and (pic.w, pic.h) == (600, 600)
+    d.key("Right")                                           # 1/2: the pixel just past each 2x2 block's center
+    pic = shown(d)
+    big = enlarged(frames[0], 3)
+    assert (pic.w, pic.h) == (300, 300) and pic.images()[0].pixel(5, 7) == big.pixel(11, 15)
+
+
+def test_an_animated_gif_without_blocks_starts_at_the_first_whole_fraction_that_fits():
+    frames = gif_frames(700, 300)
+    d = pasted_gif(gif.write(frames, [100] * 3), at=(10, 20))
+    b = d.top
+    assert [s.text() for s in b.sizes] == ["1/1 700x300", "1/2 350x150", "1/3 233x100"]
+    assert b.chosen()[3] == 2 and b.below_text() == "keeps the colors of every frame"
+    assert (shown(d).x, shown(d).y) == (10, 20)
+
+
+def test_esc_takes_an_animated_gif_away():
+    d = pasted_gif(enlarged_gif(gif_frames(200, 200), 3))
+    deck = d.session.deck
+    d.key("Esc")
+    assert d.session.deck == deck and d.session.preview is None and d.top_name == "Editor"
+
+
+# -- Crop to slide (tests/unit/test_crop.py has the pixels) -----------------------------------------
+def test_a_gif_still_taller_than_the_slide_is_cropped_from_the_50_percent_view_in_one_step():
+    frames = gif_frames(200, 200)
+    d = pasted_gif(enlarged_gif(frames, 3))                 # 600x600: kept at 1/3, 200x200 at 60,-10
+    d.key("Enter")
+    kept = d.session.selected()[0]
+    d.key("Ctrl+-", "Alt+o")
+    d.open_at("Image").open_at("Crop to slide")
+    gif = d.session.selected()[0]
+    assert (gif.x, gif.y, gif.w, gif.h) == (60, 0, 200, 180) and gif.frame_count() == 3
+    assert [img.data for img in gif.images()] == [f.cut(0, 10, 200, 180).data for f in frames]
+    d.key("Ctrl+z")
+    assert d.session.selected()[0] == kept                     # one undo step
+
+
+def test_crop_to_slide_is_gray_for_a_picture_that_lies_within_the_slide():
+    from pixeldeck.editor.actions.registry import ACTIONS
+    d = pasted(screenshot(120, 80))
+    crop = ACTIONS["obj.crop"]
+    assert not crop.applies(d.app.editor)
+    d.key("Left", times=101)                                  # from x 100 to x -1
+    assert d.session.selected()[0].x == -1 and crop.applies(d.app.editor)

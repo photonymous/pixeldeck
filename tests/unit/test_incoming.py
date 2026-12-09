@@ -54,6 +54,46 @@ def test_the_sizes_are_fit_then_one_nth_then_fill_each_only_if_it_differs():
     assert [s.text() for s in inc.sizes(2000, 150)] == ["fit 320x24", "1/7 285x21", "fill 320x180"]
 
 
+def test_pixel_art_is_offered_at_its_own_size_first_and_a_size_the_same_as_it_is_left_out():
+    assert [s.text() for s in inc.sizes(600, 600, 3)] == ["1/3 200x200", "fit 180x180", "1/4 150x150", "fill 320x180"]
+    assert [s.text() for s in inc.sizes(640, 360, 8)] == ["1/8 80x45", "fit 320x180"]
+    assert [s.text() for s in inc.sizes(640, 360, 2)] == ["1/2 320x180"]
+
+
+def test_a_gif_is_offered_every_whole_fraction_down_to_the_first_that_fits_and_to_its_blocks():
+    assert [s.text() for s in inc.gif_sizes(200, 100)] == ["200x100"]
+    assert [s.text() for s in inc.gif_sizes(600, 600)] == ["1/1 600x600", "1/2 300x300", "1/3 200x200", "1/4 150x150"]
+    assert [s.n for s in inc.gif_sizes(640, 360, 4)] == [1, 2, 3, 4]       # 1/2 fits, and its blocks are 4x4
+    assert [s.text() for s in inc.gif_sizes(1000, 2)] == ["1/1 1000x2", "1/2 500x1"]     # 1/4 would be 0 pixels high
+
+
+def blocks(img, n):
+    """`img` with each pixel an n x n block."""
+    rows = []
+    for y in range(img.h):
+        rows += [b"".join(img.data[4 * (y * img.w + x):4 * (y * img.w + x) + 4] * n for x in range(img.w))] * n
+    return Image(img.w * n, img.h * n, b"".join(rows))
+
+
+def test_the_frames_of_a_gif_are_blocks_of_the_largest_size_that_every_frame_has():
+    a, b = flat(4, 2, [RED, BLUE]), flat(4, 2, [BLUE, RED, RED])
+    assert inc.frames_block_scale([blocks(a, 6), blocks(b, 6)]) == 6
+    assert inc.frames_block_scale([blocks(a, 6), blocks(blocks(b, 2), 3)]) == 6
+    assert inc.frames_block_scale([blocks(a, 6), blocks(flat(12, 6, [RED, BLUE, BLUE]), 2)]) == 2     # 2x2 blocks alone
+    assert inc.frames_block_scale([blocks(a, 6), flat(24, 12, [RED, BLUE])]) == 1
+
+
+def test_decimation_takes_the_pixel_at_each_blocks_center_and_leaves_a_part_block_out():
+    img = Image(7, 5, b"".join(bytes((x, y, 0, 255)) for y in range(5) for x in range(7)))
+    got = inc.decimated(img, 3)
+    assert got.size == (2, 1) and got.pixel(0, 0) == (1, 1, 0, 255) and got.pixel(1, 0) == (4, 1, 0, 255)
+    got = inc.decimated(img, 2)
+    assert got.size == (3, 2) and got.pixel(2, 1) == (5, 3, 0, 255)
+    assert inc.decimated(img, 1) is img
+    a = flat(5, 3, [RED, BLUE, CLEAR])
+    assert inc.decimated(blocks(a, 4), 4).data == a.data
+
+
 def test_fill_trims_evenly_and_says_which_way():
     img = flat(10, 4, [RED, BLUE])
     cut = inc.trimmed(img, 6, 4)

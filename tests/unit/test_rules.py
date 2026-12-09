@@ -95,7 +95,7 @@ def test_every_action_kind_tool_and_region_has_help():
     missing += [c.HELP for c in KINDS.values() if c.HELP not in topics()]
     missing += [t for t in ("region.deck_name", "region.status", "region.slide", "selection.several",
                             "picker.color", "picker.dither", "picker.font", "picker.gradient", "picker.playback",
-                            "picker.photo", "picker.screen", "dialog.files", "region.enter_mark") if t not in topics()]
+                            "picker.photo", "picker.gif_size", "picker.screen", "dialog.files", "region.enter_mark") if t not in topics()]
     for m in menus.MENU_BAR:
         if f"menu.{m.replace('&', '')}" not in topics():
             missing.append(m)

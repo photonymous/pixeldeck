@@ -26,8 +26,8 @@ from ...pixels.recolor import replaced
 from ...pixels.surface import Image, Raster
 from ..assets import Asset
 from .base import BLENDED, DISTORT, FRAMES, GIF, INTERP, ORIGINAL_SIZE, Obj, raster_of, register
-from .mirroring import Mirroring
-from .rotatable import Pin, PlacedImage, Quad
+from .mirroring import Mirroring, shifted
+from .rotatable import Pin, PlacedImage, Quad, canvas_cut
 
 MIN_SPEED, MAX_SPEED = -4, 4      # each step halves or doubles the speed
 
@@ -77,6 +77,17 @@ class Frames:
     @cached_property
     def images(self) -> List[Image]:
         return [Image(self.w, self.h, c) for c in self.cels]
+
+    def on_canvas(self, at: Tuple[int, int], box: Tuple[int, int, int, int],
+                  own: Optional[Tuple[int, bytes]] = None) -> "Frames":
+        """Every frame on a canvas that covers `box`, with the frames'
+        top-left corner at `at`. Each pixel stays where it is. The canvas
+        is clear where it grows, and the frames are cut off where it
+        shrinks (`canvas_cut`). `own` is (k, pixels) for a frame k whose
+        pixels are already on the new canvas."""
+        cels = tuple(own[1] if own is not None and k == own[0] else canvas_cut(c, (self.w, self.h), at, box)
+                     for k, c in enumerate(self.cels))
+        return Frames(box[2], box[3], cels, self.times)
 
     @cached_property
     def asset(self) -> Asset:
@@ -153,6 +164,13 @@ class Gif(PlacedImage, Obj):
             return self.edited
         imgs = self.asset.frames
         return Frames(imgs[0].w, imgs[0].h, tuple(i.data for i in imgs), tuple(self.times()))
+
+    def with_cut(self, cut, x, y, w, h, pin) -> "Gif":
+        """Every frame cut alike: the GIF keeps its frames, as an edited GIF does."""
+        left, top, right, bottom = cut
+        edited = self.frames().on_canvas((0, 0), (left, top, right - left, bottom - top))
+        return replace(self, x=x, y=y, w=w, h=h, pin=pin, asset=None, edited=edited,
+                       mirror=shifted(self.mirror, -left, -top))
 
     def with_frames(self, cels: Sequence[bytes], times: Sequence[int]) -> "Gif":
         """The same GIF, placed and playing as it is, with these frames (all

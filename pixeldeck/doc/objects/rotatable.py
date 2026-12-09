@@ -22,7 +22,7 @@ from typing import List, Optional, Tuple
 from ...pixels.distort import IDENTITY, box_of, convex, corner_points, distorted, from_square
 from ...pixels.rotate import cos_sin, mirrored, placed_box, quarter_box, quarter_rotated, rotate_point, rotated_box
 from ...pixels.resample import LINEAR, MODES, NEAREST
-from ...pixels.surface import Image, Raster
+from ...pixels.surface import H, W, Image, Raster
 from ...pixels.transform import transformed, transformed_about
 
 
@@ -119,6 +119,37 @@ def regrown(pic, at: Tuple[int, int], size: Tuple[int, int]):
     nw, nh = size
     return placed_geometry(ox + (at[0] - ux) * kx, oy + (at[1] - uy) * ky, nw * kx, nh * ky,
                            px, py, pic.angle, pic.flip, size)
+
+
+def slide_cut(pic) -> Optional[Tuple[int, int, int, int]]:
+    """Object > Image > Crop to slide: the part of a picture's own pixels
+    that lies on the slide, as (left, top, right, bottom) in its own
+    pixels. A pixel that lies partly on the slide is kept, so the slide
+    shows exactly what it showed before. None when nothing of the picture
+    lies outside the slide, when nothing of it lies on the slide, and for
+    a picture that is rotated, mirrored or distorted."""
+    if pic.is_rotated or pic.quad is not None:
+        return None
+    ox, oy, w, h, _px, _py = (exact(v) for v in pic.geometry())
+    sw, sh = pic.source_size()
+    kx, ky = w / sw, h / sh
+    left, right = max(0, math.floor(-ox / kx)), min(sw, math.ceil((W - ox) / kx))
+    top, bottom = max(0, math.floor(-oy / ky)), min(sh, math.ceil((H - oy) / ky))
+    if left >= right or top >= bottom or (left, top, right, bottom) == (0, 0, sw, sh):
+        return None
+    return left, top, right, bottom
+
+
+def cut_place(pic, cut: Tuple[int, int, int, int]):
+    """(x, y, w, h, pin) of the upright, unmirrored picture `pic` with its
+    own pixels cut to `cut` (`slide_cut`), every pixel left where it is on
+    the slide. The pin is None when whole numbers place it exactly."""
+    ox, oy, w, h, _px, _py = (exact(v) for v in pic.geometry())
+    sw, sh = pic.source_size()
+    kx, ky = w / sw, h / sh
+    left, top, right, bottom = cut
+    nx, ny, nw, nh = ox + left * kx, oy + top * ky, (right - left) * kx, (bottom - top) * ky
+    return placed_geometry(nx, ny, nw, nh, nx + nw / 2, ny + nh / 2, 0, False, (right - left, bottom - top))
 
 
 # A distorted picture's corners (`PlacedImage.quad`): eight numbers, the
@@ -259,6 +290,7 @@ class PlacedImage(RotatesAboutMiddle):
     interp = NEAREST          # a field of the kinds that can change it
     backdrop = CHECKER        # a field of the kinds that have frames (BACKDROPS)
     pin = None                # a field of the kinds whose canvas can grow (`Pin`)
+    PINS = True               # False: the kind keeps no `pin` (a photo)
     quad = None               # a field of the kinds that can be distorted (`Quad`)
 
     def __post_init__(self):
@@ -526,6 +558,30 @@ class PlacedImage(RotatesAboutMiddle):
         x, y = upright_at(self)
         w, h = self.source_size()
         return self.unpinned(x=x, y=y, w=w, h=h, angle=0, flip=False).undistorted()
+
+    def slide_crop(self):
+        """(cut, place) for Crop to slide (`slide_cut`, `cut_place`), or
+        None if the picture cannot be cropped: also when its new place
+        needs a pin and its kind keeps none. Quick: nothing is cut."""
+        cut = slide_cut(self)
+        if cut is None:
+            return None
+        place = cut_place(self, cut)
+        if place[4] is not None and not self.PINS:
+            return None
+        return cut, place
+
+    def cropped_to_slide(self):
+        """Object > Image > Crop to slide: the picture with the pixels that
+        lie outside the slide removed, and the slide showing exactly what
+        it showed before. None if it cannot be cropped (`slide_crop`)."""
+        got = self.slide_crop()
+        return None if got is None else self.with_cut(got[0], *got[1])
+
+    def with_cut(self, cut: Tuple[int, int, int, int], x: int, y: int, w: int, h: int, pin):
+        """The picture with its own pixels cut to `cut` (left, top, right,
+        bottom), placed at (x, y, w, h, pin) (`cut_place`)."""
+        raise NotImplementedError
 
     def own_scale(self):
         """How many times its own size it is shown, across and down."""

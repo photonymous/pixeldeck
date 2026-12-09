@@ -874,6 +874,14 @@ class Editor(Layer):
             return [mark] if mark is not None else []
         return [self.view.box(obj.box())] + (self.editing.boxes() if self.editing is not None else [])
 
+    def part_boxes(self) -> list:
+        """The parts of the interface that belong to what is edited in
+        place (a GIF's frame bar), in canvas pixels. They are placed first,
+        and the hint line and the readout never overlap them."""
+        if self.session.working is None or self.editing is None:
+            return []
+        return self.editing.boxes()
+
     def beside_boxes(self) -> list:
         """The box kept open beside the editor (a color chooser), if one
         is: the hint line and the readout keep clear of it too."""

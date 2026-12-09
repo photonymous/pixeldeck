@@ -185,7 +185,7 @@ TOPIC_SECTIONS = {
                                            "selection.several")},
 }
 # Boxes of their own: their keys are in their foot and their help topic.
-EXCLUDED_TOPICS = {"title.menu", "picker.playback", "picker.photo", "obj.recolor", "picker.recolor",
+EXCLUDED_TOPICS = {"title.menu", "picker.playback", "picker.photo", "picker.gif_size", "obj.recolor", "picker.recolor",
                    "picker.outline", "picker.text", "picker.screen", "picker.dither", "picker.font",
                    "picker.gradient", "dialog.files", "dialog.preferences", "box.working", "dialog.about", "box.qr"}
 

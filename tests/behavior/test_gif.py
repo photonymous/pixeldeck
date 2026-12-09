@@ -410,6 +410,19 @@ def test_s3_see_it_move_the_bar_and_the_menu_play_it_and_stop_it_on_the_frame_sh
     assert play.key == "" and not play.check                  # no key: Space previews
 
 
+def test_s3_while_it_plays_every_frame_is_drawn_where_the_gif_is():
+    from pixeldeck.doc.objects import raster_of
+    d = editing()
+    bar_click(d, "play")
+    w = d.session.working
+    x, y = w.gif_box()[:2]
+    assert (x, y) != (0, 0)                                   # drawn at the corner and moved back (raster_of)
+    for k in range(w.frame_count()):
+        own = w.gif.images()[k]
+        x0, y0, x1, y1 = raster_of(w, k).bounds()
+        assert x <= x0 and y <= y0 and x1 <= x + own.w and y1 <= y + own.h, k
+
+
 def test_s3_the_pencil_draws_in_the_frame_and_each_stroke_is_one_undo_step():
     d = editing()
     d.drag(inside_gif(d), inside_gif(d, 8, 5))
@@ -842,6 +855,26 @@ def test_nothing_covers_a_gif_being_edited_at_the_bottom_of_the_slide_or_its_fra
         for part in [hint] + status:
             assert not overlap(part, frame) and not overlap(part, bar), (x, part)
         assert not any(overlap(hint, b) for b in status)
+
+
+def test_the_hint_line_the_readout_and_the_frame_bar_never_overlap_around_a_large_gif():
+    """A GIF too large to leave a corner free: the frame bar is placed
+    first, and the hint line and the readout are pushed apart from it and
+    from each other."""
+    from pixeldeck.doc.objects import Gif
+    from pixeldeck.doc.objects.gif import Frames
+    for gw, gh, gx, gy in ((200, 180, 60, 0), (320, 180, 0, 0), (300, 170, 0, 10), (120, 175, 200, 5)):
+        d = Driver()
+        s = d.session
+        cel = bytes((90, 140, 90, 255)) * (gw * gh)
+        g = Gif(gx, gy, gw, gh, edited=Frames(gw, gh, (cel, cel), (100, 100)), id=s.new_id())
+        s.commit_slide(s.current.add(g), {g.id})
+        d.key("Enter")
+        for pointer in ((10, 10), (160, 4), (300, 170), (20, 175), (160, 90)):
+            d.move(*pointer)
+            hint, status = boxes_of(d)
+            parts = [hint, ge(d).bar()[0]] + status
+            assert not any(overlap(a, b) for i, a in enumerate(parts) for b in parts[i + 1:]), (gw, gh, pointer)
 
 
 def test_the_hint_line_leaves_its_corner_for_the_pointer_and_comes_back():

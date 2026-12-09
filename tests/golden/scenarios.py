@@ -809,6 +809,44 @@ def _():
     return d.key("Ctrl+v").leave()
 
 
+def bouncing_ball(frame: int, n: int = 3, w: int = 120, h: int = 80) -> Image:
+    """A frame of a small pixel-art scene, a ball bouncing over hills under
+    the sun, with each pixel saved as an n x n block."""
+    sky, sun, hill, grass, ball = (90, 160, 230), (250, 210, 80), (70, 150, 80), (50, 110, 60), (230, 80, 70)
+    bottom = 58 - [0, 12, 20, 12][frame % 4]
+    px = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            col = sky
+            if (x - 96) ** 2 + (y - 16) ** 2 <= 64:
+                col = sun
+            if y > 52 + 6 * math.sin(x / 11):
+                col = hill
+            if y > 64:
+                col = grass
+            if (x - 40) ** 2 + (y - (bottom - 6)) ** 2 <= 36:
+                col = ball
+            row.append(bytes(col) + b"\xff")
+        line = b"".join(p * n for p in row)
+        px += [line] * n
+    return Image(w * n, h * n, b"".join(px))
+
+
+@golden("picture_gif")
+def _():
+    # An animated GIF pasted, larger than the slide: pixel art saved at 3x,
+    # 360x240. The PICTURE box for a GIF has the Size row alone, with the
+    # whole fractions 1/1, 1/2 and 1/3. The row starts at 1/3, its own
+    # size, even though 1/2 already fits, and the line under the row says
+    # that 1/3 is lossless.
+    from pixeldeck.pixels import gif
+    d = Driver().open_sample(4)
+    d.move(296, 160)
+    d.platform.clipboard_png = gif.write([bouncing_ball(k) for k in range(4)], [120] * 4)
+    return d.key("Ctrl+v").leave()
+
+
 @golden("picture_fill")
 def _():
     # A photograph pasted, larger than the slide and of many colors, with

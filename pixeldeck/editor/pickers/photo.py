@@ -29,6 +29,9 @@ counted in. But for `auto` the palette is made from the bits alone
 for pixel. Enter keeps it as one step; Esc takes the picture away again.
 Nothing is remembered for the next picture: each starts from what it is.
 
+For an animated GIF larger than the slide, `GifSizeBox` is this box with
+the Size row alone: whole fractions of the GIF's size.
+
 Digits type the bits from any row (`1` then `2` is 12); `+` and `-` step
 them; `A` ticks `auto` from any row; Space ticks the row's box. With
 `auto` ticked the bits stay as they were, shown gray, and any key that
@@ -100,6 +103,7 @@ def starting(own: Optional[Image]) -> dict:
 
 
 class PhotoBox(RowsBox):
+    ROWS = ROWS
     help_name = "picker.photo"
     help_title = title = "PICTURE"
     width = 150
@@ -114,7 +118,7 @@ class PhotoBox(RowsBox):
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None,
                  avoid=None, own: Optional[Callable] = None, facts: str = "",
                  sizes: Sequence[Size] = (), blend: Optional[bool] = None, colors: bool = True,
-                 note: str = "", trims: str = ""):
+                 note: str = "", trims: str = "", size: int = 0, size_notes: Optional[dict] = None):
         """`start`: the `bits` (`pal.AUTO`: `auto` ticked), `gray` and
         `dither` it starts at. What is chosen is given as (bits, gray,
         dither, size, blend): `size` the index of the size chosen in
@@ -125,13 +129,17 @@ class PhotoBox(RowsBox):
         `trims`: what `fill` trims, for that line. `avoid`: the picture's
         box on the screen, which it opens clear of if it can. `own()`: the
         picture in the palette it was drawn in (None: it has none), for
-        the line under the rows at `auto`. `facts`: the line at its top."""
+        the line under the rows at `auto`. `facts`: the line at its top.
+        `size`: the index of the size it starts at. `size_notes`: by the
+        index of a size, the line under the rows while that size is chosen
+        and the colors rows are gray, in place of `note`."""
         auto = start["bits"] >= pal.AUTO
-        values = dict(start, bits=8 if auto else start["bits"], auto=auto, size=0, blend=bool(blend))
+        values = dict(start, bits=8 if auto else start["bits"], auto=auto, size=size, blend=bool(blend))
         self.sizes = list(sizes)
         self.has_blend = blend is not None
         self.colors_alone = colors
-        super().__init__(ed, at, ROWS, values, 0, apply, done, cancel)
+        self.size_notes = size_notes or {}
+        super().__init__(ed, at, self.ROWS, values, 0, apply, done, cancel)
         self.row = next(i for i, r in enumerate(self.rows) if not self.is_gray(r))
         self.typed = ""              # digits typed so far, while more may follow
         self.avoid = avoid
@@ -278,7 +286,7 @@ class PhotoBox(RowsBox):
         if self.sizes and self.sizes[self.values["size"]].kind == "fill" and self.trims:
             return "fill: " + self.trims
         if not self.colors_apply:
-            return self.note
+            return self.size_notes.get(self.values["size"], self.note)
         return self.auto_text(gray) if self.auto else colors_text(bits, gray)
 
     def paint(self, c, x: int, y: int, w: int, h: int) -> None:
@@ -288,3 +296,12 @@ class PhotoBox(RowsBox):
 
     def paint_below(self, c, x: int, y: int) -> None:
         c.text(x + PAD, y + self.row_y(len(self.rows)), self.below_text(), font(), T.TEXT)
+
+
+class GifSizeBox(PhotoBox):
+    """The PICTURE box for an animated GIF larger than the slide: the Size
+    row alone, with whole fractions of the GIF's size (pixels/incoming.py,
+    `IncomingGif`). The line under the row says what was found."""
+    ROWS = ["size"]
+    help_name = "picker.gif_size"
+    keys = [[("←→", "choose")], [("Enter", "ok"), ("Esc", "cancel"), HELP]]

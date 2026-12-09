@@ -11,8 +11,8 @@ What is looked at, once, when it comes in:
   (an indexed PNG, pixel art, a diagram, most screenshots of programs), or
   more (a photograph, a gradient, a JPEG's noise).
 * **Whether it is pixel art made bigger** (`block_scale`), if it is larger
-  than the slide: every N x N block one color. It then comes in at its own
-  size, 1/N.
+  than the slide: every N x N block one color. Its own size, 1/N, is then
+  the first size offered, and the size it starts at.
 
 Then what it is (`kind`) decides how it is made smaller:
 
@@ -32,7 +32,13 @@ Then what it is (`kind`) decides how it is made smaller:
 The sizes (`sizes`), for a picture larger than the slide: `fit`, the largest
 that fits, whatever the ratio; `whole`, its own size divided by the
 smallest whole number that fits both ways; `fill`, covering the slide, the
-rest trimmed evenly. A picture that fits has one size, its own.
+rest trimmed evenly. A picture that fits has one size, its own. Each size
+is measured from the original picture, so pixel art saved at N times its
+size is offered at 1/N first.
+
+An animated GIF larger than the slide (`IncomingGif`) is offered at whole
+fractions of its size alone (`gif_sizes`), each frame `decimated`: one
+pixel of each N x N block, the same pixel in every frame.
 
 Everything slow is done in `Incoming()`, which reports how far it has got
 and may be stopped (`Canceled`) by the function it reports to: it runs
@@ -47,7 +53,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from math import gcd
-from typing import Callable, Dict, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import autopal, fewcolors
 from .geom import clamp
@@ -101,17 +107,52 @@ def few_colors(img: Image, report: Report = _quiet) -> Optional[int]:
     return n if n <= MOST else None
 
 
-def block_scale(img: Image) -> int:
+def block_scale(img: Image, within: int = 0) -> int:
     """The largest N of which the picture is N x N blocks, each one color
-    (pixel art saved N times its size), or 1."""
+    (pixel art saved N times its size), or 1. The test is exact: every
+    row of a block equals its first row, and in that first row every
+    pixel equals the block's first pixel. `within`: only the divisors of
+    this N are tried (0: every N that divides both sides)."""
     view = memoryview(img.data).cast("I")
     w, h = img.w, img.h
     rows = [view[y * w:(y + 1) * w] for y in range(h)]
-    for n in sorted((d for d in range(2, gcd(w, h) + 1) if w % d == 0 and h % d == 0), reverse=True):
+    most = within or gcd(w, h)
+    for n in sorted((d for d in range(2, most + 1) if most % d == 0 and w % d == 0 and h % d == 0), reverse=True):
         if all(rows[y] == rows[y - y % n] for y in range(h)) and \
                 all(row[k::n] == row[::n] for row in rows[::n] for k in range(1, n)):
             return n
     return 1
+
+
+def frames_block_scale(frames: Sequence[Image], report: Report = _quiet) -> int:
+    """The largest N of which every frame is N x N blocks, or 1. A frame
+    that is N x N blocks is also d x d blocks for every divisor d of N, so
+    each frame is tested only for the divisors of what the frames before
+    it gave."""
+    n = 0
+    for k, img in enumerate(frames):
+        n = block_scale(img, n)
+        report((k + 1) / len(frames))
+        if n == 1:
+            break
+    return max(n, 1)
+
+
+def decimated(img: Image, n: int) -> Image:
+    """The picture at 1/n: one pixel of each n x n block, the one at its
+    center (for an even n, the one just past its center). The same pixel
+    of each block is taken in every frame of a GIF, so nothing flickers.
+    A partial block at the right or the bottom edge is left out."""
+    if n == 1:
+        return img
+    w, h, sw = img.w // n, img.h // n, img.w
+    view = memoryview(img.data).cast("I")
+    mid = n // 2
+    rows = []
+    for y in range(h):
+        start = (n * y + mid) * sw + mid
+        rows.append(view[start:start + n * (w - 1) + 1:n].tobytes())
+    return Image(w, h, b"".join(rows))
 
 
 # ---------------------------------------------------------------------------
@@ -144,12 +185,15 @@ def covering(w: int, h: int) -> Tuple[int, int]:
     return max(W, round(w * k)), max(H, round(h * k))
 
 
-def sizes(w: int, h: int) -> list:
+def sizes(w: int, h: int, block: int = 1) -> list:
     """The sizes a picture of w x h is offered at, in the Size row's order:
     its own if it fits; else `fit`, then `whole` and `fill` where they
     differ from what comes before. `whole` is left out when it would
     give a width or a height of 0 pixels. That happens for a very thin,
-    wide picture, where one side divided by n is less than a pixel."""
+    wide picture, where one side divided by n is less than a pixel.
+    `block`: the picture is pixel art saved at this many times its size
+    (`block_scale`). Its own size, 1/block, then comes first, and a size
+    with the same width and height is left out."""
     if w <= W and h <= H:
         return [Size("own", w, h)]
     out = [Size("fit", *fitted(w, h))]
@@ -158,7 +202,21 @@ def sizes(w: int, h: int) -> list:
         out.append(Size("whole", w // n, h // n, n))
     if (out[0].w, out[0].h) != (W, H):
         out.append(Size("fill", W, H))
+    if block > 1:
+        own = Size("whole", w // block, h // block, block)
+        out = [own] + [s for s in out if (s.w, s.h) != (own.w, own.h)]
     return out
+
+
+def gif_sizes(w: int, h: int, block: int = 1) -> list:
+    """The sizes an animated GIF of w x h is offered at: its own if it
+    fits; else every whole fraction from 1/1 down to the first that fits
+    the slide, and down to 1/block if that is smaller. A fraction that
+    gives a width or a height of 0 pixels is left out."""
+    if w <= W and h <= H:
+        return [Size("own", w, h)]
+    last = max(-(-w // W), -(-h // H), block)
+    return [Size("whole", w // n, h // n, n) for n in range(1, last + 1) if w // n >= 1 and h // n >= 1]
 
 
 # `fill` enlarges the entire picture until it covers the slide, as long as
@@ -237,7 +295,7 @@ class Incoming:
             img = img.resize(img.w // self.block, img.h // self.block)   # every block one color: any pixel of it
         report(0.2)
         self.base = img
-        self.sizes = sizes(img.w, img.h)
+        self.sizes = sizes(*self.original, self.block)      # measured from the original, 1/block first
         big = self.sizes[0].kind != "own"
         cw, ch = covering(img.w, img.h) if big else img.size
         self.spare = None
@@ -323,5 +381,37 @@ class Incoming:
 
     def asks(self) -> bool:
         """Is there anything to choose? Not for a picture that fits and is
-        brought in as it is (few colors, or see-through)."""
+        brought in as it is (few colors, or see-through). Not for pixel
+        art saved larger either, when its own size is the only size."""
+        if self.block > 1 and len(self.sizes) == 1:
+            return False
         return self.too_big or self.kind == MANY
+
+
+class IncomingGif:
+    """An animated GIF on its way in, looked at (the slow part, with
+    `report` told how far it has got, 0 to 1). A GIF that fits the slide
+    has one size, its own, and nothing is asked. A larger GIF is offered
+    at whole fractions of its size (`gif_sizes`), and starts at 1/N if
+    every frame is N x N blocks (`frames_block_scale`), else at the first
+    fraction that fits."""
+
+    def __init__(self, frames: Sequence[Image], report: Report = _quiet):
+        self.frames = list(frames)
+        w, h = self.frames[0].size
+        big = w > W or h > H
+        self.block = frames_block_scale(self.frames, report) if big else 1
+        self.sizes = gif_sizes(w, h, self.block)
+        ns = [s.n for s in self.sizes]
+        self.start = ns.index(self.block) if self.block > 1 else len(ns) - 1
+        self._made: Dict[int, List[Image]] = {}
+
+    def asks(self) -> bool:
+        """Is there anything to choose? Only for a GIF larger than the slide."""
+        return len(self.sizes) > 1
+
+    def at(self, size: Size) -> List[Image]:
+        """Its frames at this size, each `decimated` alike."""
+        if size.n not in self._made:
+            self._made[size.n] = [decimated(f, size.n) for f in self.frames]
+        return self._made[size.n]

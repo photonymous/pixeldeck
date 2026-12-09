@@ -93,12 +93,9 @@ class GifFrame(Bitmap):
         stretched, and a GIF shown stretched or rotated keeps its old pixels
         where they were (`rotatable.regrown`), as a bitmap does."""
         x, y, w, h = box
-        gx, gy, gw, gh = self.gif_box()
-        size, at = (gw, gh), (gx, gy)
-        f = self.gif.frames()
-        cels = tuple(own if k == self.frame else canvas_cut(cel, size, at, box) for k, cel in enumerate(f.cels))
+        edited = self.gif.frames().on_canvas(self.gif_box()[:2], box, (self.frame, own))
         nx, ny, nw, nh, pin = regrown(self.gif, (x, y), (w, h))
-        return replace(self.gif, x=nx, y=ny, w=nw, h=nh, pin=pin, asset=None, edited=Frames(w, h, cels, f.times),
+        return replace(self.gif, x=nx, y=ny, w=nw, h=nh, pin=pin, asset=None, edited=edited,
                        quad=regrown_quad(self.gif, (x, y), (w, h)))
 
     # -- how it plays and reads ----------------------------------------------------------------
@@ -132,6 +129,17 @@ class GifFrame(Bitmap):
         """While it plays, the frame the slide would show (held or not);
         otherwise the frame being drawn in."""
         return self.gif.frame_playing(elapsed_ms) if self.playing and self.frame_count() > 1 else self.frame
+
+    def moved(self, dx: int, dy: int) -> "GifFrame":
+        """The frame moved, and the GIF and the place of its frames
+        (`home`) moved with it. `raster_of` draws an object moved to the
+        slide's top-left corner and then moves the drawing back. While the
+        GIF plays, every other frame is drawn at `home`, so `home` must
+        move too, or those frames land twice as far from the corner."""
+        new = replace(self, x=self.x + dx, y=self.y + dy, gif=self.gif.moved(dx, dy) if self.gif else None)
+        if self.home is not None:
+            new = replace(new, home=(self.home[0] + dx, self.home[1] + dy))
+        return new
 
     def raster(self, frame: int = 0) -> Raster:
         if not self.playing or frame == self.frame:

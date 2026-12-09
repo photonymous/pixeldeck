@@ -159,3 +159,4 @@ present_gif_waiting
 present_pointer
 distort
 menu_object_transform
+picture_gif

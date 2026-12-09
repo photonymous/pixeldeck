@@ -134,6 +134,7 @@ class Photo(PlacedImage, Obj):
     quad: Optional[Quad] = None   # where its four corners are, once it is distorted (rotatable.Quad)
 
     SHRINKS = True           # shown smaller than its own size: averaged, then dithered
+    PINS = False             # no `pin`: Crop to slide crops it only where whole numbers place it
     ANY_SIZE = True          # the mouse resizes it to any size, a corner keeping its shape (`resized_in_steps`)
     DISTORTS = True          # Object > Transform > Distort: its corners are grabbed, and its sides between them
     GRABS_SIDES = True
@@ -255,6 +256,19 @@ class Photo(PlacedImage, Obj):
 
     def with_colors(self, bits: int, gray: bool, dither: bool) -> "Photo":
         return replace(self, bits=bits, gray=gray, dither=dither)
+
+    def with_cut(self, cut, x, y, w, h, pin) -> "Photo":
+        """Its own pixels cut, and its picture in the palette it was drawn
+        in cut alike. A photo has no pin: `cropped_to_slide` crops only a
+        photo that whole numbers place exactly."""
+        left, top, right, bottom = cut
+        box = (left, top, right - left, bottom - top)
+        img = self.source.frames[0]
+        auto = self.auto
+        if auto is not None:
+            own = auto.frames[0]
+            auto = Asset.of_image(own.cut(*box), auto.name) if own.size == img.size else None
+        return replace(self, x=x, y=y, w=w, h=h, source=Asset.of_image(img.cut(*box), self.source.name), auto=auto)
 
     def as_bitmap(self) -> Bitmap:
         """A bitmap that looks just as it does, in its place, stretched and

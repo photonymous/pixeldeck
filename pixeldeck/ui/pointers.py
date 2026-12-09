@@ -20,6 +20,7 @@ from . import theme as T
 # Blending keeps the hue and never leaves the range.
 BLEND = 0.5             # the arrow's fill, toward white, and its outline, toward black
 STRONG = 0.75           # the thin lines: the crosshair, the pencil's ring
+CROSSHAIRS = 0.5        # Tools > Crosshairs: across the entire screen, so softer
 TOO_DARK = 64           # under this brightness the arrow's outline goes toward white
 DARK = 128              # under this brightness a thin line goes toward white
 CHECKER = ((200, 200, 200), (110, 110, 110))   # the pencil tip of a see-through color
@@ -33,10 +34,10 @@ def toward(col, end: int, amount: float) -> tuple:
     return tuple(round(v + (end - v) * amount) for v in col[:3])
 
 
-def contrasting(col) -> tuple:
+def contrasting(col, amount: float = STRONG) -> tuple:
     """A thin line's color: well lighter over a dark pixel, well darker
-    over a light one, in the same hue."""
-    return toward(col, 255, STRONG) if brightness(col) < DARK else toward(col, 0, STRONG)
+    over a light one, in the same hue. `amount` is how far it blends."""
+    return toward(col, 255, amount) if brightness(col) < DARK else toward(col, 0, amount)
 
 
 def arrow_color(ch: str, col) -> tuple:

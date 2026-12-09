@@ -429,6 +429,29 @@ class PixelSelection:
         self.region = whole.minus(self.over_picture()) if whole is not None else None
         return True
 
+    def crop_box(self) -> Optional[Tuple[int, int, int, int]]:
+        """The bounding box that Crop to selection would crop the picture
+        at hand to, in slide pixels. None when no pixels of the picture
+        are selected, and when the box is the entire picture."""
+        pic, area = self.picture(), self.over_picture()
+        if area is None and self.lifted is not None and pic is not None:
+            area = self.lifted.region.clipped(pic.box())
+        if area is None or area.box == pic.box():
+            return None
+        return area.box
+
+    def crop(self) -> bool:
+        """Crop to selection: the picture's canvas shrinks to the bounding
+        box of the selected pixels, as a drag of its walls with the Pencil
+        does. In a GIF, every frame is cropped the same way. Lifted pixels
+        are placed first. One undo step. False if there is nothing to crop."""
+        self.put_down()
+        box = self.crop_box()
+        if box is None:
+            return False
+        self.keep(self.picture().on_canvas(box))
+        return True
+
     def select_whole(self) -> bool:
         """Select all (Ctrl+A) in the picture at hand: every pixel of it,
         also when some are selected already (unlike V, which then

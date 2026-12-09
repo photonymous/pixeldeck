@@ -15,12 +15,13 @@ from ..doc import pdeck
 from ..doc.assets import Asset
 from ..doc.background import ImageBg
 from ..doc.objects import Bitmap, Photo, from_asset
+from ..doc.objects.gif import Frames
 from ..doc.objects.base import GIF, PHOTO
 from ..doc.render import render_slide
 from ..edit import clipboard
 from ..edit import slides as deck_ops
 from ..pixels import autopal, gif, incoming, jpeg, palette, pdf, png
-from ..pixels.incoming import Incoming, Size
+from ..pixels.incoming import Incoming, IncomingGif, Size
 from ..pixels.errors import ImageError
 from ..pixels.resample import resample
 from ..pixels.surface import H, W, Image
@@ -30,7 +31,14 @@ from .dialogs.message import ask_replace, ask_unsaved, error, note
 from .dialogs.about import AboutBox
 from .dialogs.prefs import PreferencesBox
 from . import working
-from .pickers.photo import PhotoBox, starting
+from .pickers.photo import GifSizeBox, PhotoBox, starting
+
+
+def block_note(n: int, at: int = 0) -> dict:
+    """The line under the PICTURE box's rows while the size at index `at`
+    is 1/n, for a picture that is n x n blocks (none for 1)."""
+    return {at: f"{n}x{n} blocks: 1/{n} is lossless"} if n > 1 else {}
+
 
 IMPORT_PREF = "import_folder"         # prefs.json: the folder the last picture was taken from
 IMAGE_FORMATS = [("PNG", ".png"), ("JPEG", ".jpg")]     # Export image's choice
@@ -335,13 +343,14 @@ class FileOps:
                       f"{name} is not a PNG, GIF or JPEG file that Pixel Deck can read. Nothing was added.")
 
     def photo_box(self, deck_for: Callable, done: Callable, start: dict, own: Callable, avoid=None,
-                  **kw) -> None:
+                  box=PhotoBox, **kw) -> None:
         """The PICTURE box: each choice (bits, gray, dither, size, blend)
         shown on the slide as `deck_for(*chosen)`, Enter giving it to
         `done(*chosen)`; Esc puts back what there was. `own()` gives the
         picture in the palette it was drawn in (None: it has none), for the
         box's line at `auto`; `kw` is the rest of what the box is told
-        (`PhotoBox`)."""
+        (`PhotoBox`). `box`: the kind of box, `GifSizeBox` for an animated
+        GIF."""
         s, made = self.session, {}
 
         def deck_of(*chosen):
@@ -349,19 +358,19 @@ class FileOps:
                 made[chosen] = deck_for(*chosen)
             return made[chosen]
 
-        box = PhotoBox(self.ed, start, self.ed.app.picker_at(), lambda *c: s.set_preview(deck_of(*c)),
-                       done, s.cancel_preview, avoid=avoid, own=own, **kw)
-        self.push(box)
-        box.changed()
+        shown = box(self.ed, start, self.ed.app.picker_at(), lambda *c: s.set_preview(deck_of(*c)),
+                    done, s.cancel_preview, avoid=avoid, own=own, **kw)
+        self.push(shown)
+        shown.changed()
 
     # -- a picture brought in: pasted or imported -----------------------------------------------
     def bring_in(self, read: Callable, name: str, source: str, at=None, halved: bool = True,
                  shrink: Optional[Callable] = None, failed: Optional[Callable] = None, noisy: bool = False) -> None:
         """A picture brought in: `read()` gives its pixels (or, for an
-        animated GIF, its Asset, which comes in as it is). It is looked at
-        beside the program, with the progress box if that takes a while
-        (editor/working.py, pixels/incoming.py), and then comes in: as it
-        is, if there is nothing to choose, or through the PICTURE box.
+        animated GIF, its Asset). It is looked at beside the program, with
+        the progress box if that takes a while (editor/working.py,
+        pixels/incoming.py), and then comes in: as it is, if there is
+        nothing to choose, or through the PICTURE box.
         `name`: its file in the deck; `source`: what the box's top line
         calls it (`pasted`, `photo.jpg`); `at`: its top-left (Paste here),
         else the middle of the slide. `failed(error)`: when it cannot be
@@ -371,15 +380,12 @@ class FileOps:
             got = read()
             report(0.3)
             if isinstance(got, Asset):
-                return got
+                return got, IncomingGif(got.frames, lambda done: report(0.3 + 0.7 * done))
             return Incoming(got, halved, lambda done: report(0.3 + 0.7 * done), shrink, noisy)
 
         def came(got):
-            s = self.session
-            if isinstance(got, Asset):
-                obj = from_asset(got, s.new_id(), at)
-                s.commit_slide(s.current.add(obj), {obj.id})
-                self.ed.set_tool("select")
+            if isinstance(got, tuple):
+                self.offer_gif(*got, source, at)
             else:
                 self.offer(got, name, source, at)
 
@@ -431,7 +437,47 @@ class FileOps:
         notes = {incoming.FEW: f"keeps its {pic.count} colors", incoming.CLEAR: "all colors, transparency kept"}
         self.photo_box(deck_for, done, starting(pic.own), own, self.ed.view.box((*where(first.w, first.h), first.w, first.h)),
                        facts=pic.facts(source), sizes=pic.sizes, blend=False if kind == incoming.FEW else None,
-                       colors=kind == incoming.MANY, note=notes.get(kind, ""), trims=incoming.trim_text(*pic.base.size))
+                       colors=kind == incoming.MANY, note=notes.get(kind, ""), trims=incoming.trim_text(*pic.base.size),
+                       size_notes=block_note(pic.block))
+
+    def offer_gif(self, asset: Asset, pic: IncomingGif, source: str, at=None) -> None:
+        """An animated GIF looked at (`IncomingGif`) onto the slide: at
+        once, as it is, if it fits the slide; else through the PICTURE box
+        for a GIF (`GifSizeBox`), and once kept, selected. At 1/1 the GIF
+        keeps its file. At a smaller size, it keeps its decimated frames."""
+        s = self.session
+        new_id = s.new_id()
+        if not pic.asks():
+            obj = from_asset(asset, new_id, at)
+            s.commit_slide(s.current.add(obj), {obj.id})
+            self.ed.set_tool("select")
+            return
+
+        def where(size):
+            return at if at is not None else ((W - size.w) // 2, (H - size.h) // 2)
+
+        def made(size):
+            size = pic.sizes[size]
+            whole = from_asset(asset, new_id, where(size))
+            if size.n == 1:
+                return whole
+            cels = tuple(img.data for img in pic.at(size))
+            return replace(whole, w=size.w, h=size.h, asset=None,
+                           edited=Frames(size.w, size.h, cels, tuple(whole.times())))
+
+        def deck_for(_bits, _gray, _dither, size, _blend):
+            return s.base.with_slide(s.slide_no, s.current.add(made(size)))
+
+        def done(*chosen):
+            s.commit(deck_for(*chosen), {new_id})
+            self.ed.set_tool("select")
+
+        first = pic.sizes[pic.start]
+        w, h = pic.frames[0].size
+        self.photo_box(deck_for, done, starting(None), lambda: None, self.ed.view.box((*where(first), first.w, first.h)),
+                       box=GifSizeBox, facts=f"{source} {w}x{h}, {len(pic.frames)} frames", sizes=pic.sizes,
+                       colors=False, note="keeps the colors of every frame", size=pic.start,
+                       size_notes=block_note(pic.block, pic.start))
 
     def import_photo(self, img: Image, name: str = "photo.png", source: str = "photo.jpg") -> None:
         """Pixels brought in as a JPEG's are once read (the tests and the

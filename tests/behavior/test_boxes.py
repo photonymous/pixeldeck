@@ -1068,7 +1068,8 @@ def test_a_submenu_too_wide_for_either_side_hangs_below_its_entry_at_the_right_e
     px = parent.box()[0]
     covered = [i for n, i in enumerate(parent.items) if i is not None and n in parent.rows
                and sy <= parent.rows[n][1] < sy + sh and px + 12 + i_width(i) > sx]
-    assert len(covered) <= 3, [i.plain for i in covered]   # at most the ends of three long names
+    # The submenu may cover the ends of the longer names (the owner accepted Sh.+C there, 2026-12-08).
+    assert len(covered) <= 8, [i.plain for i in covered]
     assert names_w(parent.items) > sx - px                 # (it does not fit beside the names, or it would)
 
 

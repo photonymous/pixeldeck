@@ -67,6 +67,11 @@ def _untransformable(ed) -> bool:
 
 
 action("obj.untransform", "&Untransform", applies=_untransformable, run=on_selection(ops.untransform))
+# Crop to slide: the pixels of each selected picture that lie outside the slide removed. The
+# picture is arranged first, at 1x or in the 50% view, which shows what lies outside the slide.
+action("obj.crop", "Crop to &slide", needs=ORIGINAL_SIZE,
+       applies=lambda ed: ed.gif_editing is None and any(ops.can_crop(o) for o in ed.session.selected()),
+       run=on_selection(ops.crop_to_slide))
 action("obj.merge", "&Fuse into bitmap", applies=_any, run=lambda ed: ed.objects.merge())
 # The kinds' submenus: the same in the Object menu and in a right-click menu.
 action("obj.outline", "Out&line...", needs=WIDTH, run=lambda ed: ed.objects.pick_outline(),

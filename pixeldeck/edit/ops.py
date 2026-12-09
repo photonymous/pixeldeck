@@ -40,6 +40,30 @@ def map_selected(slide: Slide, selection: Iterable[int], fn: Callable[[Obj], Obj
     return slide, last
 
 
+def can_crop(obj: Obj) -> bool:
+    """Is `obj` a picture that Crop to slide would change
+    (`PlacedImage.slide_crop`)?"""
+    return obj.slide_crop() is not None
+
+
+def cropped_to_slide(obj: Obj) -> Optional[Obj]:
+    """The picture `obj` cropped to the slide (Object > Image > Crop to
+    slide, `PlacedImage.cropped_to_slide`), or None if it is not a
+    picture or cannot be cropped."""
+    return obj.cropped_to_slide()
+
+
+def crop_to_slide(slide: Slide, selection: Iterable[int]) -> Slide:
+    """Every selected picture that lies partly outside the slide, with the
+    pixels outside the slide removed. The slide shows what it showed
+    before. A picture that cannot be cropped is left as it is."""
+    for o in selected(slide, selection):
+        new = cropped_to_slide(o)
+        if new is not None:
+            slide = slide.replace_obj(new)
+    return slide
+
+
 def to_bitmaps(slide: Slide, selection: Iterable[int]) -> Slide:
     """Every selected photo made a bitmap that looks just as it does."""
     return map_selected(slide, selection, lambda o: o.as_bitmap(), needs=PHOTO)[0]

@@ -402,7 +402,7 @@ class App:
             start = 1 + max((d for d in range(n + 1) if near(x + dx * d, y + dy * d)), default=-1)
             for d in range(start, n + 1):
                 px, py = x + dx * d, y + dy * d
-                c.put(px, py, pointers.contrasting(c.get(px, py)))
+                c.put(px, py, pointers.contrasting(c.get(px, py), pointers.CROSSHAIRS))
 
     def draw_pointer_only(self, c: Surface, aim: Aim) -> None:
         x, y = self.pointer_pos

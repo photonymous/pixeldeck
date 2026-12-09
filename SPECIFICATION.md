@@ -565,7 +565,7 @@ either mode.
 | Text | Text tool | Parameters | Scaled (section 7): a Hard text object snaps to a whole-number X and Y scale or a whole fraction (1/2, 1/3, ...) unless Ctrl is held; a Soft text object accepts any scale |
 | Bitmap | Pencil tool (a sketch), Import (a PNG or a one-frame GIF), a paste from another program (with few colors, or with transparency: section 9), Copy as bitmap, Select pixels | Its own pixels, in any colors, transparent where clear | Nearest neighbor: becomes blockier (or Linear, section 9). Scaled by whole multiples or whole fractions of its native size (section 9) |
 | Photo | Import (a JPEG), or a picture with many colors that is imported or pasted (section 9) | The picture as it was imported (no larger than a slide) and its palette settings: bits (or `auto`, the palette it was drawn in), black and white, and dithering | Made smaller: averaged, then dithered at the displayed size. Made bigger: dithered at its native size, then enlarged by nearest neighbor in whole multiples. At `auto`, never averaged or dithered: each pixel is a color from its palette. Always Nearest with a palette; Linear only at `full`. Section 9 |
-| GIF | Import, or a paste (an animated GIF) | The original file, played frame by frame; once edited, its own frames and their times | Nearest neighbor (or Linear), by whole multiples or whole fractions of its native size |
+| GIF | Import, or a paste (an animated GIF) | The original file, played frame by frame; once edited, or once imported at a whole fraction of its size, its own frames and their times | Nearest neighbor (or Linear), by whole multiples or whole fractions of its native size |
 | QR code | Tools > New QR code... (section 9.3) | Its text, its error correction level (`level`: `L`, `M`, `Q` or `H`) and its style's `ink` (the dark modules) and `fill` (the light modules and the quiet zone, or none for transparent) | Nearest neighbor, by whole multiples of one slide pixel per module. Rotates by quarter rotations only |
 | Group | Edit > Group | Its members, each stored as its own kind | Each member keeps its position and its share of the group's box |
 
@@ -1299,8 +1299,10 @@ An imported bitmap is placed centered and selected, with the Select tool
 active.
 
 **Select pixels' shapes.** Tools > Select pixels opens a submenu listing
-the five selection shapes, followed by **I**nvert selection (`V`, below)
-and **F**ill with color... (`C`, below) (`menu_tools_select_pixels`).
+the five selection shapes, followed by **I**nvert selection (`V`, below),
+**F**ill with color... (`C`, below) and C**r**op to selection (`Shift+C`,
+below)
+(`menu_tools_select_pixels`).
 Choosing a shape also makes Select pixels the active tool, and the readout
 shows the shape's name:
 
@@ -1488,6 +1490,19 @@ whereas Select pixels can move, copy, delete and fill the selection.
 Everywhere else (the Select tool, the shape tools, the 50% view), `Ctrl+A`
 selects every object on the slide, and while you are typing in a text
 object it selects the characters, as usual.
+
+**Crop to selection.** While Select pixels is active, Tools > Select
+pixels > C**r**op to selection shrinks the current picture's canvas to
+the bounding box of the selected pixels (`Shift+C`). The canvas changes
+as it does when the Pencil drags the picture's walls. Every remaining pixel stays where it was, and nothing is stretched. In a
+GIF whose frames are being edited, every frame is cropped in the same
+way, not only the frame showing. Lifted pixels are placed first. The crop
+is one undo step, and the selected pixels stay selected. The command is
+gray unless some pixels of the picture are selected and the selection's
+bounding box is smaller than the picture. While the command is gray,
+`Shift+C` does what `C` does. The menu shows the key as `Sh.+C`, so that
+the submenu stays narrow. To remove the parts of a picture that lie
+outside the slide, use Object > Image > Crop to slide (section 9).
 
 **`C` fills the selected pixels.** While Select pixels has pixels
 selected, `C` (Tools > Select pixels > **F**ill with color...) opens the
@@ -1809,8 +1824,11 @@ for the Pencil and the Floodfill tool:
 draws a horizontal line and a vertical line through the pointer's hot
 spot, across the entire screen, to help line up pixels and objects. It
 works with every tool, at every zoom and in the 50% view. Each line is
-one screen pixel wide, and each of its pixels is colored like the
-crosshair pointer's lines (section 15), so the lines show on any color.
+one screen pixel wide. Each of its pixels is the color under it,
+blended halfway to white over a dark pixel (brightness under 128) and
+halfway to black over a light pixel, so the lines show on any color. The
+crosshair pointer's lines blend three quarters of the way (section 15),
+and the longer lines blend less so that they stay unobtrusive.
 Each of the four arms starts one screen pixel beyond the pointer's own
 pixels, so the pointer is drawn as usual. The crosshairs are drawn only
 when the editor is in front: they are hidden while a menu or a box is
@@ -2867,8 +2885,12 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     recovers the original colors (a JPEG of four flat colors has about
     200 colors after its compression noise).
   - **Whether it is enlarged pixel art,** if it is larger than the slide:
-    every N x N block is a single color. It then comes in at its original
-    size, 1/N, and if that size fits the slide, nothing is asked. A
+    every N x N block is a single color. The test is exact. The blocks
+    start at the picture's top-left corner, and every pixel of a block
+    equals the block's top-left pixel. The test tries the largest N
+    first. The Size row then offers the original size of the pixel art,
+    1/N, first, and the box starts at that size (below). If 1/N is the
+    only size, nothing is asked, and the picture comes in at 1/N. A
     picture that already fits the slide comes in unchanged, whatever its
     blocks (a 16x16 picture of one color is not pixel art enlarged 16
     times).
@@ -2892,7 +2914,9 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   - A picture that fits the slide and comes in as a bitmap is added
     immediately, with no questions. Every other picture is placed on the
     slide immediately and the PICTURE box opens beside it (below).
-  - **An animated GIF** comes in unchanged, however large (`TODO.md`).
+  - **An animated GIF** that fits the slide comes in unchanged, with no
+    questions. A larger animated GIF is placed on the slide immediately,
+    and the PICTURE box for a GIF opens beside it (below).
 - **The progress box** (`editor/working.py`). Reading a large picture,
   analyzing it and reducing it can take seconds (about three seconds for
   a 12-megapixel PNG, in pure Python), so this work runs in a separate
@@ -2922,7 +2946,11 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     then **fill** (covering the slide, with the overhang trimmed evenly:
     `fill 320x180`). `←→` or a click on `-` and `+` steps through them. A
     size identical to an earlier one is not offered (1920x1080 has only
-    fit). Each size is made from the original, not from another size. The
+    fit). For pixel art enlarged N times (above), the first size is
+    **1/N**, the original size of the pixel art (`1/3 200x200`), and a
+    later size with the same width and height is left out. Each size is
+    measured from the original picture and made from the original, not
+    from another size. The
     row is gray, showing the size, for a picture that fits, a photo
     opened again and a background (`fill 320x180`).
   - **Blend**, for a picture of 256 colors or fewer: when unchecked, the
@@ -2942,13 +2970,16 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     gray, the keys skip it and a click does nothing, because nothing is
     dithered there (at `full` every color is kept, so there is nothing to
     mix). The checkbox keeps its state for when other bits are chosen.
-  Under the rows is one line: with fill chosen, what fill trims (`fill: top
-  and bottom trimmed`, `fill: sides trimmed`); while the color rows are
-  gray, what is kept (`keeps its 23 colors`, `all colors, transparency
-  kept`); otherwise, how many colors, grays included (`black
-  and white`, `4 gray levels`, `black, white and 6 colors`, `249 colors`,
-  `all colors`; in B&W `16 gray levels`; at `auto`, what was found: `auto:
-  16 colors`, in B&W `auto: 12 gray levels`). Except at `auto`, the
+  Under the rows is one line. With fill chosen, the line says what fill
+  trims: `fill: top and bottom trimmed` or `fill: sides trimmed`. While
+  the color rows are gray, the line says what is kept: `keeps its 23
+  colors` or `all colors, transparency kept`. While 1/N is chosen for
+  pixel art enlarged 3 times, the line reads `3x3 blocks: 1/3 is
+  lossless`. Otherwise, the line says how many colors there are, grays
+  included: `black and white`, `4 gray levels`, `black, white and 6
+  colors`, `249 colors` or `all colors`. In B&W, the line reads, for
+  example, `16 gray levels`. At `auto`, the line says what was found:
+  `auto: 16 colors`, or in B&W `auto: 12 gray levels`. Except at `auto`, the
   palette is built from the bits alone, never from the photograph, so the
   same bits always give the same colors. Where a well-known format has
   the same number of bits, the palette is that format; between those, the
@@ -2996,12 +3027,41 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   changes nothing (when the box was opened again for a photo on the
   slide, the photo is left as it was).
   **Starting values:** `auto` if a palette is found in the picture,
-  otherwise `full`, in every color; the size at fit; Blend unchecked.
+  otherwise `full`, in every color; the size at fit, or at 1/N for pixel
+  art enlarged N times; Blend unchecked.
   Nothing is remembered from one picture to the next (every picture is
   different). Hint lines: `↑↓:row
   ←→:choose`, `0-9:bits A:auto Space:check`, `Enter:ok Esc:cancel ?:help`.
   Screens: `jpeg_colors`, `jpeg_colors_auto`, `picture_pasted`,
   `picture_fill`.
+- **The PICTURE box for a GIF.** An animated GIF that is imported or
+  pasted and is larger than the slide is placed on the slide immediately,
+  and the `PICTURE` box opens beside it, as for a still picture. The gray
+  line under the heading describes the GIF: `pasted 600x600, 60 frames`.
+  The box has one row:
+  - **Size**: whole fractions of the GIF's size, `1/1 600x600`, `1/2
+    300x300` and so on, down to the first fraction that fits the slide.
+    When every frame is pixel art enlarged N times (the exact test
+    above), the list continues to 1/N, even if a larger fraction
+    already fits.
+    A fraction that would make a side 0 pixels long is left out.
+  - At 1/N, each frame keeps one pixel of each N x N block: the pixel at
+    the block's center, or the pixel just past the center for an even N.
+    A partial block at the right or bottom edge is left out. Every frame
+    keeps the same pixel of each block, so no color appears that the
+    frame did not have, and nothing flickers.
+  - For pixel art enlarged N times, the row starts at 1/N. While 1/N is
+    chosen, the line under the row reads `3x3 blocks: 1/3 is lossless`.
+    For any other GIF, the row starts at the first fraction that fits the
+    slide. At any other size, the line reads `keeps the colors of every
+    frame`.
+  - At 1/1, the GIF keeps its original file. At a smaller size,
+    the GIF keeps its decimated frames and their times, as an edited GIF
+    does.
+  `←→` or a click on `-` and `+` steps the size. `Enter` keeps the GIF as
+  one undo step. The GIF is then selected, and the Select tool is active.
+  `Esc` removes the GIF and changes nothing. Hint lines: `←→:choose`,
+  `Enter:ok Esc:cancel ?:help`. Screen: `picture_gif`.
 - **Auto: the palette a picture was drawn in.** A picture drawn in a few
   colors (pixel art, a chart, a dithered scan) and saved as a JPEG comes
   back with every pixel slightly off its original color. `auto` (the
@@ -3314,6 +3374,33 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     photo. The bitmap is not distorted.
   - Every export renders a distorted picture as the slide does (PNGs,
     PDF, HTML and Export image).
+- **Crop to slide** (Object > Image, and the Image submenu of a
+  picture's right-click menu) removes the pixels of each selected bitmap,
+  GIF or photo that lie outside the slide.
+  - A pixel that lies partly on the slide is kept. Every remaining pixel
+    stays where it was, so the slide shows the picture as before. A
+    stretched picture keeps its stretch, and a bitmap or GIF with Tools >
+    Mirror turned on keeps its folds where they were on the slide.
+  - Every frame of a GIF is cropped in the same way, and the GIF then
+    keeps its own frames, as an edited GIF does. A photo keeps its palette
+    settings. The photo also has a picture in the palette that it was
+    drawn in, and the crop also crops that picture in the same way.
+  - A photo in a palette is dithered again after the crop, so its dither
+    pattern can change slightly. With Linear interpolation, the pixels
+    along the cut edge can change slightly too.
+  - The command is gray unless a selected picture lies partly outside the
+    slide and partly on it. A picture that is rotated, mirrored or
+    distorted is not cropped. A photo has no `pin` (section 5.5), so a
+    photo is cropped only when whole numbers place the cropped photo
+    exactly. A photo at its own size or at a whole multiple of it always
+    qualifies.
+  - The crop is one undo step. It works at 1x and in the 50% view. The
+    50% view shows what lies outside the slide, so the user can drag the
+    picture there until the wanted part lies on the slide, and then crop
+    the picture.
+  - After the PICTURE box for a GIF (above), a GIF can still be larger
+    than the slide. For example, a 600x600 GIF of 3x3 blocks is 200x200
+    at 1/3. Crop to slide then makes the GIF 200x180.
 - **Replace color** (Object > Image, and the Image submenu of a bitmap's
   or GIF's right-click menu) opens a box that changes every pixel of one
   exact color to another color, in the selected bitmaps and in every frame
@@ -4132,7 +4219,7 @@ enabled (section 6).
 | Entry | Shortcut |
 |---|---|
 | **S**elect objects | `S` |
-| Select pi**x**els ▸ | Mar**q**uee `Q`, Lass**o** `O`, By color, contig**u**ous `U`, By color, **a**nywhere `A`; **I**nvert selection `V`, gray unless Select pixels is active; **F**ill with color... `C`, gray until pixels are selected (section 6) |
+| Select pi**x**els ▸ | Mar**q**uee `Q`, Lass**o** `O`, By color, contig**u**ous `U`, By color, **a**nywhere `A`; **I**nvert selection `V`, gray unless Select pixels is active; **F**ill with color... `C`, gray until pixels are selected; C**r**op to selection `Shift+C`, gray until part of the picture is selected (section 6) |
 | **L**ine | `L` |
 | **R**ectangle | `R` |
 | C**i**rcle | `I` |
@@ -4176,7 +4263,7 @@ never scrolls, and at most five rows are gray.
 | Text **s**tyle...: the Text style box (section 7.3) | | Text (a group of text objects: its color) |
 | Edit te**x**t | `Enter` | Text (one) |
 | Character **m**ap... | `F2` | Text (one) |
-| **I**mage ▸ | see below | Bitmap, GIF |
+| **I**mage ▸ | see below | Bitmap, GIF, Photo |
 
 | Submenu | Entry | Shortcut | For |
 |---|---|---|---|
@@ -4187,6 +4274,7 @@ never scrolls, and at most five rows are gray.
 | | Convert to **b**itmap (section 9) | | Photo |
 | | **I**nterpolation ▸: **N**earest, **L**inear | | Bitmap, GIF, Photo |
 | | Replace co**l**or...: the Replace color box (section 9) | | Bitmap, GIF |
+| | Crop to **s**lide: removes the pixels that lie outside the slide (section 9) | | Bitmap, GIF, Photo |
 | | (a separator) | | |
 | | **A**dd frame: a bitmap becomes a GIF (section 9.1) | | Bitmap, GIF (one) |
 | | Fram**e**s ▸: Edit fra**m**es (bitmap or GIF; `Enter` for a GIF), then **N**ext frame `.`, **P**revious frame `,`, Pla**y**, **H**old on this frame, Onion s**k**in `K`, **R**emove frame, Move **e**arlier, Move **l**ater, Frame **t**ime... `/`, Frame l**i**st... (GIF) | | Bitmap, GIF (one) |
@@ -4249,16 +4337,17 @@ can be done to the clicked item.
    (Out**l**ine... or **L**ine..., I**n**terior, Edit **p**oints, Text
    **s**tyle..., Edit te**x**t, Character **m**ap..., **I**mage), each
    submenu holding only the entries that apply. A line gets Line... and
-   no Interior; an open polygon gets the same, plus Edit points; a text
-   object gets Text style..., Edit text and Character map; a GIF gets
-   Image with Interpolation, Replace color..., **A**dd frame, Fram**e**s
-   (Edit fra**m**es `Enter` and the rest), GIF playback... and Export
-   **G**IF...; a bitmap gets Image with Interpolation, Replace color...,
-   Add frame, and Frames containing only Edit frames; a photo gets Image
-   with Photo **c**olors..., Convert to **b**itmap, and Interpolation
-   (whose Linear entry is gray rather than omitted for a photo in a
-   palette: section 9). When several objects are selected, the menu has
-   every entry that any of them has, except the entries that require
+   no Interior. An open polygon gets Line... and Edit points, and no
+   Interior. A text object gets Text style..., Edit text and Character
+   map. A GIF gets Image with Interpolation, Replace color..., Crop to
+   **s**lide, **A**dd frame, Fram**e**s (Edit fra**m**es `Enter` and the
+   rest), GIF playback... and Export **G**IF.... A bitmap gets Image with
+   Interpolation, Replace color..., Crop to slide, Add frame, and Frames
+   containing only Edit frames. A photo gets Image with Photo
+   **c**olors..., Convert to **b**itmap, Interpolation and Crop to slide.
+   For a photo in a palette, the Linear entry of Interpolation is gray
+   rather than omitted (section 9). When several objects are selected,
+   the menu has every entry that any of them has, except the entries that require
    exactly one object (Edit text, Character map, Distort, Add frame,
    Frames, Export GIF); Interpolation, like GIF playback, sets every selected bitmap and
    GIF.
@@ -4854,7 +4943,11 @@ hint is not shown, and the readout returns home if home is clear of the
 current hint line and of what is being edited. (So a readout that Select
 pixels' hint line pushed up comes back down when the Tools menu opens.)
 A GIF's frame bar belongs to the GIF and is placed before anything else
-(section 9.1).
+(section 9.1). The frame bar is a part of the interface, so the hint line
+and the readout never overlap it. When the frame bar and the hint line
+take every corner that the readout can use, the readout moves along the
+right edge of the screen. It stops just below or just above one of those
+parts, so that no two parts of the interface overlap.
 
 Hint lines inside pickers and dialogs are part of their panels and do
 not move.

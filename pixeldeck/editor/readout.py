@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from ..pixels.surface import H
 from ..ui import theme as T
 from ..ui.widgets import HELP, corner_note_box, hint_line_box, status_box
 from . import help as helpmod
@@ -136,17 +137,32 @@ class Readout:
         top = T.UNDER_BAR if self.ed.app.overlay else 0
         return {"sw": [hint_line_box(hint)], "nw": [hint_line_box(hint, corner="nw", top=top)]}
 
-    def places(self) -> dict:
+    def places(self, taken=()) -> dict:
         """The boxes of the readout and its note: at home in the
         bottom-right corner, or the bottom-left, or the top-right, or the
-        top-right one row down (under a hint line that has the top)."""
+        top-right one row down (under a hint line that has the top).
+        Last come the places that push it apart from the parts of the
+        interface in `taken`: against the right edge, just below or just
+        above one of them ("ne@" and how far down). They are for when
+        every corner is taken, so that the parts never overlap."""
         text, note = self.parts(), self.note()
-        return {place: self.boxes(place[:2], self.top(place), text, note)
-                for place in ("se", "sw", "ne", "ne2")}
+        names = ["se", "sw", "ne", "ne2"]
+        if taken:
+            first = self.top("ne")
+            _x, y0, _w, _h = self.boxes("ne", first, text, note)[-1]
+            tall = y0 + _h - first                   # the readout and its note, top to bottom
+            for _tx, ty, _tw, th in taken:
+                for top in (ty + th + 1, ty - tall - 1):
+                    if first <= top <= H - tall and f"ne@{top}" not in names:
+                        names.append(f"ne@{top}")
+        return {place: self.boxes(place[:2], self.top(place), text, note) for place in names}
 
     def top(self, place: str) -> int:
         """How far down the readout is in a top corner: below the menu bar
-        when it shows, and for "ne2" below a hint line's row too."""
+        when it shows, and for "ne2" below a hint line's row too. A place
+        that pushes it apart ("ne@") says how far down it is."""
+        if place.startswith("ne@"):
+            return int(place[3:])
         if not place.startswith("ne"):
             return 0
         return (T.BAR_H + 2 if self.ed.app.overlay else 0) + (T.UNDER_BAR if place == "ne2" else 0)
@@ -159,15 +175,16 @@ class Readout:
         pointer = self.ed.app.pointer_pos if settle else None
         clear = self.ed.editing_boxes() + self.ed.beside_boxes() if settle else ()
         hint = self.hint()
-        hint_at, taken = "sw", []
+        parts = self.ed.part_boxes()               # a GIF's frame bar: placed first, never overlapped
+        hint_at, taken = "sw", list(parts)
         if hint:
             places = self.hint_places(hint)
             hint_clear = list(clear) + (self.ed.measure_boxes() if settle else [])
-            hint_at = placing.choose(self.hint_at, places, (), hint_clear, pointer, settle)
-            taken = places[hint_at]
-        elif not settle and self.status_at == "se":
+            hint_at = placing.choose(self.hint_at, places, parts, hint_clear, pointer, settle)
+            taken += places[hint_at]
+        elif not settle and self.status_at == "se" and not parts:
             return hint_at, "se"                   # at home, and nothing to take its place from it
-        return hint_at, placing.choose(self.status_at, self.places(), taken, clear, pointer, settle)
+        return hint_at, placing.choose(self.status_at, self.places(taken), taken, clear, pointer, settle)
 
     def hint_corner(self):
         """(corner, top) of the hint line now."""
@@ -202,9 +219,9 @@ class Readout:
         if self.ed.app.stack.front is not self.ed or pointer_out:
             if not pointer_out and self.shown():
                 hint = self.hint()
-                taken = self.hint_places(hint)[self.hint_at] if hint else []
+                taken = self.ed.part_boxes() + (self.hint_places(hint)[self.hint_at] if hint else [])
                 clear = self.ed.editing_boxes() + self.ed.beside_boxes()
-                self.status_at = placing.choose(self.status_at, self.places(), taken, clear, None)
+                self.status_at = placing.choose(self.status_at, self.places(taken), taken, clear, None)
             return
         hint_at, status_at = self.arrange(settle=True)
         if self.hint() is not None:

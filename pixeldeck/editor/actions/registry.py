@@ -37,6 +37,8 @@ class Action:
     name: str
     label: str
     shortcut: str = ""                     # shown in menus
+    menu_key: str = ""                     # a shorter way a menu shows the shortcut, where the shortcut
+                                           # would make the menu too wide (Shift+C as Sh.+C)
     applies: Callable = always
     checked: Callable = never
     toggle: bool = False                   # an on/off switch: `checked` is whether it is on, `run` flips it
@@ -77,7 +79,7 @@ class Action:
 
     def shortcut_for(self, objs) -> str:
         """The shortcut a menu shows beside it for these objects."""
-        return self.shortcut if self.key_fits(objs) else ""
+        return (self.menu_key or self.shortcut) if self.key_fits(objs) else ""
 
     def label_now(self, ed) -> str:
         return self.label_for(ed) if self.label_for else self.label
@@ -150,13 +152,14 @@ def actions_for(ev: Key) -> List[str]:
 
     Shift is overlooked where a layout needs it to type the key at all
     (? } { +), and for a letter without Ctrl (S and s both pick the Select
-    tool); it counts wherever the shortcut itself names it."""
+    tool); it counts wherever the shortcut itself names it. A shortcut that
+    names Shift comes first (Shift+C crops to the selection), and the
+    actions of the key without Shift follow it, for when it is gray."""
     k = ev.key.lower() if len(ev.key) == 1 and ev.key.isalpha() else ev.key
     mods = frozenset(ev.mods)
     names = list(KEYMAP.get((k, mods), ()))
     if "shift" in mods and len(k) == 1:
         rest = mods - {"shift"}
         if not k.isalnum() or (k.isalpha() and "ctrl" not in rest):
-            names += KEYMAP.get((k, rest), ())
-            names.sort(key=list(ACTIONS).index)
+            names += sorted(KEYMAP.get((k, rest), ()), key=list(ACTIONS).index)
     return names

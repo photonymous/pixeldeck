@@ -67,7 +67,8 @@ def test_the_tools_menu_holds_select_objects_and_select_pixels_with_its_shapes()
     names = [i.name for i in menus.bar_menu_items(d.app.editor, "Tools") if i]
     assert names[:2] == ["tool.select", "tool.marquee"]
     assert menus.SUBMENUS["pixels"] == ["pixels.marquee", "pixels.lasso", "pixels.brush", "pixels.contiguous",
-                                        "pixels.anywhere", None, "pixels.invert", "pixels.fill"]
+                                        "pixels.anywhere", None, "pixels.invert", "pixels.fill",
+                                        "pixels.crop"]
     d.open_at("Select pixels").point_at("By color, anywhere").key("Enter")
     assert (d.session.tool, d.session.pixel_shape) == ("marquee", "anywhere")
 
@@ -95,6 +96,68 @@ def test_del_clears_only_the_pixels_chosen():
     d = with_picture()
     d.key("a").click(41, 41).key("Del")
     assert pixel(d, 41, 41) == CLEAR and pixel(d, 46, 42) == CLEAR and pixel(d, 45, 42) == BLUE
+
+
+def crop_to_selection(d):
+    return d.key("Alt+t").open_at("Select pixels").point_at("Crop to selection").key("Enter")
+
+
+def test_crop_to_selection_shrinks_the_canvas_to_the_selection_in_one_undo_step():
+    d = with_picture()
+    d.key("q").drag((42, 41), (45, 44))
+    before = len(d.session.history.undo_stack)
+    crop_to_selection(d)
+    p = picture(d)
+    assert p.box() == (42, 41, 4, 4) and (p.src_w, p.src_h) == (4, 4)
+    assert pixel(d, 42, 41) == RED and pixel(d, 43, 44) == RED and pixel(d, 44, 41) == BLUE and pixel(d, 45, 44) == BLUE
+    assert len(d.session.history.undo_stack) == before + 1
+    assert region(d).box == (42, 41, 4, 4)                       # still selected: now the entire picture
+    assert not menus.fits(d.app.editor, "pixels.crop")
+    d.key("Ctrl+z")
+    assert picture(d).box() == (40, 40, 8, 8)
+
+
+def test_shift_c_crops_to_the_selection_and_does_what_c_does_while_crop_is_gray():
+    d = with_picture()
+    d.key("q").drag((42, 41), (45, 44)).key("Shift+c")
+    assert picture(d).box() == (42, 41, 4, 4) and d.app.stack.top is d.app.editor
+    d.key("Shift+c")                                              # the entire picture is selected now
+    assert d.app.stack.top is not d.app.editor                    # the FILL WITH COLOR chooser, as C opens
+
+
+def test_crop_to_selection_uses_the_bounding_box_of_an_irregular_selection():
+    d = with_picture()
+    d.key("a").click(46, 42)                                      # every red pixel: the left half, and one more
+    crop_to_selection(d)
+    assert picture(d).box() == (40, 40, 7, 8) and pixel(d, 46, 42) == RED
+
+
+def test_crop_to_selection_is_gray_with_nothing_or_the_entire_picture_selected():
+    d = with_picture().key("q")
+    assert not menus.fits(d.app.editor, "pixels.crop")
+    d.key("v")                                                    # the entire picture
+    assert not menus.fits(d.app.editor, "pixels.crop")
+    d.drag((42, 41), (45, 44))
+    assert menus.fits(d.app.editor, "pixels.crop")
+    d.key("p")                                                    # only Select pixels crops
+    assert not menus.fits(d.app.editor, "pixels.crop")
+
+
+def test_crop_to_selection_crops_every_frame_of_a_gif_the_same_way():
+    d = Driver().open_sample(6).click_on("slime2").key("Enter", "q")
+    ed = d.app.editor
+    w = d.session.working
+    x, y, bw, bh = w.box()
+    d.drag(ed.view.box((x + 2, y + 3, 1, 1))[:2], ed.view.box((x + bw - 3, y + bh - 2, 1, 1))[:2])
+    shown = w.whole_gif()
+    crop_to_selection(d)
+    g = d.session.deck.slides[6].find(w.id)
+    assert ed.gif_editing is not None and g.frame_count() == shown.frame_count()
+    for old, new in zip(shown.images(), g.images()):
+        assert (new.w, new.h) == (bw - 4, bh - 4) and new == old.cut(2, 3, bw - 4, bh - 4)
+    gx, gy, gw, gh = shown.box()
+    k = gw // bw                                                  # the GIF is shown enlarged: it stays so
+    assert g.box() == (gx + 2 * k, gy + 3 * k, (bw - 4) * k, (bh - 4) * k)
 
 
 def test_shift_adds_and_ctrl_takes_away_with_any_shape():

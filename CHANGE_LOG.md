@@ -6,6 +6,15 @@ messages have the details.
 ## Unreleased
 
 - Subtle UI tweaks.
+- A GIF larger than the slide can be imported at 1/2, 1/3 and so on.
+- By default, upscaled pixel art is imported at its native size.
+- Object > Image > Crop to slide removes the pixels outside the slide.
+- Tools > Select pixels > Crop to selection (`Shift+C`) crops a bitmap or
+  GIF to the selected pixels.
+- While a GIF's frames are edited, the hint line, the readout and the
+  frame bar no longer overlap.
+- Tools > Crosshairs draws softer lines.
+- A GIF's preview no longer plays frames in the wrong place.
 
 ## 0.5.0 (December 8, 2026)
 

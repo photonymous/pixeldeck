@@ -301,6 +301,12 @@ gray: Select pixels with the Select pixels tool to fill them.
 Fills the pixels selected with Select pixels with a single color in the active bitmap or GIF frame. The color chooser opens to the current foreground drawing color and previews the fill live on the slide. Press Enter to apply the change as one undo step, or Esc to cancel. Choosing a fully transparent color clears the pixels, just like pressing Del.
 Combined with By color selection, this lets you recolor every pixel of some colors at once: select the target colors with U or A (dragging across multiple shades if needed), then press C.
 
+== pixels.crop
+also: crop, crop to selection, trim, cut canvas, shrink canvas, remove margin, crop frames
+gray: Select part of a bitmap or GIF frame with Select pixels to crop the picture to that part.
+Shrinks the canvas of the active bitmap or GIF to the bounding box of the pixels selected with Select pixels (Shift+C). Every remaining pixel stays where it was, and nothing is stretched. In a GIF, every frame is cropped in the same way, not only the frame showing.
+Any lifted pixels are placed first. The crop is one undo step, and the selected pixels stay selected. Dragging the picture's walls with the Pencil also crops the picture, one side at a time.
+
 == tool.line
 also: arrow
 Drag from start to end to draw a straight line. Hold Shift to snap to horizontal, vertical, or 45-degree diagonals. When you release the mouse button, the new line is selected and the Select tool becomes active, so you can drag the line's ends, rotate it, or move it right away. To draw another line, press L again.
@@ -541,7 +547,7 @@ keys: ↑↓:row | ←→:choose | P S H T:row | + -:speed | Enter:ok | Esc:canc
 name: PICTURE box
 also: jpeg, photo, palette, bits, auto, auto palette, pixel art, dither, dithering, black and white, grayscale, floyd-steinberg, resize, too big, large picture, screenshot, blend, downsize
 Configures the size and colors of an imported or pasted image when it is larger than the slide or contains many colors (including PNGs, single-frame GIFs, JPEGs, and JPEG slide backgrounds). The image appears on the slide immediately, and all changes preview live pixel-for-pixel. The header line summarizes the source image (for example, pasted 1920x1080, 23 colors). Rows that do not apply to the image are grayed out.
-Size (for images larger than the slide): fit scales the image as large as possible without cropping while preserving proportions; 1/N divides its dimensions by the smallest whole number that fits (such as 1/6); and fill scales the image to cover the entire slide, cropping excess edges evenly (the line below the rows reports how much was cropped). Duplicate size options are omitted. Upscaled pixel art saved at 2x, 4x, or 8x (where each block of pixels is a single solid color) imports at its original pixel dimensions; if that fits on the slide, the PICTURE box is skipped.
+Size (for images larger than the slide): fit scales the image as large as possible without cropping while preserving proportions; 1/N divides its dimensions by the smallest whole number that fits (such as 1/6); and fill scales the image to cover the entire slide, cropping excess edges evenly (the line below the rows reports how much was cropped). Duplicate size options are omitted. Pixel art that was saved at a larger size, such as 3x, has every 3x3 block of pixels in a single color. Pixel Deck detects these blocks exactly. The Size row then offers the original size first and starts at that size, for example at 1/3 200x200. While that size is chosen, the line below the rows reads 3x3 blocks: 1/3 is lossless. If the original size is the only size, the PICTURE box is skipped.
 Images with 256 or fewer colors (such as pixel art, diagrams, and most application screenshots) preserve their exact colors: when scaled down, each pixel takes the most central color from the source pixels it replaces without blending, and the image imports as an editable bitmap. Check Blend to average pixels instead (useful for dithered images whose tone would otherwise be lost); blending creates new colors, enabling the color rows and importing the image as a photo.
 Images with many colors (such as photographs) are averaged when scaled down and imported as photos, allowing you to adjust their palette now or later. A many-color image with transparent pixels imports as a bitmap in all its colors, with its transparency kept, because photos do not support transparency.
 Colors sets the palette bit depth from 1 to 16 bits (2 to 65,536 colors), with full one step past 16 to retain every original color. Beside the bit depth is the auto checkbox, which extracts the image's own palette instead of using a fixed bit depth. Except when auto is checked, the palette is generated from the bit depth rather than the image contents. Images start with auto selected if a discrete palette is detected, and full otherwise; this choice is not carried over to the next image.
@@ -551,6 +557,16 @@ B&W converts the palette to grayscale (up to 256 shades). Dither applies Floyd-S
 Type digits from any row to set bit depth directly (for example, 1 then 2 for 12), or use +, -, Left, or Right on the Colors row. Press A from any row to toggle auto (Space on the Colors row or clicking the checkbox also toggles it). Use Up, Down, or Tab to move between rows; Left, Right, or clicking - and + to step Size; Space, Left, Right, or clicking to toggle checkboxes; and S, L, C, B, or D to jump directly to their rows.
 Press Enter to keep the image as one undo step, or Esc to cancel and discard it. A photo stays a photo: press Enter at any time to adjust its palette, and it re-dithers automatically whenever resized. A photo's colors are not added to the color chooser's swatches.
 keys: ↑↓:row | ←→:choose | 0-9:bits | + -:bits | A:auto | Space:check | S L C B D:row | Enter:ok | Esc:cancel
+
+== picker.gif_size
+name: PICTURE box for an animated GIF
+also: gif, animated gif, large gif, decimate, decimation, pixel art, resize, too big, large picture, downsize
+Sets the size of an imported or pasted animated GIF that is larger than the slide. The GIF appears on the slide immediately at the size chosen. The header line summarizes the source GIF. For a pasted GIF, the line reads, for example, pasted 600x600, 60 frames.
+Size offers whole fractions of the GIF's size: 1/1, 1/2, 1/3 and so on, down to the first fraction that fits the slide. At 1/N, each frame keeps one pixel of each N x N block of pixels, the pixel nearest the center of the block. Every frame keeps the same pixel of each block, so no new color appears and nothing flickers.
+Pixel art that was saved at N times its size has every N x N block of pixels in a single color. If every frame of the GIF has these blocks, the Size row starts at 1/N, and the line below the row reads, for example, 3x3 blocks: 1/3 is lossless. Otherwise, the Size row starts at the first fraction that fits the slide.
+At 1/1, the GIF keeps its original file. At a smaller size, the GIF keeps its own frames, as an edited GIF does.
+Press Enter to keep the GIF as one undo step, or press Esc to cancel and discard the GIF.
+keys: ←→:choose | Enter:ok | Esc:cancel
 
 == box.working
 name: Progress box
@@ -595,6 +611,13 @@ The same frame remains held even if earlier frames are added, removed, or reorde
 gray: Select or edit one GIF to play its frames.
 Plays the GIF animation in place using its speed and loop settings (ignoring Hold in the GIF playback box). Click the button again to pause on the current frame and resume editing.
 To preview the GIF playing in context on the slide, hold Space (Slide > Preview). On the frame bar, this is the play triangle (which changes to a stop square while playing).
+
+== obj.crop
+gray: Select a bitmap, GIF, or photo that lies partly outside the slide to crop it. The picture must not be rotated, mirrored, or distorted. A photo that is shown smaller than its original size may need Untransform first.
+also: crop, trim, cut off, cut to slide, outside the slide, off the slide, overhang, too big, too tall, too wide
+Removes the pixels of each selected bitmap, GIF, or photo that lie outside the slide. Every remaining pixel stays where it was, so the slide shows the picture as before. A pixel that lies partly on the slide is kept. Every frame of a GIF is cropped in the same way. The crop is one undo step.
+To choose which part to keep, first move the picture so that the part you want lies on the slide. The 50% view (Ctrl+-) shows the entire picture, including the part outside the slide, and you can drag the picture there. Then choose Image > Crop to slide from the Object menu or from the picture's right-click menu.
+A photo in a palette is dithered again after the crop, so its dither pattern can change slightly. With Linear interpolation, the pixels along the cut edge can change slightly too.
 
 == obj.recolor
 gray: Select a bitmap or GIF to replace one of its colors. Convert a photo to a bitmap first via Image > Convert to bitmap.
@@ -1031,6 +1054,7 @@ SELECT PIXELS (in a bitmap or GIF)
 - A: select by color (anywhere)
 - V: invert the selection
 - C: fill with a color
+- Shift+C: crop to the selection
 - Shift, Ctrl (as you start): add, remove
 - Arrows: lift and move 1 pixel
 - Ctrl+Shift+arrows: move the outline alone

@@ -191,6 +191,16 @@ class Obj:
         line, whose slant is how it was drawn)."""
         return self
 
+    def slide_crop(self):
+        """Object > Image > Crop to slide: what of a picture's own pixels it
+        keeps and where it is then (objects/rotatable.py). None for a kind
+        that is not a picture."""
+        return None
+
+    def cropped_to_slide(self) -> Optional["Obj"]:
+        """The picture cropped to the slide; None if `slide_crop` is None."""
+        return None
+
     def held(self) -> Optional[int]:
         """The frame it holds, still, counted from 0 (a GIF); None: it plays,
         or has no frames to hold."""
