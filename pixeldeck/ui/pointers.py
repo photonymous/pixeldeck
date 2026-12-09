@@ -20,7 +20,7 @@ from . import theme as T
 # Blending keeps the hue and never leaves the range.
 BLEND = 0.5             # the arrow's fill, toward white, and its outline, toward black
 STRONG = 0.75           # the thin lines: the crosshair, the pencil's ring
-CROSSHAIRS = 0.5        # Tools > Crosshairs: across the entire screen, so softer
+CROSSHAIRS = 0.5        # View > Crosshairs: across the entire screen, so softer
 TOO_DARK = 64           # under this brightness the arrow's outline goes toward white
 DARK = 128              # under this brightness a thin line goes toward white
 CHECKER = ((200, 200, 200), (110, 110, 110))   # the pencil tip of a see-through color

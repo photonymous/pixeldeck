@@ -31,6 +31,12 @@ action("file.fullscreen", "&Fullscreen", "F11", checked=lambda ed: ed.app.platfo
        run=lambda ed: ed.app.toggle_fullscreen())
 action("file.preferences", "&Preferences...", run=lambda ed: ed.files.preferences_dialog())
 action("file.about", "A&bout Pixel Deck...", run=lambda ed: ed.files.about_dialog())
+# The Help menu. `?` is the editor's own (Editor.command_key), shown here. `/`
+# searches help in help's own boxes (editor/help.py); on the slide it is Frame
+# time's, so Search help has no key of its own.
+action("help.explain", "&Explain", "?", bind=False, run=lambda ed: ed.help.key(), while_sketching=True)
+action("help.search", "&Search help", run=lambda ed: ed.help.search(), while_sketching=True)
+action("help.keys", "&Keyboard shortcuts", run=lambda ed: ed.help.keys_page(), while_sketching=True)
 action("file.title_menu", "&Title menu", "Esc", bind=False, run=lambda ed: ed.app.open_title_menu())
 action("file.quit", "&Quit", "Ctrl+Q", run=lambda ed: ed.files.quit())
 

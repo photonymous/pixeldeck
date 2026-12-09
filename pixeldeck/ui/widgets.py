@@ -9,7 +9,7 @@ for pixel. Nothing here knows about decks.
 
 from __future__ import annotations
 
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 from ..pixels.geom import Box, clamp
 from ..pixels.surface import H, W, Surface
@@ -365,38 +365,39 @@ def _wrap_one(paragraph: str, chars: int) -> List[str]:
     return out
 
 
-def menu_bar_layout(items: Sequence[str], filename: str = "",
-                    modified: bool = False) -> Tuple[dict, str, Optional[Box]]:
-    """Where everything on the menu bar is: ({menu name: (x, w)}, the deck
-    name as shown, its box or None)."""
+def menu_bar_layout(items: Sequence[str], after: Optional[Dict[str, str]] = None,
+                    right: Optional[Tuple[str, str]] = None) -> dict:
+    """Where each menu is on the menu bar: {menu name: (x, w)}. `after`:
+    {menu name: a '&'-marked label drawn after its name, as part of it}
+    (Help's `:?`). `right`: (name, label) of an item at the right end of
+    the bar (the unsaved mark)."""
     xs = {}
     x = 2
     for item in items:
         plain, _ = parse_hot(item)
-        w = text_w(plain) + 8
+        w = text_w(plain) + text_w(parse_hot((after or {}).get(plain, ""))[0]) + 8
         xs[plain] = (x, w)
         x += w
-    name = (filename + ("*" if modified else "")) if filename else ""
-    name_box = (W - text_w(name) - 4, 0, text_w(name), T.BAR_H) if name else None
-    return xs, name, name_box
+    if right is not None:
+        w = text_w(parse_hot(right[1])[0]) + 8
+        xs[right[0]] = (W - w, w)
+    return xs
 
 
 def menu_bar(c: Surface, items: Sequence[str], active: Optional[str] = None,
-             filename: str = "", modified: bool = False) -> None:
-    """The top menu bar, laid out by `menu_bar_layout`."""
-    xs, name, name_box = menu_bar_layout(items, filename, modified)
+             after: Optional[Dict[str, str]] = None, right: Optional[Tuple[str, str]] = None) -> None:
+    """The top menu bar, laid out by `menu_bar_layout`. The deck's filename
+    is the File menu's heading (editor/menus.py)."""
+    xs = menu_bar_layout(items, after, right)
     c.fill_rect(0, 0, c.w, T.BAR_H, T.BG)
     c.hline(0, T.BAR_H, c.w, T.EDGE)
     c.hline(0, T.UNDER_BAR, c.w, T.BACK)
-    for item in items:
-        x, w = xs[parse_hot(item)[0]]
-        if parse_hot(item)[0] == active:
+    labels = [(parse_hot(item)[0], item) for item in items] + ([right] if right is not None else [])
+    for name, item in labels:
+        x, w = xs[name]
+        color = T.SEL_TEXT if name == active else T.TEXT
+        if name == active:
             c.fill_rect(x, 0, w, T.BAR_H, T.SEL)
-            label(c, x + 4, 1, item, T.SEL_TEXT)
-        else:
-            label(c, x + 4, 1, item)
-    if name_box is not None:
-        c.text(name_box[0], 1, name, T.uifont(), T.DIM)
-    end = x + w
-    if end + 10 + hints_w([HELP]) < c.w - text_w(name) - 10:
-        hints(c, end + 10, 1, [HELP])
+        tx = x + 4 + label(c, x + 4, 1, item, color)
+        if after and name in after:
+            label(c, tx, 1, after[name], color)

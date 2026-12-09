@@ -70,7 +70,7 @@ the program drew and that were approved.
 | Canvas | 320x180 pixels, always. |
 | Interface | Drawn inside the same 320x180 grid as the slide. There is no larger window around it. |
 | Launch | Always fullscreen. |
-| Fullscreen toggle | `F11`, or File > Fullscreen. |
+| Fullscreen toggle | `F11`, or View > Fullscreen. |
 | Scaling | The largest whole-number factor that fits the window or screen: `max(1, min(width // 320, height // 180))`. |
 | Resampling | None. Only nearest neighbor is used; every canvas pixel becomes an NxN block of identical screen pixels. The only interpolation in the program is the one a bitmap or GIF uses for itself when it is set to Linear (section 9). |
 | Pointer | Never leaves the screen, at any zoom. When the mouse moves into the bars, or past the edge of the window during a drag, the pointer stays on the nearest canvas pixel at the edge, and it points and clicks there. Where the system allows it (X11, but not Wayland), the hidden system pointer is moved back to the same place as well, so that moving the mouse back the other way moves the pointer immediately. |
@@ -248,8 +248,9 @@ bottom.
   of the three keys ends anything: typing in a text object, drawing in a
   picture, a pixel selection and a drag all continue, and in the 50% view
   nothing that was in progress is affected (section 5.7: when you return,
-  whatever was in progress resumes). No menu shows these keys; the slide's
-  help (`Ctrl +/-:zoom`, `Ctrl 0:1x`) and the keys page do.
+  whatever was in progress resumes). The View menu shows these keys
+  (section 11.2). The slide's help (`Ctrl +/-:zoom`, `Ctrl 0:1x`) and the
+  keys page show them too.
 - **The keyboard** issues commands.
 - **During a drag, a command key does nothing.** A drag lasts from the
   press of a mouse button to the release of that button: a Pencil stroke,
@@ -1820,7 +1821,7 @@ for the Pencil and the Floodfill tool:
   while Tiled is on. The setting is kept until the program is quit.
   A tile can then serve as a slide's background image (section 10).
 
-**Crosshairs.** Tools > Cross**h**airs (`F6`), checked while it is on,
+**Crosshairs.** View > Cross**h**airs (`F6`), checked while it is on,
 draws a horizontal line and a vertical line through the pointer's hot
 spot, across the entire screen, to help line up pixels and objects. It
 works with every tool, at every zoom and in the 50% view. Each line is
@@ -3990,8 +3991,17 @@ the Outline box; no command leaves the menu bar to make room.
 
 ### 11.1 Rules
 
-- The menu bar has five menus: **F**ile, **E**dit, **S**lide, **T**ools,
-  **O**bject. There is no View, Text or Help menu.
+- The menu bar has seven menus: **F**ile, **E**dit, **V**iew, **S**lide,
+  **T**ools, **O**bject and **H**elp. There is no Text menu.
+- The Help menu's bar item reads `Help:?`, with a yellow `H` and a yellow
+  `?`. `Alt+H` and `Alt+?` both open the Help menu.
+- While the deck has unsaved changes, the bar shows a yellow `*` at its
+  right end. This item is the unsaved mark. A click on the unsaved mark,
+  `Alt+*` or `Alt+8` opens the unsaved mark's menu. When the deck has no
+  unsaved changes, the unsaved mark is hidden and `Alt+*` and `Alt+8` do
+  nothing. `Left` and `Right` move along the bar to the unsaved mark and
+  past it to File. Screens: `menu_bar_unsaved`, `menu_unsaved`.
+- View is "what the screen shows". Help explains the program.
 - Tools is "what the mouse does next": selecting objects or pixels, or
   drawing. Object is "the thing I selected".
 - While `Alt` is held, a single letter opens a menu (section 3).
@@ -4053,7 +4063,7 @@ the Outline box; no command leaves the menu bar to make room.
 
   | | `Space` | A click on the row | Its letter | `Enter` |
   |---|---|---|---|---|
-  | On or off (`✓`): Tools > Mirror > Horizontal and Vertical, Tools > Tiled, Tools > Crosshairs, File > Fullscreen, a GIF's Play and Onion skin | Switches it; the menu stays open | Same as `Space` | Switches it and highlights it; the menu stays open | Same as `Space` |
+  | On or off (`✓`): Tools > Mirror > Horizontal and Vertical, Tools > Tiled, View > Crosshairs, View > Fullscreen, a GIF's Play and Onion skin | Switches it; the menu stays open | Same as `Space` | Switches it and highlights it; the menu stays open | Same as `Space` |
   | One of several (ring): a tool, a shape of Select pixels, a tip size, a transition, Interpolation's Nearest and Linear | Selects it: the ring fills, and the menu stays open | Same as `Space` | Selects it and closes the menus | Selects it and closes the menus |
 
   This way, several on/off entries can be set in one visit (Mirror's
@@ -4110,8 +4120,6 @@ the Outline box; no command leaves the menu bar to make room.
   that object (and the next object follows the same style); press `Esc`
   to deselect it and style only the next object. Screen:
   `menu_object_next`.
-- The bar also shows `?:help` and, at the right, the deck's file name,
-  followed by `*` when the deck has unsaved changes.
 - The **status readout** shows the current tool or the selected object and
   its size, then the slide number and slide count. Each part is separated
   from the next by a one-pixel rule in the panel's edge color, with
@@ -4150,6 +4158,14 @@ In the tables below, the hot letter is bold.
 
 **File** (`menu_file`, `menu_file_recent`)
 
+The File menu shows the deck's filename in a heading band above its
+entries. This heading band has no grip and no `?:help`. The heading band
+does not drag the menu. The heading band shows at most 30 characters. A
+longer filename keeps its extension. `…` replaces the middle of the part
+before the extension. For example,
+`quarterly-business-review-2026-final.pdeck` is shown as
+`quarterly-bu…-2026-final.pdeck`. Screen: `menu_file_long_name`.
+
 | Entry | Shortcut |
 |---|---|
 | **N**ew deck | `Ctrl+N` |
@@ -4159,10 +4175,7 @@ In the tables below, the hot letter is bold.
 | Save **a**s... | |
 | **I**mport image/GIF... | `Ctrl+I` |
 | **E**xport ▸ | All slides as **P**NGs..., Selected **G**IF... (gray unless a GIF is selected), Deck as P**D**F..., Deck as **H**TML..., Selection as **i**mage... (gray unless something is selected) (`menu_file_export`) |
-| **F**ullscreen (checked when on) | `F11` |
 | **P**references... | (`preferences`, section 11.5) |
-| A**b**out Pixel Deck... | The version, the license, Check for updates (`about`, section 11.5) |
-| **T**itle menu | `Esc` |
 | **Q**uit | `Ctrl+Q` |
 
 **Edit** (`menu_edit`)
@@ -4210,7 +4223,6 @@ enabled (section 6).
 | Ne**x**t | `PgDn` |
 | Pre**v**ious | `PgUp` |
 | Slide l**i**st... | `Tab` |
-| Previe**w** | `Space` (held) |
 | **P**resent | `F5` |
 | Present **h**ere | `Shift+F5` |
 
@@ -4227,21 +4239,54 @@ enabled (section 6).
 | **P**encil | `P` |
 | **F**lood fill | `F` |
 | **T**ext | `T` |
+| New QR c**o**de... | |
 | Tip si**z**e ▸ (`+ -`) | **1** px, **2** px, **3** px, **5** px, **7** px, **9** px, each with a drawn sample |
 | **M**irror ▸ | **H**orizontal `M+H`, **V**ertical `M+V`, **C**enter `M+C` (section 6) |
 | Til**e**d | |
-| Cross**h**airs | `F6` |
 | **C**olors... | `C` |
 | S**w**ap colors (gray except with the Pencil and Floodfill tools) | `X` |
 
-The current tool and tip size are checked (Select pixels while it is the
-active tool, and, in its submenu, the shape it selects with), and so are
-Mirror's directions, Tiled and Crosshairs while they are on. Swap colors
+The current tool and tip size are checked. Select pixels is checked
+while it is the active tool. In its submenu, the shape that it selects
+with is checked. Mirror's directions and Tiled are checked while they are
+on. Swap colors
 exchanges the two drawing colors, the left button's and the right
 button's; the pencil's tip patch (section 15) updates immediately. Tip
 size is the Pencil's, but while Select pixels' Brush is active it is the
 Brush's, which is separate; `+` and `-` step through the sizes without
 opening the menu.
+
+**View** (`menu_view`, `menu_view_1x`, `menu_view_edge`)
+
+| Entry | Shortcut |
+|---|---|
+| Zoom **i**n | `Ctrl++` |
+| Zoom **o**ut | `Ctrl+-` |
+| **A**ctual size | `Ctrl+0` |
+| **P**an: `←↑→↓` | `Shift+arrows` |
+| Previe**w** | `Space` (held) |
+| **F**ullscreen (checked when on) | `F11` |
+| Cross**h**airs (checked when on) | `F6` |
+| **T**itle menu | `Esc` |
+
+The pan row holds four arrows. Each arrow is a character of the menu font.
+The arrows are 6 pixels apart. Only the highlighted arrow takes the
+highlight, which fills that arrow's 6x8 character cell. The pan row's
+shortcut, `Shift+arrows`, is gray at the right like every shortcut.
+
+- The hot letter `P` highlights the left arrow. The menu stays open.
+- `Left` and `Right` move the highlight between the arrows. The highlight
+  stops at the first arrow and at the last arrow.
+- `Space` or `Enter` pans the view one step in the direction of the
+  highlighted arrow. The menu stays open.
+- `Shift`+an arrow key pans the view and moves the highlight to that
+  arrow.
+- A click on an arrow pans the view one step. The click target is exactly
+  that arrow's 6x8 character cell. A click on `Pan:` does nothing.
+- Hovering over an arrow highlights the arrow.
+- At 1x the entire pan row is gray. An arrow is gray when the view
+  already shows that edge of the slide. `?` on a gray arrow states why
+  the arrow is gray.
 
 **Object** (`menu_object_text`, `menu_object_gif`, `menu_object_next`,
 `menu_object_transform`, `gif_frames_menu`)
@@ -4308,6 +4353,29 @@ can no longer be restyled or retyped. A GIF contributes its first frame.
 Parts that lie off the slide are kept. The slide's title is excluded,
 just as it is excluded from groups. For a group, the menu offers whatever
 its members' styles offer.
+
+**Help** (`menu_help`)
+
+| Entry | Shortcut |
+|---|---|
+| **E**xplain | `?` |
+| **S**earch help | |
+| **K**eyboard shortcuts | |
+| A**b**out Pixel Deck... | The version, the license, Check for updates (`about`, section 11.5) |
+
+Explain turns the pointer into the help pointer (section 14). Search help
+opens the help search. In a box of help, `/` also opens the help search.
+Keyboard shortcuts opens the keys page.
+
+**Unsaved mark** (`menu_unsaved`)
+
+The unsaved mark's menu shows the deck's filename in a heading band, as
+the File menu does. The menu opens against the right edge of the screen.
+
+| Entry | Shortcut |
+|---|---|
+| **S**ave | `Ctrl+S` |
+| Save **a**s... | |
 
 ### 11.3 Menus that are too long
 
@@ -4561,7 +4629,7 @@ to what is clicked.
   9). A missing or damaged file, or a mode the program does not
   recognize, means Dark; a bars color it cannot read means Default.
   Screens: `preferences`, `light_preferences`, `preferences_bars`.
-- **File > About Pixel Deck...** (`B`, between Preferences and Title menu)
+- **Help > About Pixel Deck...** (`B`, at the bottom of the Help menu)
   opens a question box (described above) titled `ABOUT PIXEL DECK`: the
   version, "Slide decks in pixel art.", the license and the web address,
   one line each, and the buttons **Check for &updates** and **&Close**.
@@ -5050,8 +5118,9 @@ messages, Preferences) open in the middle of the screen.
 
 ## 14. Help
 
-There is no Help menu. `?` (`Shift+/`) explains whatever is in front of
-the user, checked in this order:
+`?` (`Shift+/`) shows the help for the current situation. The table
+lists the situations in the order that they are checked. The Help menu (section 11.2) lists `?` as the shortcut of
+Explain.
 
 | Situation | `?` does | Screen |
 |---|---|---|
@@ -5197,7 +5266,7 @@ pointer pixel follows the pixel under it (`pixeldeck/ui/pointers.py`).
 | Pencil | The tip itself, a square of its actual size and in its actual place (the 2x2 tip extends above and to the left of the pixel under the pointer), in the left button's color (always that color, whichever button was used last), inside a one-pixel ring that leaves out the corners, colored like the crosshair's lines. When zoomed, the ring stays one screen pixel thin. A fully transparent color (the eraser) is shown as a small light and dark gray checkerboard in the tip, so the tip never disappears. `X` (Tools > Swap colors) updates it immediately. |
 | Select pixels' Brush | The same ring around the Brush's own tip, with nothing inside it, because the Brush does not paint a color. |
 
-Tools > Crosshairs (`F6`, section 6) adds a horizontal line and a
+View > Crosshairs (`F6`, section 6) adds a horizontal line and a
 vertical line across the screen through the hot spot of any pointer,
 colored like the crosshair's lines. The lines stop one screen pixel
 short of the pointer's own pixels and leave the pointer unchanged. For
@@ -5327,10 +5396,10 @@ checked to draw the same frames in both modes.
   bitmap's or GIF's own Linear interpolation (section 9)
 - Docked toolbars or panels
 - An enforced or indexed palette
-- A Help menu, a View menu, a Text menu
+- A Text menu
 - Network access the user did not request: no update check at startup
   and no reporting of any kind. The only network request the program
-  makes is Check for updates, when the user chooses it (File > About
+  makes is Check for updates, when the user chooses it (Help > About
   Pixel Deck..., section 11.5)
 
 Undecided, and absent until it goes through the process in section 1.2:

@@ -19,6 +19,22 @@ specification if the decision is made not to build it.
   one palette for all frames. Object > Image > Crop to slide already
   removes what lies outside the slide.
 
+## After the menu reorganization
+
+The menu bar now has View and Help menus. Several entries moved. The
+movie and the included decks show the old menus, so they probably need
+updating.
+
+- The demonstration movie (`movies/zero2hero`) opens the File and Tools
+  menus.
+- `docs/tutorial.pdeck` is made by `devtools/tutorial.py`, which drives
+  the menus.
+- The README pictures are made by `devtools/readme.py`. One picture
+  presses `Down` 9 times in the File menu. The File menu now has fewer
+  entries.
+- `docs/showcase.pdeck` names no moved entry, but its pictures may show
+  the old menu bar.
+
 ## The showcase deck
 
 `docs/showcase.pdeck` is made and polished in the program. These changes

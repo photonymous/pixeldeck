@@ -22,8 +22,8 @@ from ..pixels.events import MouseDown, MouseMove
 from ..pixels.geom import clamp
 from ..pixels.surface import H, W
 from ..ui import theme as T
-from ..ui.menu import SUB_MAX_H, Item, MenuChain, MenuLevel, menu_size
-from ..ui.widgets import hot_letter, parse_hot
+from ..ui.menu import SUB_MAX_H, Cell, Item, MenuChain, MenuLevel, menu_size
+from ..ui.widgets import hot_letter, menu_bar_layout, parse_hot
 from .actions import ACTIONS
 from .actions.registry import never
 from .actions.slide import transition_action
@@ -35,22 +35,32 @@ from .tools.base import TIP_SIZES
 
 SEP = None
 
-MENU_BAR = ["&File", "&Edit", "&Slide", "&Tools", "&Object"]
+MENU_BAR = ["&File", "&Edit", "&View", "&Slide", "&Tools", "&Object", "&Help"]
 BAR_NAMES = [parse_hot(m)[0] for m in MENU_BAR]
+# What the bar shows after a menu's name: a second key that opens it, in the
+# key color (Alt+? opens Help).
+BAR_AFTER = {"Help": ":&?"}
+BAR_KEYS = {"?": "Help"}
+# The unsaved mark: a yellow * at the right end of the bar while the deck
+# has unsaved changes. It opens its own menu, as Alt+* and Alt+8 do.
+UNSAVED = "Unsaved"
+UNSAVED_LABEL = "&*"
+UNSAVED_KEYS = ("*", "8")
 
 BAR = {
     "File": ["file.new", "file.open", "file.recent", "file.save", "file.save_as", SEP,
-             "file.import", "file.export_menu", SEP, "file.fullscreen", "file.preferences",
-             "file.about", "file.title_menu", "file.quit"],
+             "file.import", "file.export_menu", SEP, "file.preferences", "file.quit"],
     "Edit": ["edit.undo", "edit.redo", SEP, "edit.cut", "edit.copy", "edit.copy_bitmap", "edit.screenshot",
              "edit.paste", "edit.duplicate", "edit.delete", SEP, "edit.select_all", "edit.select_none",
              "obj.group"],
+    "View": ["view.zoom_in", "view.zoom_out", "view.actual", "view.pan", SEP,
+             "slide.preview", "file.fullscreen", "draw.crosshairs", SEP, "file.title_menu"],
     "Slide": ["slide.add", "slide.duplicate", "slide.remove", "slide.earlier", "slide.later", SEP,
               "slide.title", "slide.background", "slide.transition", SEP,
-              "slide.next", "slide.previous", "slide.list", SEP, "slide.preview", "slide.present",
-              "slide.present_here"],
+              "slide.next", "slide.previous", "slide.list", SEP, "slide.present", "slide.present_here"],
     "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_qr", "draw.tip", "draw.mirror", "draw.tiled",
-                                                  "draw.crosshairs", SEP, "draw.colors", "draw.swap"],
+                                                  SEP, "draw.colors", "draw.swap"],
+    "Help": ["help.explain", "help.search", "help.keys", SEP, "file.about"],
 }
 
 # What can be done to an object: what any object can have done to it, then
@@ -123,12 +133,29 @@ def menu_route(name: str) -> Optional[list]:
     return None
 
 
-def bar_menu_for(key: str) -> Optional[str]:
-    """The bar menu whose hot letter is `key` (F = File), if any."""
+def bar_menu_for(key: str, unsaved: bool = False) -> Optional[str]:
+    """The bar menu that `key` opens, if any: the menu whose hot letter it
+    is (F = File), Help for `?`, and while the deck has unsaved changes
+    (`unsaved`) the unsaved mark's menu for `*` and `8`."""
+    if key in BAR_KEYS:
+        return BAR_KEYS[key]
+    if unsaved and key in UNSAVED_KEYS:
+        return UNSAVED
     for name in BAR_NAMES:
         if len(key) == 1 and bar_letter(name) == key.upper():
             return name
     return None
+
+
+def bar_names(ed) -> List[str]:
+    """The menus along the bar, in order: the unsaved mark's last, while
+    the deck has unsaved changes."""
+    return BAR_NAMES + ([UNSAVED] if ed.session.modified else [])
+
+
+def bar_places(ed) -> dict:
+    """{menu name: (x, width)} along the menu bar, as it is now."""
+    return menu_bar_layout(MENU_BAR, BAR_AFTER, (UNSAVED, UNSAVED_LABEL) if ed.session.modified else None)
 
 
 def _object_menu() -> List[Optional[str]]:
@@ -143,6 +170,8 @@ def _object_menu() -> List[Optional[str]]:
 # The Object menu is its groups with separators between; the right-click menu
 # of an object is made from the same groups (object_context_items).
 BAR["Object"] = _object_menu()
+# The unsaved mark's menu, last, so that Save and Save as are found in File first (`menu_route`).
+BAR[UNSAVED] = ["file.save", "file.save_as"]
 
 
 def every_menu() -> dict:
@@ -151,6 +180,7 @@ def every_menu() -> dict:
     menus.update({f"sub:{k}": list(v) for k, v in SUBMENUS.items()})
     menus.update({f"right-click sub:{k}": [n for n in v if n not in BAR_ONLY] for k, v in SUBMENUS.items()})
     menus["Right-click slide"] = BACKGROUND_CONTEXT
+    menus.update({f"cells:{n}": [c[0] for c in a.cells] for n, a in ACTIONS.items() if a.cells})
     return menus
 
 
@@ -184,9 +214,11 @@ def item(ed, name: str, disabled: bool = False, objs=None) -> Item:
     # shapes) has the radio ring too, but is picked in its submenu.
     radio = a.checked is not never and not a.toggle
     choice = radio and not a.sub
+    cells = [Cell(glyph, run=lambda n=n: ed.run(n), disabled=not fits(ed, n), key=key, help=ACTIONS[n].topic)
+             for n, glyph, key in a.cells]
     return Item(a.label_now(ed), shortcut, sub=bool(a.sub), checked=lambda: a.checked(ed), toggle=a.toggle,
                 choice=choice, radio=radio, sample=a.sample, sample_w=a.sample_w, disabled=disabled, run=lambda: ed.run(name),
-                submenu=sub, help=a.topic, name=name)
+                submenu=sub, help=a.topic, name=name, cells=cells)
 
 
 def bar_items(ed, names) -> List[Optional[Item]]:
@@ -261,21 +293,42 @@ def background_context_items(ed) -> List[Optional[Item]]:
 # ---------------------------------------------------------------------------
 # Opening them
 # ---------------------------------------------------------------------------
+HEADING_MOST = 30         # the characters of a filename that the File menu's heading shows
+
+
+def heading_name(filename: str, most: int = HEADING_MOST) -> str:
+    """The filename as the File menu's heading shows it: at most `most`
+    characters. A longer filename keeps its extension, and `…` takes the
+    place of the middle of the part before the extension
+    (`quarterly-bu…-2026-final.pdeck`)."""
+    if len(filename) <= most:
+        return filename
+    stem, dot, ext = filename.rpartition(".")
+    ext = dot + ext if dot else ""
+    stem = stem if dot else filename
+    keep = max(2, most - len(ext) - 1)
+    head = (keep + 1) // 2
+    return stem[:head] + "…" + stem[len(stem) - (keep - head):] + ext
+
+
 class BarMenu(MenuChain):
     """A menu dropped from the menu bar, with its submenus. The menu bar is
     visible for as long as one is dropped, and `Esc` out of it leaves the
-    bar visible."""
+    bar visible. The File menu has the deck's filename in a heading band,
+    which has no grip and does not drag the menu."""
 
     holds_bar = True
     top_y = T.UNDER_BAR
 
     def __init__(self, ed, name: str, xs: dict):
         items = bar_menu_items(ed, name)
-        w, _h = menu_size(items)
+        title = heading_name(ed.session.filename) if name in ("File", UNSAVED) else None
+        w, _h = menu_size(items, title, grip=False)
         x = min(xs[name][0], W - w - 1)
         # A menu taller than the room under the bar would scroll by the rule
         # of every menu that is (`▾ 2 more`); none is.
-        super().__init__(MenuLevel(items, x, T.UNDER_BAR, max_h=H - T.BAR_H - 2), sub_max_h=SUB_MAX_H,
+        super().__init__(MenuLevel(items, x, T.UNDER_BAR, title=title, max_h=H - T.BAR_H - 2, grip=False),
+                         sub_max_h=SUB_MAX_H,
                          on_help=ed.help.menu_item,
                          keep_clear=(lambda: clear_of(ed)) if name == "Object" else None,
                          root_items=lambda: bar_menu_items(ed, name))
@@ -295,7 +348,7 @@ class BarMenu(MenuChain):
             self.close()
             self.ed.app.bar.back_from(self.name)
             return True
-        other = bar_menu_for(ev.key) if ev.alt else None
+        other = bar_menu_for(ev.key, self.ed.session.modified) if ev.alt else None
         if other:
             if other != self.name:
                 self.switch(other)
@@ -305,9 +358,13 @@ class BarMenu(MenuChain):
         # Right opens the submenu of the entry it is on, and otherwise goes to
         # the next menu along the bar; Left closes a submenu, and in the menu
         # itself goes to the menu before.
+        # On a row of targets, Left and Right move between the targets instead (ui/menu.py).
+        if level.on_cells() and ev.key in ("Left", "Right"):
+            return super().key(ev)
         if (ev.key == "Right" and not on_sub) or (ev.key == "Left" and len(self.levels) == 1):
-            n = (BAR_NAMES.index(self.name) + (1 if ev.key == "Right" else -1)) % len(BAR_NAMES)
-            self.switch(BAR_NAMES[n])
+            names = bar_names(self.ed)
+            n = (names.index(self.name) + (1 if ev.key == "Right" else -1)) % len(names)
+            self.switch(names[n])
             return True
         return super().key(ev)
 
@@ -321,6 +378,15 @@ class BarMenu(MenuChain):
                         self.close()
                     return True
         return super().handle(ev)
+
+    def regions(self):
+        """The heading band of the File menu and of the unsaved mark's menu
+        explains the deck's filename."""
+        level = self.levels[0]
+        if level.title is None:
+            return super().regions()
+        x, y, w, _h = level.box()
+        return [((x, y, w, T.TITLE_H), "region.deck_name")] + super().regions()
 
 
 def clear_of(ed) -> list:

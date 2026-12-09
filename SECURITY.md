@@ -10,7 +10,7 @@ will receive a reply, and a fix will be released as soon as it is ready.
 
 ## What Pixel Deck trusts
 
-- **Pixel Deck uses the network only when you ask it to.** File > About
+- **Pixel Deck uses the network only when you ask it to.** Help > About
   Pixel Deck... > Check for updates and the `pixeldeck --update` command
   both download the latest release from this repository's GitHub releases
   over HTTPS. No other part of the program uses the network, and the

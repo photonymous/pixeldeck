@@ -301,6 +301,10 @@ class Help:
         t = topic(name)
         self.open_box(x, y, title, t["text"], t["keys"] or [])
 
+    def keys_page(self) -> None:
+        """Help > Keyboard shortcuts: the topic `keys` in a box of help."""
+        self.about("keys", topic("keys")["title"] or "KEYBOARD SHORTCUTS", (W - HELP_W) // 2, T.UNDER_BAR + 2)
+
     def pointer(self) -> None:
         """The mouse becomes the help pointer."""
         self.ed.app.stack.push(HelpPointer(self))
@@ -357,6 +361,9 @@ class Help:
                 title, text, keys = item.plain.upper(), t["text"], t["keys"] or []
             if item.disabled and t["gray"]:
                 text = f"{t['gray']}\n{text}"
+            elif item.cells and item.cells[level.cell].disabled:
+                gray = topic(item.cells[level.cell].help)["gray"]     # a gray target of the pan row
+                text = f"{gray}\n{text}" if gray else text
         w = min(HELP_W, W - bx - bw - 6)
         x = bx + bw + 3
         if w < 100:

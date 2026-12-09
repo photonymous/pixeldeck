@@ -1037,7 +1037,7 @@ class Installer:
                          "Pixel Deck by typing `pixeldeck`)")
         self.say(f"  Sample decks:  {os.path.join(L.app, 'decks')}")
         self.say("                 An update replaces this folder, so Pixel Deck saves your own decks elsewhere.")
-        self.say("  Update it:     pixeldeck --update, or File > About Pixel Deck... > Check for updates")
+        self.say("  Update it:     pixeldeck --update, or Help > About Pixel Deck... > Check for updates")
         self.say("  Remove it:     pixeldeck --uninstall" + (", or Settings > Apps" if L.windows else ""))
         if self.kept:
             self.say("The installer kept these files unchanged, because it did not write them or because "

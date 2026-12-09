@@ -62,7 +62,7 @@ def test_its_keys_choose_the_tool_and_the_shape_and_keep_what_is_chosen():
 
 
 def test_the_tools_menu_holds_select_objects_and_select_pixels_with_its_shapes():
-    assert menus.BAR_NAMES[3] == "Tools" and menus.bar_letter("Tools") == "T"
+    assert menus.BAR_NAMES[4] == "Tools" and menus.bar_letter("Tools") == "T"
     d = with_picture().key("Alt+t")                               # (gray with no bitmap selected)
     names = [i.name for i in menus.bar_menu_items(d.app.editor, "Tools") if i]
     assert names[:2] == ["tool.select", "tool.marquee"]

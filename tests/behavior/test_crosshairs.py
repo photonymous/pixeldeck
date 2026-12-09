@@ -1,4 +1,4 @@
-"""Tools > Crosshairs (`F6`): a line across the screen and a line down it
+"""View > Crosshairs (`F6`): a line across the screen and a line down it
 through the pointer (specification, sections 6 and 15)."""
 
 import pytest

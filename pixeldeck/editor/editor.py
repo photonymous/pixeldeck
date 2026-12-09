@@ -32,7 +32,7 @@ from ..pixels.rotate import rotate_point
 from ..pixels.surface import H, W, Surface
 from ..ui import theme as T
 from ..ui.layers import Layer, next_blink
-from ..ui.widgets import corner_note, corner_note_box, hint_line, menu_bar, menu_bar_layout, status, status_box
+from ..ui.widgets import corner_note, corner_note_box, hint_line, menu_bar, status, status_box
 from . import help as helpmod
 from ..edit import folds
 from . import marks, menus
@@ -798,14 +798,14 @@ class Editor(Layer):
         return self._off[1]
 
     def draw_bar(self, c: Surface) -> None:
-        s = self.session
         active = None
         bar = self.app.stack.find(menus.BarMenu)
         if bar is not None:
             active = bar.name
         elif self.app.bar.shown:
             active = self.app.bar.pick
-        menu_bar(c, menus.MENU_BAR, active, s.filename, s.modified)
+        unsaved = (menus.UNSAVED, menus.UNSAVED_LABEL) if self.session.modified else None
+        menu_bar(c, menus.MENU_BAR, active, menus.BAR_AFTER, unsaved)
 
     # -- the Enter mark ----------------------------------------------------------------------
     def enter_target(self):
@@ -988,12 +988,8 @@ class Editor(Layer):
     def regions(self):
         out = []
         if self.app.overlay:
-            s = self.session
-            xs, _name, name_box = menu_bar_layout(menus.MENU_BAR, s.filename, s.modified)
-            for name, (x, w) in xs.items():
-                out.append(((x, 0, w, T.BAR_H), f"menu.{name}"))
-            if name_box:
-                out.append((name_box, "region.deck_name"))
+            for name, (x, w) in menus.bar_places(self).items():
+                out.append(((x, 0, w, T.BAR_H), "region.unsaved_mark" if name == menus.UNSAVED else f"menu.{name}"))
         if self.status.shown():
             corner, top = self.status.corner()
             out.append((status_box(self.status.parts(), corner, top), "region.status"))

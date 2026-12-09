@@ -55,7 +55,7 @@ def added_slide_in_the_list():
 
 
 def help_for_the_status_readout():
-    d = Driver().open_sample(4).hold("Alt").key("?")    # with the menu bar showing
+    d = Driver().open_sample(4).key("?").hold("Alt")    # with the menu bar showing (Alt+? opens the Help menu)
     d.app.frame()
     x, y, w, h = next(box for box, name in d.app.editor.regions() if name == "region.status")
     return d.click(x + w // 2, y + h // 2)              # wherever the help pointer's hint line leaves it

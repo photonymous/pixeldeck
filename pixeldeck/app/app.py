@@ -67,7 +67,7 @@ class App:
         self.slide_shown_at = now
         self.box_spots = {}        # where each kind of box was dragged to, until the program quits
         self.keeps_colors = False  # the color chooser's Keep open, as it was left, until then too
-        self.previewing = ""       # "held": Space is held down; "menu": Slide > Preview was chosen
+        self.previewing = ""       # "held": Space is held down; "menu": View > Preview was chosen
         self.bars: Optional[Tuple[int, int, int]] = None   # the bars' color, if one was chosen (`set_bars`)
         self.held_keys = set()     # the keys of RELEASED pressed and not let go
         self.pointer_moved_at = now   # the last mouse event (`idle_pointer`)
@@ -193,13 +193,13 @@ class App:
                 and not ed.tool.busy and not self.bar.shown)
 
     def start_preview(self) -> None:
-        """Slide > Preview: the preview until the next key or click."""
+        """View > Preview: the preview until the next key or click."""
         self.previewing = "menu"
 
     def preview_event(self, ev) -> bool:
         """An event while the preview shows: True if it is taken. Space
         letting go ends it (and a key or a click, its release having gone
-        missing, or after Slide > Preview); the held key's repeats, the
+        missing, or after View > Preview); the held key's repeats, the
         mouse moving and the wheel do nothing."""
         if isinstance(ev, KeyUp):
             if ev.key != "Space":
@@ -383,7 +383,7 @@ class App:
         self.draw_pointer_only(c, aim)
 
     def draw_crosshairs(self, c: Surface, aim: Optional[Aim]) -> None:
-        """Tools > Crosshairs: a horizontal line and a vertical line across
+        """View > Crosshairs: a horizontal line and a vertical line across
         the screen through the pointer's hot spot, each pixel in a color that
         contrasts with the pixel under it. Each of the four arms starts one pixel
         beyond the pointer's own pixels, so the pointer is drawn unchanged."""

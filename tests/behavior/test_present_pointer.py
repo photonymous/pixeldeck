@@ -50,6 +50,6 @@ def test_the_pointer_is_the_arrow_whatever_tool_is_active():
     a = Driver().open_sample(0).key("F5").move(250, 120).frame()
     b = Driver().open_sample(0).key("p", "F5").move(250, 120).frame()
     c = Driver().open_sample(0)
-    c.session.crosshairs = True                               # Tools > Crosshairs: not while presenting
+    c.session.crosshairs = True                               # View > Crosshairs: not while presenting
     c = c.key("r", "F5").move(250, 120).frame()
     assert a == b == c

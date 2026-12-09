@@ -1,4 +1,4 @@
-"""File > About Pixel Deck...: the version, the license, the web address,
+"""Help > About Pixel Deck...: the version, the license, the web address,
 and Check for updates (SPECIFICATION.md, 11.5).
 
 The program never goes online by itself: Check for updates is the one

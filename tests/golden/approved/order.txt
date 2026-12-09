@@ -160,3 +160,10 @@ present_pointer
 distort
 menu_object_transform
 picture_gif
+menu_file_long_name
+menu_bar_unsaved
+menu_unsaved
+menu_view
+menu_view_1x
+menu_view_edge
+menu_help

@@ -87,10 +87,10 @@ def test_question_mark_explains_the_box_and_the_help_pointer_finds_it():
     assert shown.text == topic("dialog.preferences")["text"]
 
 
-def test_preferences_is_in_the_file_menu_after_fullscreen():
+def test_preferences_is_in_the_file_menu_before_quit():
     from pixeldeck.editor import menus
     names = menus.BAR["File"]
-    assert names[names.index("file.fullscreen") + 1] == "file.preferences"
+    assert names[names.index("file.preferences") + 1] == "file.quit"
 
 
 # -- the preference, at the next start ---------------------------------------------------------

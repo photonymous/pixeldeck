@@ -161,6 +161,7 @@ _EVERYWHERE = (EDIT, POLYGON, TYPING, PIXELS, LISTS, FRAMES)
 
 ACTION_SECTIONS = {
     "file.fullscreen": (ANYWHERE,), "file.title_menu": (ANYWHERE,), "edit.screenshot": (ANYWHERE,),
+    "help.explain": (ANYWHERE,),
     "edit.char_map": (TYPING,), "obj.group": (EDIT, OBJECTS),
     "draw.colors": (DRAWING,), "draw.swap": (DRAWING,), "draw.tip": (DRAWING, PIXELS),
     "mirror.across": (TOOLS,), "mirror.down": (TOOLS,),
@@ -176,6 +177,8 @@ PREFIX_SECTIONS = {
 TOPIC_SECTIONS = {
     "edit.redo": _EVERYWHERE,
     "region.deck_name": (FILE,),
+    "region.unsaved_mark": (FILE, ANYWHERE),
+    "view.pan": (VIEW,),
     "region.slide": (SLIDES, VIEW),
     "gif.editing": (FRAMES, EDIT), "region.gif_note": (FRAMES,),
     "frame.list": (LISTS,),
@@ -194,7 +197,8 @@ def hint_sources():
     """(keys, sections) of the key hints the code draws in editor-wide places."""
     return [
         (hint_keys([HELP, H.SEARCH] + readout.EMPTY_HINT), (ANYWHERE,)),
-        ({f"Alt+{menus.bar_letter(n)}" for n in menus.BAR_NAMES}, (ANYWHERE,)),
+        ({f"Alt+{menus.bar_letter(n)}" for n in menus.BAR_NAMES}
+         | {f"Alt+{k}" for k in (*menus.BAR_KEYS, *menus.UNSAVED_KEYS)}, (ANYWHERE,)),
         (hint_keys(gifedit.KEYS_HINT) - hint_keys([HELP]), (FRAMES,)),
         (hint_keys(slide_lists.SLIDE_KEYS) - hint_keys([HELP]), (LISTS,)),
         ({hot_letter(ACTIONS[n].label) for n in slide_lists.LETTERS + slide_lists.FRAME_LETTERS}, (LISTS,)),

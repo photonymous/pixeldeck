@@ -78,6 +78,18 @@ also: version, update, check for updates, license, upgrade, uninstall
 Displays Pixel Deck's version, license, and website, along with a Check for updates option. Pixel Deck never connects to the internet automatically; it checks for updates only when you request it.
 If a newer version is available, choose Update now to install it or Later to skip it. The new version is used the next time you start Pixel Deck: once it is installed, Quit now quits (asking first about unsaved changes) so you can start it again. If Pixel Deck was not installed via the standard installer (for example, a git checkout), instructions for updating are shown instead. From a terminal, pixeldeck --update checks for and installs updates, pixeldeck --version prints the version, and pixeldeck --uninstall removes Pixel Deck after asking for confirmation (your decks are never modified or deleted).
 
+== help.explain
+also: what is this, explain, help pointer
+Changes the pointer into the help pointer. Click anything on the screen to see an explanation of it. Pressing ? does the same.
+
+== help.search
+also: find help, search
+Opens the help search. Type a word, and then choose a topic from the list. In a box of help, pressing / does the same.
+
+== help.keys
+also: shortcut list, keys page
+Shows every keyboard shortcut, grouped by context.
+
 == file.title_menu
 Opens the title menu, which shows main deck actions, common keyboard shortcuts, and tool keys.
 
@@ -233,6 +245,18 @@ Zooming out one step from 1x switches to the 50% view, showing the slide at half
 Press Ctrl+0 to reset to 1x with the entire slide visible, from any zoom level or from the 50% view.
 Zooming does not interrupt your current work: active text editing, bitmap drawing, and the current selection remain unchanged.
 Zooming also works while a box is open: scroll the mouse wheel over the slide outside the box, or press Ctrl with + or -.
+
+== view.pan
+name: Pan
+also: pan, scroll the view, move the view
+gray: Zoom in first. At 1x, the entire slide is visible.
+Moves a zoomed view by one step. The pan row of the View menu has an arrow for each direction. Highlight an arrow with Left and Right, and press Space or Enter to move the view. A click on an arrow also moves the view. The menu stays open, so you can move the view several steps.
+Outside the menu, Shift+arrows move the view by the same steps.
+keys: Shift+arrows:pan
+
+== view.pan_step
+gray: The view already shows this edge of the slide.
+Moves the zoomed view by one step in the direction of the arrow.
 
 # ---------------------------------------------------------------- Tools
 == tool.select
@@ -610,7 +634,7 @@ The same frame remains held even if earlier frames are added, removed, or reorde
 == frame.play
 gray: Select or edit one GIF to play its frames.
 Plays the GIF animation in place using its speed and loop settings (ignoring Hold in the GIF playback box). Click the button again to pause on the current frame and resume editing.
-To preview the GIF playing in context on the slide, hold Space (Slide > Preview). On the frame bar, this is the play triangle (which changes to a stop square while playing).
+To preview the GIF playing in context on the slide, hold Space (View > Preview). On the frame bar, this is the play triangle (which changes to a stop square while playing).
 
 == obj.crop
 gray: Select a bitmap, GIF, or photo that lies partly outside the slide to crop it. The picture must not be rotated, mirrored, or distorted. A photo that is shown smaller than its original size may need Untransform first.
@@ -785,8 +809,13 @@ keys: Drag:move | Arrows:move 1 px | ] [:raise/lower | Del:delete | Right-click:
 # ---------------------------------------------------------------- Parts of the screen
 == region.deck_name
 title: DECK NAME
-The filename of the current deck. An asterisk (*) indicates unsaved changes.
+The heading of the File menu shows the filename of the current deck. A filename longer than 30 characters keeps its extension. An ellipsis replaces the middle of the part before the extension.
 keys: Ctrl+S:save | Alt+F A:save as
+
+== region.unsaved_mark
+title: UNSAVED MARK
+The yellow asterisk (*) at the right end of the menu bar shows that the deck has unsaved changes. Click the asterisk, or press Alt+*, to open a menu with Save and Save as. Alt+8 also opens this menu.
+keys: Ctrl+S:save | Alt+*:menu
 
 == region.enter_mark
 title: ENTER MARK
@@ -814,7 +843,7 @@ keys: Right-click:slide menu | PgUp/PgDn:switch slides | Tab:slide list | Wheel:
 
 == menu.File
 title: FILE MENU
-Create, open, and save decks; import images or GIFs; export PNGs, PDF, HTML, or GIF; toggle fullscreen; set preferences; and quit.
+Create, open, and save decks; import images or GIFs; export PNGs, PDF, HTML, or GIF; set preferences; and quit.
 
 == menu.Edit
 title: EDIT MENU
@@ -832,6 +861,18 @@ Contains Select objects, Select pixels (rectangle, lasso, brush, or by color), a
 title: OBJECT MENU
 Actions and styling for the selected object: stacking order, Transform (rotation, flipping, and distorting a picture), fusing into a bitmap, and property controls for outlines or lines, fills, text (Text style, Edit text, and Character map), and images. Entries that do not apply to the current selection are grayed out; an object's right-click menu contains the same applicable entries.
 Use Image > Frames to manage a GIF's frames. When a drawing tool is active with nothing selected, style entries set the defaults for the next object you draw.
+
+== menu.View
+title: VIEW MENU
+Zoom in and out, return to actual size, and pan a zoomed view. Preview the slide, switch fullscreen and the crosshairs on or off, and open the title menu.
+
+== menu.Help
+title: HELP MENU
+Explain anything on the screen, search help, show the keyboard shortcuts, and open About Pixel Deck. Alt+H or Alt+? opens this menu.
+
+== menu.Unsaved
+title: UNSAVED CHANGES
+The deck has changes that are not saved. Save the deck, or save the deck under a new name. The heading shows the filename of the current deck.
 
 == menu
 name: Menus
@@ -975,7 +1016,9 @@ ANYWHERE
 - ?: help for what you click next
 - / (in help): search help
 - Alt: show or hide the menu bar
-- Alt+F, Alt+E, Alt+S, Alt+T, Alt+O: open a menu
+- Alt+F, Alt+E, Alt+V, Alt+S, Alt+T, Alt+O, Alt+H: open a menu
+- Alt+?: open the Help menu
+- Alt+* or Alt+8: open the menu of the unsaved mark, while the deck has unsaved changes
 - Esc: title menu (nothing selected)
 - F11: fullscreen
 - F12: capture screenshot (even with a dialog or menu open)
@@ -1100,6 +1143,7 @@ MENUS
 - Right, Left: open or close a submenu (or switch top-level menus)
 - Enter, yellow letter: run command
 - Space: toggle or select while keeping menu open
+- Left, Right: choose an arrow on the pan row of the View menu, where Space or Enter moves the view
 - Esc: back one level
 BOXES AND DIALOGS
 - Up, Down or Tab: select row or control

@@ -102,6 +102,14 @@ class View:
         self.ox = clamp(sx - cx // k, 0, W - sw)
         self.oy = clamp(sy - cy // k, 0, H - sh)
 
+    def can_pan(self, dx: int, dy: int) -> bool:
+        """Would `pan` move a zoomed view this way: is it short of that edge
+        of the slide?"""
+        if not self.zoomed:
+            return False
+        sw, sh = self.shown()
+        return (dx < 0 < self.ox) or (dx > 0 and self.ox < W - sw) or (dy < 0 < self.oy) or (dy > 0 and self.oy < H - sh)
+
     def pan(self, dx: int, dy: int) -> None:
         """Move a zoomed view one step right (dx = 1), left, down or up: PAN
         canvas pixels, in whole slide pixels, stopping at the slide's edges."""

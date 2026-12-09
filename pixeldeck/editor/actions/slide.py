@@ -25,15 +25,27 @@ action("slide.preview", "Previe&w", "Space", bind=False, run=lambda ed: ed.app.s
 action("slide.present_here", "Present &here", "Shift+F5",
        run=lambda ed: ed.app.start_present(ed.session.slide_no))
 
-# The zoom from the keys, as the wheel zooms (editor/halfview.py, `zoom_key`). No menu
-# shows them: the slide's help and the keys page do. Ctrl+= is Ctrl++ without
-# Shift, shown nowhere; the numeric keypad's + and - arrive as + and -.
+# The zoom from the keys, as the wheel zooms (editor/halfview.py, `zoom_key`), in
+# the View menu. Ctrl+= is Ctrl++ without Shift, shown nowhere; the numeric
+# keypad's + and - arrive as + and -.
 action("view.zoom_in", "Zoom &in", "Ctrl++", run=lambda ed: ed.halfview.zoom_key(-1), help="view.zoom",
        views=True, while_typing=True, while_sketching=True, also=("Ctrl+=",))
 action("view.zoom_out", "Zoom &out", "Ctrl+-", run=lambda ed: ed.halfview.zoom_key(1), help="view.zoom",
        views=True, while_typing=True, while_sketching=True)
 action("view.actual", "&Actual size", "Ctrl+0", run=lambda ed: ed.halfview.zoom_actual(), help="view.zoom",
        views=True, while_typing=True, while_sketching=True)
+
+# The pan row of the View menu: its label, then an arrow for each step of
+# Shift+arrows (editor/editor.py, `arrow_key`), which keep their own handling.
+# The row is gray at 1x; an arrow is gray where the view already shows the
+# edge of the slide it points to.
+PAN_STEPS = (("view.pan_left", "Pan &left", "←", "Left", (-1, 0)), ("view.pan_up", "Pan &up", "↑", "Up", (0, -1)),
+             ("view.pan_right", "Pan &right", "→", "Right", (1, 0)), ("view.pan_down", "Pan &down", "↓", "Down", (0, 1)))
+for _name, _label, _glyph, _key, (_dx, _dy) in PAN_STEPS:
+    action(_name, _label, bind=False, help="view.pan_step", views=True, while_typing=True, while_sketching=True,
+           applies=lambda ed, d=(_dx, _dy): ed.view.can_pan(*d), run=lambda ed, d=(_dx, _dy): ed.view.pan(*d))
+action("view.pan", "&Pan:", "Shift+arrows", bind=False, applies=lambda ed: ed.view.zoomed, run=lambda ed: None,
+       cells=tuple((name, glyph, key) for name, _label, glyph, key, _d in PAN_STEPS))
 
 # Slide > Background
 action("bg.color", "&Color...", run=lambda ed: ed.slides.pick_background("color"))

@@ -191,7 +191,8 @@ def test_which_actions_leave_typing_and_drawing_alone_is_a_decision():
     """Running any other action ends the text being typed, or the pencil's
     drawing in a bitmap, first."""
     typing = {n for n, a in ACTIONS.items() if a.while_typing}
-    zoom = {"view.zoom_in", "view.zoom_out", "view.actual"}           # the view alone, as the wheel
+    zoom = {"view.zoom_in", "view.zoom_out", "view.actual",           # the view alone, as the wheel
+            "view.pan_left", "view.pan_up", "view.pan_right", "view.pan_down"}     # and as Shift+arrows
     assert typing == zoom | {"edit.undo", "edit.redo", "edit.char_map", "scale.wider", "scale.narrower",
                       "scale.taller", "scale.shorter",
                       "edit.cut", "edit.copy", "edit.paste", "edit.select_all"}   # on the text's characters
@@ -203,7 +204,8 @@ def test_which_actions_leave_typing_and_drawing_alone_is_a_decision():
                           "draw.mirror", "mirror.across", "mirror.down", "mirror.center", "draw.tiled",   # the drawing aids
                           "draw.crosshairs",
                           "obj.recolor",                  # a GIF's colors, replaced while it is edited
-                          "slide.preview"}                # the slide as presented, a look and no more
+                          "slide.preview",                # the slide as presented, a look and no more
+                          "help.explain", "help.search", "help.keys"}    # asking changes nothing, as `?` does
                          | {f"tip.{r}" for r in range(6)} | frames | zoom)
     for n in typing:                         # none of their keys is a key that types
         a = ACTIONS[n]

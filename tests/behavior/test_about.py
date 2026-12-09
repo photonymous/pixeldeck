@@ -1,4 +1,4 @@
-"""File > About Pixel Deck... (pixeldeck/editor/dialogs/about.py): the
+"""Help > About Pixel Deck... (pixeldeck/editor/dialogs/about.py): the
 version, and the one request the program makes of the network, made only
 when Check for updates is chosen."""
 
@@ -38,7 +38,7 @@ def box(latest, inst=None):
 
 
 def test_file_about_opens_the_box_with_the_version():
-    d = Driver().open_sample(0).key("Alt+f", "b")
+    d = Driver().open_sample(0).key("Alt+h", "b")
     top = d.app.stack.top
     assert isinstance(top, AboutBox) and f"Pixel Deck {__version__}" in top.lines()
 

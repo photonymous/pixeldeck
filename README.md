@@ -145,7 +145,7 @@ what Pixel Deck is for and shows every part of the program, and
 **Getting updates:** On Linux and on Windows, you can update Pixel Deck
 in any of three ways:
 
-- In Pixel Deck, choose File > About Pixel Deck... > Check for updates.
+- In Pixel Deck, choose Help > About Pixel Deck... > Check for updates.
 - Run `pixeldeck --update` in a terminal.
 - Run the installer again, the same way you first installed Pixel Deck.
   Running it again also repairs an existing installation.

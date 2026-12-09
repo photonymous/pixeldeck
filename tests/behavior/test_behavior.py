@@ -86,9 +86,9 @@ def test_3_while_a_tap_keeps_the_bar_visible_a_shortcut_acts_and_hides_it_a_mean
     d = Driver().open_sample(4)
     d.key("Alt", "r")                                # R, Rectangle: it acts, the bar is hidden
     assert d.session.tool == "rect" and not d.app.overlay and d.top_name == "Editor"
-    d.key("Alt", "h", "7", "F7")                     # no meaning: nothing happens, the bar stays
+    d.key("Alt", "j", "7", "F7")                     # no meaning: nothing happens, the bar stays
     assert d.session.tool == "rect" and d.app.overlay and d.top_name == "Editor"
-    d.key("Right", "Right", "Right")                 # the arrows move along the bar without Alt
+    d.key("Right", "Right", "Right", "Right")        # the arrows move along the bar without Alt
     assert d.app.bar.pick == "Tools" and d.top_name == "Editor"
     d.key("Enter")                                   # Enter drops it, as Down does
     assert d.app.stack.top.name == "Tools"
@@ -127,7 +127,7 @@ def test_3_alt_highlights_the_menu_used_last_and_arrows_move_it_down_drops_it():
     d = Driver().open_sample(4)
     d.hold("Alt")
     assert d.app.bar.pick == "File" and d.top_name == "Editor"    # highlighted, not dropped
-    d.key("Right", "Right")
+    d.key("Right", "Right", "Right")
     assert d.app.bar.pick == "Slide" and d.top_name == "Editor"
     d.key("Down")
     assert d.app.stack.top.name == "Slide"
@@ -157,7 +157,7 @@ def test_3_right_enters_a_submenu_and_left_comes_back_out():
     d.key("Left")
     assert len(chain.levels) == 1 and chain.name == "Slide" and not chain.closed
     d.key("Left")                                     # in the menu itself: the menu before
-    assert d.app.stack.top.name == "Edit"
+    assert d.app.stack.top.name == "View"
     d.key("Down", "Right")                            # on an entry without a submenu: the next menu
     assert d.app.stack.top.name == "Slide"
 

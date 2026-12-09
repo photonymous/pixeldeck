@@ -85,7 +85,7 @@ def test_space_types_in_a_text_and_belongs_to_an_open_box():
 
 def test_slide_preview_in_the_menu_shows_it_until_the_next_key_or_click():
     d = Driver().open_sample(4).click_on("rect")
-    d.key("Alt+s", "w")
+    d.key("Alt+v", "w")
     assert d.app.previewing and d.frame() == presented(d)
     d.click_on("star")                                    # ends it, and does nothing else
     assert not d.app.previewing and d.session.selected()[0] == d.obj("rect")

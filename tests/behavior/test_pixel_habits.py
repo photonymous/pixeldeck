@@ -605,8 +605,8 @@ def test_m_held_types_while_a_text_object_is_typed_in():
 @pytest.mark.commit
 @pytest.mark.parametrize("menu, name, is_on", [
     ("Alt+t", "draw.tiled", lambda d: d.session.tiled),
-    ("Alt+t", "draw.crosshairs", lambda d: d.session.crosshairs),
-    ("Alt+f", "file.fullscreen", lambda d: d.app.platform.fullscreen)])
+    ("Alt+v", "draw.crosshairs", lambda d: d.session.crosshairs),
+    ("Alt+v", "file.fullscreen", lambda d: d.app.platform.fullscreen)])
 def test_enter_switches_every_on_off_entry_and_leaves_the_menu_open(menu, name, is_on):
     d = Driver()
     square_sketch(d)

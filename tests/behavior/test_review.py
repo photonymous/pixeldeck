@@ -290,8 +290,8 @@ def test_a10_with_a_hint_line_in_the_bottom_left_the_readout_goes_to_the_top_rig
 
 
 def test_a10_the_help_pointer_can_click_the_readout_which_does_not_flee_from_it():
-    d = Driver().open_sample(4).hold("Alt").move(100, 60)
-    d.key("?")
+    d = Driver().open_sample(4).move(100, 60)
+    d.key("?").hold("Alt")                # the help pointer, then the menu bar (Alt+? opens the Help menu)
     here = readout_box(d)                 # (where the help pointer's longer hint line leaves it room)
     x, y = here[0] + here[2] // 2, here[1] + here[3] // 2
     d.move(x, y)
@@ -445,7 +445,7 @@ def test_d5_f11_switches_fullscreen_and_a_bare_f_does_not():
     assert d.platform.fullscreen
     d.key("F11")
     assert not d.platform.fullscreen and d.app.scale() == 3
-    d.key("Alt+f", "f")                              # File > Fullscreen still does
+    d.key("Alt+v", "f")                              # View > Fullscreen still does
     assert d.platform.fullscreen and d.app.scale() == 6
 
 

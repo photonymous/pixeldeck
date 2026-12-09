@@ -409,7 +409,7 @@ def test_s3_change_a_gif_its_right_click_menu_the_object_menu_and_its_help_say_h
     d.key("Esc").key("Alt+o", "i", "e")
     menu = {i.plain: i for i in d.app.stack.top.levels[-1].items if i}
     assert menu["Edit frames"].key == "Enter" and not menu["Edit frames"].disabled
-    d.key("Esc", "Esc", "Esc").explain_selected()
+    d.key("Esc", "Esc", "Esc", "Esc").explain_selected()        # out of the menus, then the bar hidden
     assert ("Enter", "edit frames") in d.app.stack.top.keys
 
 
@@ -773,7 +773,7 @@ def test_s5_make_an_animation_a_bitmaps_menus_have_add_frame_and_edit_frames_and
     d.key("e")
     sub = {i.plain: i for i in d.app.stack.top.levels[-1].items if i}
     assert not sub["Edit frames"].disabled and sub["Next frame"].disabled and sub["Remove frame"].disabled
-    d.key("Esc", "Esc", "Esc").explain_selected()
+    d.key("Esc", "Esc", "Esc", "Esc").explain_selected()        # out of the menus, then the bar hidden
     assert ("Enter", "draw in it") in d.app.stack.top.keys and "second frame converts it into a GIF" in d.app.stack.top.text
 
 

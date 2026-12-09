@@ -79,6 +79,57 @@ def _():
     return d.key("Alt+f").point_at("Save")
 
 
+@golden("menu_file_long_name")
+def _():
+    # The File menu's heading band shows at most 30 characters of the
+    # filename: the extension kept, and … in the middle of the rest.
+    d = recent_driver().open_sample(0, modified=True, path=DECKS + "/quarterly-business-review-2026-final.pdeck")
+    return d.key("Alt+f").point_at("Save")
+
+
+@golden("menu_bar_unsaved")
+def _():
+    # With unsaved changes, the unsaved mark: a yellow * at the right end of the bar.
+    return Driver().open_sample(0, modified=True).hold("Alt").move(150, 92)
+
+
+@golden("menu_unsaved")
+def _():
+    # Alt+* opens the unsaved mark's menu, against the right edge, the filename in its heading band.
+    return Driver().open_sample(0, modified=True).key("Alt+*").point_at("Save")
+
+
+@golden("menu_view")
+def _():
+    # The View menu, zoomed in to 4x: the pointer hovers over the pan row's up arrow,
+    # which alone takes the highlight.
+    from pixeldeck.ui.menu import cell_boxes
+    d = Driver().open_sample(0, modified=True).wheel(160, 90, -1, 3).key("Alt+v")
+    level = d.opened().levels[0]
+    n = next(k for k, i in enumerate(level.items) if i is not None and i.name == "view.pan")
+    x, y, w, h = cell_boxes(level.rows[n], level.items[n])[1]
+    return d.move(x + 2, y + 4)
+
+
+@golden("menu_view_1x")
+def _():
+    # At 1x, the pan row is gray. Its letter highlights the left arrow, gray on the highlight.
+    return Driver().open_sample(0, modified=True).key("Alt+v", "p")
+
+
+@golden("menu_view_edge")
+def _():
+    # Against the right edge of the slide, the right arrow is gray; Right moves the highlight onto it.
+    d = Driver().open_sample(0, modified=True).wheel(160, 90, -1, 3)
+    return d.key(*["Shift+Right"] * 40).key("Alt+v", "p", "Right", "Right")
+
+
+@golden("menu_help")
+def _():
+    # The Help menu: Explain shows ?, the key of the help pointer.
+    return Driver().open_sample(0, modified=True).key("Alt+h").point_at("Explain")
+
+
 @golden("menu_file_recent")
 def _():
     d = recent_driver().open_sample(0, modified=True)
@@ -293,13 +344,14 @@ def _():
 @golden("help_pointer")
 def _():
     d = Driver().open_sample(4, modified=True)
-    return d.hold("Alt").key("?").move(236, 136)
+    return d.key("?").hold("Alt").move(236, 136)       # the help pointer, then the menu bar (Alt+? opens Help)
 
 
 @golden("help_clicked")
 def _():
+    # The help pointer clicks the File menu's heading band: the deck's filename.
     d = Driver().open_sample(4, modified=True)
-    return d.hold("Alt").key("?").click(276, 6)
+    return d.key("?", "Alt+f").click(40, 16)
 
 
 @golden("help_scrolled")
@@ -1355,7 +1407,7 @@ SHOWN_VERSION = "0.1.0"    # the version the About screens show, so that a relea
 
 
 def about_box(latest=None, installed=True):
-    """File > About Pixel Deck..., over the sample deck, showing
+    """Help > About Pixel Deck..., over the sample deck, showing
     SHOWN_VERSION; `latest`: what the check finds (None: not checked), the
     network and the installer stood in for. The menu's way to the box is
     tests/behavior/test_about.py's."""

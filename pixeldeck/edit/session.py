@@ -110,7 +110,7 @@ class Session:
                                              # anywhere
         self.brush_tip = 0                   # Select pixels' Brush tip size, the same way: its own, not the pencil's
         self.tiled = False                   # the bitmap drawn in is a tile (Tools > Tiled)
-        self.crosshairs = False              # lines across the screen through the pointer (Tools > Crosshairs)
+        self.crosshairs = False              # lines across the screen through the pointer (View > Crosshairs)
         self.color_last: Optional[int] = None    # the color the user selected last in the color chooser:
                                                  # 0, the foreground or outline; 1, the background or
                                                  # interior; None until the user selects one

@@ -189,7 +189,7 @@ class FileOps:
             deck = pdeck.loads(data, posixpath.dirname(path))
         except pdeck.DeckError as e:
             if "newer" in str(e):
-                why = "it was made by a newer version of Pixel Deck. Update Pixel Deck (File > About Pixel Deck...)"
+                why = "it was made by a newer version of Pixel Deck. Update Pixel Deck (Help > About Pixel Deck...)"
             elif "older" in str(e):
                 why = ("it was made by an earlier version of Pixel Deck, which saves decks in a format this version"
                        " no longer reads. The version that made it can still open it")

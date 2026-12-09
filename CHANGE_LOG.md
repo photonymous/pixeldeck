@@ -3,6 +3,10 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- Reorganized the menus.
+
 ## 0.6.0 (December 8, 2026)
 
 - Each submenu opens next to its parent menu.

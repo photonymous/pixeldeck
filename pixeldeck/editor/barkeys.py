@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from ..pixels.events import LEFT, Key
 from ..ui import theme as T
-from ..ui.widgets import menu_bar_layout
 from . import menus
 from .actions import actions_for
 from .tools.base import TIP_KEYS
@@ -20,7 +19,7 @@ class BarKeys:
 
     def places(self) -> dict:
         """{menu name: (x, width)} along the menu bar."""
-        return menu_bar_layout(menus.MENU_BAR)[0]
+        return menus.bar_places(self.ed)
 
     def open(self, name: str) -> None:
         self.ed.engage()                     # in the 50% view its entries are about the Select tool
@@ -49,7 +48,7 @@ class BarKeys:
         if not ev.ctrl and self.key(ev):
             return True
         if ev.key == "Enter" and not ev.mods:
-            self.open(bar.picked(menus.BAR_NAMES))
+            self.open(bar.picked(menus.bar_names(self.ed)))
             return True
         if ev.key == "Esc" and not ev.mods:
             bar.hide()
@@ -62,15 +61,15 @@ class BarKeys:
     def key(self, ev: Key) -> bool:
         """Alt held: a menu letter drops that menu (Alt+F), Left and Right move
         the highlight along the bar, Down drops the highlighted menu."""
-        name = menus.bar_menu_for(ev.key)
+        name = menus.bar_menu_for(ev.key, self.ed.session.modified)
         if name:
             self.open(name)
             return True
         bar = self.ed.app.bar
         if ev.key in ("Left", "Right"):
-            bar.move(menus.BAR_NAMES, 1 if ev.key == "Right" else -1)
+            bar.move(menus.bar_names(self.ed), 1 if ev.key == "Right" else -1)
             return True
         if ev.key == "Down":
-            self.open(bar.picked(menus.BAR_NAMES))
+            self.open(bar.picked(menus.bar_names(self.ed)))
             return True
         return False

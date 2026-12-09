@@ -69,6 +69,8 @@ class Action:
     keeps: Optional[Callable] = None       # (ed) -> True when running it now leaves the drawing in place too
     half_view: bool = True                 # False: not for the 50% view, which is for arranging (a tool other
                                            # than Select, what edits in place): its key goes back to 1x first
+    cells: Tuple[Tuple[str, str, str], ...] = ()   # a row of targets after its label, each (action, glyph,
+                                           # the arrow key that runs it with Shift): the pan row (ui/menu.py)
     beside: str = ""                       # the choice it is listed beside: where that one fits and this one
                                            # does not, a right-click menu shows this one gray instead of leaving
                                            # it out, so the choice is seen whole (Linear beside Nearest)
