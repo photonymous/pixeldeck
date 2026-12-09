@@ -85,7 +85,13 @@ class Platform:
         """Offer a PNG on the system clipboard, for other programs to paste."""
 
     def get_clipboard_image(self) -> Optional[bytes]:
-        """The PNG on the system clipboard, if there is one."""
+        """The PNG on the system clipboard, if there is one. On Linux, a
+        GIF that a program offers is read first."""
+        return None
+
+    def get_clipboard_file(self) -> Optional[str]:
+        """The path of the one file that a file manager copied to the system
+        clipboard, if exactly one was copied. Any kind of file."""
         return None
 
     def put_clipboard_text(self, text: str) -> None:

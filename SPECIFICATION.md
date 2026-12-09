@@ -71,7 +71,9 @@ the program drew and that were approved.
 | Interface | Drawn inside the same 320x180 grid as the slide. There is no larger window around it. |
 | Launch | Always fullscreen. |
 | Fullscreen toggle | `F11`, or View > Fullscreen. |
-| Window size | While fullscreen is off, the window is at least 320x180, one screen pixel for each canvas pixel. A window manager that makes the window smaller anyway gets the middle of the canvas, cropped on every side. |
+| Window changes | When the window opens, and when fullscreen switches on or off, the window shows only black until the window manager has finished resizing it. The size is final once it has not changed for 0.1 s. The picture then appears once, at the final size. The window opens fullscreen in one step, without first showing at another size. |
+| Window size | When fullscreen switches off, the window is 320x180 times half the fullscreen scale factor. The window is centered on the monitor that the window filled. On a 3840x2160 screen, the window is 1920x1080. |
+| Smallest window | While fullscreen is off, the window is at least 320x180, one screen pixel for each canvas pixel. A window manager that makes the window smaller anyway gets the middle of the canvas, cropped on every side. |
 | Scaling | The largest whole-number factor that fits the window or screen: `max(1, min(width // 320, height // 180))`. |
 | Resampling | None. Only nearest neighbor is used; every canvas pixel becomes an NxN block of identical screen pixels. The only interpolation in the program is the one a bitmap or GIF uses for itself when it is set to Linear (section 9). |
 | Pointer | In fullscreen, the pointer never leaves the screen, at any zoom. When the mouse moves into the bars, or past the edge of the window during a drag, the pointer stays on the nearest canvas pixel at the edge, and it points and clicks there. Where the system allows it (X11, but not Wayland), the hidden system pointer is moved back to the same place as well, so that moving the mouse back the other way moves the pointer immediately. While fullscreen is off, the pointer crosses the bars and leaves the window freely, unless a mouse button is held down (section 15). |
@@ -1186,9 +1188,16 @@ all would reach it.
   long as the object is in that direction: on the left or right edge it
   spans the object's height, and on the top or bottom edge its width. The
   line is never shorter than 4 pixels, and for an object beyond a corner
-  it is 4 pixels long on both edges. It blinks white and black, 500 ms
-  each, so it shows on any slide (on a black slide, as a white line that
-  appears and disappears). Zoomed in, it is on the screen's edge in the
+  it is 4 pixels long on both edges. It blinks twice and then
+  disappears. Each blink is white for 500 ms and then black for 500 ms, so
+  the edge shadow shows on any slide. On a black slide, it is a white line
+  that appears and disappears. The blinks start when the slide is shown:
+  when the user goes to the slide, opens the deck or returns from
+  presenting. The blinks also start again when an object moves entirely
+  off the slide, and then every edge shadow of the slide blinks. An undo
+  or a redo is not a visit to the slide. Steady blinking would pull the
+  user's eye to the edge of the screen, so the edge shadow stays only
+  long enough to be noticed. Zoomed in, it is on the screen's edge in the
   object's direction, where the view shows the object to be. It is only
   an indicator: clicking it grabs nothing. A hidden title has no edge
   shadow. It never appears while presenting, in the preview (`Space` held
@@ -1273,9 +1282,12 @@ all would reach it.
   if the object changes what is beneath it by 48 or more, with the red,
   green and blue differences added up). An object entirely off the slide
   also gets the mark when fewer than 9 of its pixels show, such as a
-  single pixel. (On the slide, one visible pixel is enough: the stars of a
-  night sky are single pixels, and a mark around each star would be
-  clutter.) Screen: `half_view_faint`.
+  single pixel. On the slide, one visible pixel is enough. The stars of a
+  night sky are single pixels. A mark around each star would be
+  clutter. The slide's title gets no mark while it has no text. Add slide
+  gives each new slide an empty title. The slide's right-click menu sets
+  the title. The empty title is therefore never lost. Screen:
+  `half_view_faint`.
 
 ## 6. Tools
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 import ctypes
 import os
 import struct
+import sys
 import time
 from typing import List, Optional
 
@@ -25,6 +26,7 @@ NAME = "windows"
 APP_ID = "PixelDeck.PixelDeck"           # what the taskbar knows the program by: see prepare
 
 CF_DIB = 8
+CF_HDROP = 15             # the files copied in File Explorer
 GMEM_MOVEABLE = 0x0002
 MB_ICONERROR = 0x10
 FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM = 0x2, 0x4
@@ -196,6 +198,31 @@ def get_image(window=None) -> Optional[bytes]:
         if u.IsClipboardFormatAvailable(CF_DIB):
             dib = _get(CF_DIB)
     return png_from_dib(dib) if dib else None
+
+
+def get_file(window=None) -> Optional[str]:
+    """The one file that File Explorer copied, if exactly one was copied."""
+    with _Clipboard(window) as opened:
+        if not opened or not libs().user32.IsClipboardFormatAvailable(CF_HDROP):
+            return None
+        data = _get(CF_HDROP)
+    files = dropped_files(data or b"")
+    return files[0].replace("\\", "/") if len(files) == 1 else None
+
+
+def dropped_files(data: bytes) -> List[str]:
+    """The paths in a DROPFILES structure, as CF_HDROP holds it: a header
+    of 20 bytes whose first number is where the list starts and whose last
+    number says whether the list is in UTF-16. Each path ends with a zero
+    character, and an empty path ends the list."""
+    if len(data) < 20:
+        return []
+    start, wide = struct.unpack_from("<I", data, 0)[0], struct.unpack_from("<i", data, 16)[0]
+    if wide:
+        text = data[start:].decode("utf-16-le", "replace")
+    else:
+        text = data[start:].decode("mbcs" if sys.platform == "win32" else "latin-1", "replace")
+    return [p for p in text.split("\0\0", 1)[0].split("\0") if p]
 
 
 def whole_png(data: bytes) -> Optional[bytes]:

@@ -160,10 +160,14 @@ def path_ants(c: Surface, points, phase: int = 0) -> None:
 # -- what is wholly off the slide ----------------------------------------------------------------
 # An object no pixel of whose box is on the slide cannot be seen at 1x or
 # zoomed in. It shows as a shadow on the screen's edge on its side: a line
-# one pixel thick, as long as the object is there, that blinks white and
-# black, so that it shows on any slide. A sign only: it grabs nothing, and
-# the 50% view (the wheel, out from 1x) is where the object itself is.
+# one pixel thick, as long as the object is there. The shadow blinks white
+# and black, so that it shows on any slide. It blinks twice when the slide
+# is visited, or when an object has just moved wholly off the slide, and
+# then it disappears: a shadow that kept blinking would pull the eye to the
+# edge of the screen. A sign only: it grabs nothing, and the 50% view (the
+# wheel, out from 1x) is where the object itself is.
 SHADOW_MS = 500          # a shadow is white this long, then black this long
+SHADOW_BLINKS = 2        # then it disappears
 SHADOW_MIN = 4           # a shadow is never shorter, and so long at a corner
 
 
@@ -210,10 +214,10 @@ def shadow_lines(box: Box, view) -> list:
     return out
 
 
-def edge_shadows(c: Surface, boxes, view, now: int) -> None:
+def edge_shadows(c: Surface, boxes, view, age: int) -> None:
     """The shadows of these objects' boxes (slide pixels), those of them
-    wholly off the slide, blinking: white, then black."""
-    ink = T.WHITE if (now // SHADOW_MS) % 2 == 0 else T.BLACK
+    wholly off the slide, `age` ms into their blinks: white, then black."""
+    ink = T.WHITE if (age // SHADOW_MS) % 2 == 0 else T.BLACK
     for box in boxes:
         for line in shadow_lines(box, view):
             c.fill_rect(*line, ink)

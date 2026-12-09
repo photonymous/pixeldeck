@@ -1544,15 +1544,16 @@ def whole_area(d: Driver) -> Driver:
 def _():
     # The star and the circle are wholly off the slide: each shows as a line
     # on the screen's edge on its side, as long as it is there, in the
-    # white half of its blink.
-    return star_and_circle_off_the_slide().at(6000).move(150, 100)
+    # white half of its first blink. The circle went off at 3000 ms, so
+    # both shadows blink from then.
+    return star_and_circle_off_the_slide().at(3200).move(150, 100)
 
 
 @golden("wheel_again")
 def _():
     # One tick of the wheel out from 1x: nothing but the hint line, which
     # says what a second tick does.
-    d = star_and_circle_off_the_slide().at(6000).move(150, 100)
+    d = star_and_circle_off_the_slide().at(3200).move(150, 100)
     return d.wheel(150, 100, 1)
 
 

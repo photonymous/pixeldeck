@@ -11,6 +11,15 @@ messages have the details.
 - Fixed three errors that caused Pixel Deck to hang.
 - Fixed a bug that lost changes when the open deck was opened again.
 - Fixed smaller bugs in text, polygons, the slide list and the title menu.
+- The line that marks an object off the slide blinks twice when you go to
+  the slide, and then it disappears.
+- Pixel Deck opens directly in fullscreen. The screen stays black until
+  the window reaches its final size. The slide then appears once. F11
+  works the same way.
+- A PNG, GIF or JPEG file copied in a file manager can be pasted. An
+  animated GIF stays animated.
+- In the 50% view, a new slide's empty title no longer shows a dotted box
+  in the corner of the slide.
 
 ## 0.6.0 (December 8, 2026)
 

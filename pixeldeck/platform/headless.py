@@ -34,6 +34,7 @@ class Headless(Platform):
         self.read_only = set()
         self.clipboard_png: Optional[bytes] = None    # what the system clipboard holds: a picture
         self.clipboard_text: Optional[str] = None     # or text
+        self.clipboard_file: Optional[str] = None     # or a file that a file manager copied
         self._prefs: Dict[str, object] = dict(prefs or {})   # none by default: every default holds
         self.backdrop = (0, 0, 0)                     # the color of the bars beside the picture
         self.errors: List[str] = []                   # what log_error was given
@@ -67,10 +68,10 @@ class Headless(Platform):
 
 
     def put_clipboard_image(self, png: bytes) -> None:
-        self.clipboard_png, self.clipboard_text = png, None
+        self.clipboard_png, self.clipboard_text, self.clipboard_file = png, None, None
 
     def put_clipboard_text(self, text: str) -> None:
-        self.clipboard_png, self.clipboard_text = None, text
+        self.clipboard_png, self.clipboard_text, self.clipboard_file = None, text, None
 
     def get_clipboard_text(self) -> Optional[str]:
         """The text on the clipboard. While the clipboard holds a picture,
@@ -82,6 +83,9 @@ class Headless(Platform):
 
     def get_clipboard_image(self) -> Optional[bytes]:
         return self.clipboard_png
+
+    def get_clipboard_file(self) -> Optional[str]:
+        return self.clipboard_file
 
     def home(self) -> str:
         return self._home

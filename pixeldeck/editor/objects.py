@@ -189,7 +189,9 @@ class ObjectOps:
 
     def paste(self, at=None) -> None:
         """Ctrl+V, in this order: a picture another program put on the
-        system clipboard since this program last copied; text that is there,
+        system clipboard since this program last copied, or a picture file
+        that a file manager copied there (brought in as File > Import
+        brings it in); text that is there,
         as a new text object in the current font, color and scale; or else
         what this program copied (which took the system clipboard over, so
         no older text is left on it).
@@ -213,6 +215,10 @@ class ObjectOps:
             return
         data = self.app.platform.get_clipboard_image()
         ours = data is not None and data == self.offered_png
+        copied = None if ours else self.ed.files.copied_picture()
+        if copied is not None:
+            self.ed.files.import_data(*copied, at)
+            return
         if data is not None and not ours:
             objs = clipboard.objects_in(data)       # objects copied in another Pixel Deck
             if objs is not None:
@@ -258,6 +264,9 @@ class ObjectOps:
         picture, else it lands in the picture's middle."""
         s, ed = self.session, self.ed
         data = self.app.platform.get_clipboard_image()
+        if data is None:                          # a PNG or GIF file that a file manager copied
+            copied = self.ed.files.copied_picture()
+            data = copied[1] if copied is not None and clipboard.a_picture(copied[1]) else None
         objs = list(s.clipboard)
         if data is not None and data != self.offered_png:
             obj = clipboard.pasted(data, 0)

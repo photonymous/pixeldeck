@@ -265,13 +265,19 @@ def test_a_picture_that_fits_of_many_colors_opens_the_box_for_its_colors_alone()
 
 
 # -- a picture that cannot be read ---------------------------------------------------------------------
-def test_a_picture_that_starts_as_a_png_but_cannot_be_read_pastes_the_text_instead():
+def test_a_picture_that_cannot_be_read_or_a_copied_file_that_is_no_picture_pastes_the_text_instead():
     d = Driver().open_sample(4)
     good = png.write_rgba(screenshot(10, 10))
     d.platform.clipboard_png = good[:40]                   # its header, and then nothing
     d.platform.clipboard_text = "hello"
     d.key("Ctrl+v")
     assert d.session.selected()[0].KIND == "TEXT"
+    d.platform.clipboard_png = None
+    d.platform.files["/home/user/notes.txt"] = good        # a PNG's bytes, but not named as a picture
+    for copied in ("/home/user/notes.txt", "/home/user/gone.png"):
+        d.platform.clipboard_file = copied
+        d.key("Esc", "Ctrl+v")
+        assert d.session.selected()[0].KIND == "TEXT" and d.top_name == "Editor"
 
 
 # -- the progress box ------------------------------------------------------------------------------
@@ -349,6 +355,13 @@ def test_an_animated_gif_that_fits_comes_in_as_its_file_with_no_box():
     d = pasted_gif(data)
     pic = d.session.selected()[0]
     assert d.top_name == "Editor" and isinstance(pic, Gif) and pic.asset is not None and (pic.w, pic.h) == (120, 80)
+    d = pasted_gif(None)                                     # the file, copied in a file manager: Paste here
+    d.platform.files["/home/user/dance.gif"] = data          # brings it in as File > Import does, at the click
+    d.platform.clipboard_file = "/home/user/dance.gif"
+    d.right_click(50, 40).open_at("Paste here")
+    pic = d.session.selected()[0]
+    assert isinstance(pic, Gif) and pic.asset.data == data and pic.asset.name == "dance.gif"
+    assert (pic.x, pic.y, pic.w, pic.h) == (50, 40, 120, 80)
 
 
 def test_an_animated_gif_of_blocks_starts_at_its_own_size_and_comes_in_decimated():

@@ -9,7 +9,7 @@ import posixpath
 import traceback
 from dataclasses import replace
 from functools import cache
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 from ..doc import pdeck
 from ..doc.assets import Asset
@@ -26,7 +26,7 @@ from ..pixels.errors import ImageError
 from ..pixels.resample import resample
 from ..pixels.surface import H, W, Image
 from ..ui import theme as T
-from .dialogs.files import FileDialog, preview_image, reduced_note, surface_image
+from .dialogs.files import PICTURES, FileDialog, preview_image, reduced_note, surface_image
 from .dialogs.message import ask_replace, ask_unsaved, error, note
 from .dialogs.about import AboutBox
 from .dialogs.prefs import PreferencesBox
@@ -561,14 +561,34 @@ class FileOps:
                 return
             dialog.close()
             self.import_folder = posixpath.dirname(path)
-            stem = name.rsplit(".", 1)[0] + ".png"
-            if jpeg.is_jpeg(data):
-                self.bring_in(lambda: jpeg.read(data), stem, name, halved=jpeg.halved(data), shrink=jpeg.shrunk, noisy=True)
-            else:
-                self.bring_in(lambda: clipboard.still_or_asset(data, name), stem, name, halved=False)
+            self.import_data(path, data)
         dialog = FileDialog(self.ed, "import", "SELECT IMAGE OR GIF FILE", self.import_folder,
                             "import", picked)
         self.push(dialog)
+
+    def import_data(self, path: str, data: bytes, at=None) -> None:
+        """Bring in the picture in the file `path`, whose contents are
+        `data`, as File > Import does. `at`: its top-left corner (Paste
+        here), else the middle of the slide."""
+        name = self.base(path)
+        stem = name.rsplit(".", 1)[0] + ".png"
+        if jpeg.is_jpeg(data):
+            self.bring_in(lambda: jpeg.read(data), stem, name, at, halved=jpeg.halved(data), shrink=jpeg.shrunk,
+                          noisy=True)
+        else:
+            self.bring_in(lambda: clipboard.still_or_asset(data, name), stem, name, at, halved=False)
+
+    def copied_picture(self) -> Optional[Tuple[str, bytes]]:
+        """The one PNG, GIF or JPEG file that a file manager copied to the
+        system clipboard, as its path and its contents. None for any other
+        kind of file, for several files, and for a file that cannot be read."""
+        path = self.ed.app.platform.get_clipboard_file()
+        if path is None or not path.lower().endswith(PICTURES):
+            return None
+        try:
+            return path, self.fs.read(path)
+        except OSError:
+            return None
 
     def background_dialog(self) -> None:
         """The file list for a background picture. On a slide whose picture

@@ -66,6 +66,7 @@ class App:
         self.pointer_visible = False
         self.bar = MenuBarState()  # whether the menu bar shows (Alt held or tapped), and its highlight
         self.slide_shown_at = now
+        self.slide_visits = 0      # how many times a slide has been shown anew: the edge shadows blink then
         self.box_spots = {}        # where each kind of box was dragged to, until the program quits
         self.keeps_colors = False  # the color chooser's Keep open, as it was left, until then too
         self.previewing = ""       # "held": Space is held down; "menu": View > Preview was chosen
@@ -101,6 +102,7 @@ class App:
             elif isinstance(ev, MouseUp):
                 self.buttons.discard(ev.button)
         self.dispatch(ev)
+        self.editor.watch_off_slide()          # the edge shadows blink from the moment of the event
         if isinstance(ev, (Key, MouseDown, Wheel)) and self.session.nudge_run() is nudge:
             # Anything but the next arrow press of a run of nudges ends the
             # run: that press then starts an undo step of its own.
@@ -514,9 +516,14 @@ class App:
     def toggle_fullscreen(self) -> None:
         self.platform.set_fullscreen(not self.platform.fullscreen)
 
-    def slide_changed(self) -> None:
-        """The current slide has just appeared: its GIFs start from the beginning."""
+    def slide_changed(self, visit: bool = True) -> None:
+        """The current slide has just appeared: its GIFs start from the
+        beginning. A visit also starts the blinks of the slide's edge
+        shadows (`Editor.watch_off_slide`). An undo or a redo restarts the
+        GIFs but is not a visit."""
         self.slide_shown_at = self.now
+        if visit:
+            self.slide_visits += 1
 
     # -- facts about the display ---------------------------------------------------------------
     def scale(self) -> int:

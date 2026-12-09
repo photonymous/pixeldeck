@@ -149,6 +149,14 @@ def window_icons(root) -> list:
     return images
 
 
+# The window manager resizes a window in several steps when the window
+# opens or switches fullscreen. GNOME on Wayland reports three or four
+# sizes in about 40 ms, and two of the sizes give a different scale factor.
+# The window stays black until its size has stopped changing, and the
+# picture is then drawn once, at the final size.
+SETTLE_MS = 100            # the size is final once it has not changed for this long
+
+
 class TkPlatform(DiskFiles, Platform):
     def __init__(self, fullscreen: bool = True, hidden: bool = False):
         DiskFiles.__init__(self)
@@ -173,11 +181,25 @@ class TkPlatform(DiskFiles, Platform):
         # quicker at 4K on a Windows machine without graphics acceleration).
         self.view = tk.Canvas(self.root, bg="black", bd=0, highlightthickness=0, cursor="none",
                               takefocus=0)
-        self.picture = self.view.create_image(0, 0, image=self.big, anchor="nw")
+        self.picture = self.view.create_image(0, 0, image=self.big, anchor="nw",
+                                              state="normal" if hidden else "hidden")
         self.view.pack(fill="both", expand=True)
-        self.root.geometry(f"{self.size[0]}x{self.size[1]}")
+        self.monitor: Optional[Tuple[int, int, int, int]] = None   # the monitor's area, once fullscreen
+        # The window's own size, and not the screen's: GNOME maximizes a
+        # window as large as the screen, and F11 would then return to the
+        # maximized window instead of this size.
+        self.root.geometry(self.window_geometry())
         self.root.minsize(W, H)              # at least one screen pixel for each canvas pixel
-        self.hidden = hidden                 # fullscreen comes once the window is shown: see take_focus
+        if fullscreen and not hidden:
+            # Fullscreen before the window first shows: the window appears
+            # at its final size in one step (see take_focus).
+            self.root.attributes("-fullscreen", True)
+        self.hidden = hidden
+        self.backdrop = "black"     # the color of the bars, shown once the window has settled
+        self.settled = hidden       # has the window's size stopped changing (`settle`)? A hidden window never shows
+        self.settling = None        # the pending `settle`
+        self.seen = self.size       # the window's size as the system last reported it
+        self.want: Optional[Tuple[int, int]] = None    # the size asked for on leaving fullscreen, until it is checked
         self.app = None
         self.last: Optional[bytes] = None
         self.start = time.monotonic()
@@ -195,20 +217,71 @@ class TkPlatform(DiskFiles, Platform):
         return self.size
 
     def set_fullscreen(self, on: bool) -> None:
+        """Switch fullscreen on or off. The window is black until the
+        window manager has finished resizing it (`settle`)."""
         self.fullscreen = on
         if on and self.outside:
             self.show_system_pointer(False)
+        self.unsettle()
         self.root.attributes("-fullscreen", on)
         if not on:
-            self.root.geometry(f"{self.window[0]}x{self.window[1]}")
-        self.resize(self.screen if on else self.window)
+            self.want = self.window
+            self.root.geometry(self.window_geometry())
+
+    def window_geometry(self) -> str:
+        """The window's size while fullscreen is off, as Tk writes it. Once
+        the window has been fullscreen, the window is centered on the
+        monitor that it filled. Before that, the window manager places it."""
+        w, h = self.window
+        if self.monitor is None:
+            return f"{w}x{h}"
+        mx, my, mw, mh = self.monitor
+        return f"{w}x{h}+{mx + max(0, (mw - w) // 2)}+{my + max(0, (mh - h) // 2)}"
+
+    def unsettle(self) -> None:
+        """The window's size is changing: the window shows only black, and
+        `settle` runs once the size has not changed for SETTLE_MS."""
+        if self.settled:
+            self.settled = False
+            self.view.itemconfigure(self.picture, state="hidden")
+            self.root.configure(bg="black")
+            self.view.configure(bg="black")
+        if self.settling is not None:
+            self.root.after_cancel(self.settling)
+        self.settling = self.root.after(SETTLE_MS, self.settle)
+
+    def settle(self) -> None:
+        """The window's size has stopped changing: the picture is drawn at
+        that size and shown. After fullscreen is switched off, GNOME returns
+        a window shorter than the size asked for by the height of its title
+        bar, so the size is asked for once more."""
+        self.settling = None
+        if self.closing:
+            return
+        if self.want is not None and self.seen != self.want:
+            self.want = None
+            self.root.geometry(self.window_geometry())
+            self.unsettle()
+            return
+        self.want = None
+        if self.fullscreen:
+            self.monitor = (self.root.winfo_rootx(), self.root.winfo_rooty()) + self.seen
+        self.settled = True
+        self.view.itemconfigure(self.picture, state="normal")
+        self.root.configure(bg=self.backdrop)
+        self.view.configure(bg=self.backdrop)
+        if self.seen != self.size:
+            self.resize(self.seen)
+        else:
+            self.redraw()
 
     def set_backdrop(self, color) -> None:
         # The enlarged picture is a photo image the size of the window, with
         # nothing in it beside the picture: the canvas's color shows there.
-        hexed = "#%02x%02x%02x" % tuple(color[:3])
-        self.root.configure(bg=hexed)
-        self.view.configure(bg=hexed)
+        self.backdrop = "#%02x%02x%02x" % tuple(color[:3])
+        if self.settled:
+            self.root.configure(bg=self.backdrop)
+            self.view.configure(bg=self.backdrop)
 
     def quit(self) -> None:
         self.closing = True
@@ -259,6 +332,9 @@ class TkPlatform(DiskFiles, Platform):
     def get_clipboard_image(self) -> Optional[bytes]:
         return DESKTOP.get_image(self.window_handle())
 
+    def get_clipboard_file(self) -> Optional[str]:
+        return DESKTOP.get_file(self.window_handle())
+
     # -- a color from the screen ---------------------------------------------------------
     def now(self) -> int:
         return int((time.monotonic() - self.start) * 1000)
@@ -278,6 +354,7 @@ class TkPlatform(DiskFiles, Platform):
         r.report_callback_exception = self.on_error
         self.redraw()
         if not self.hidden:
+            self.unsettle()                  # the first picture shows once the window has its size
             r.after(0, self.take_focus)
         r.mainloop()
 
@@ -293,17 +370,19 @@ class TkPlatform(DiskFiles, Platform):
                 print(text, file=sys.stderr)
 
     def take_focus(self) -> None:
-        """Fullscreen only once the window is on the screen, then raised and
-        given the keyboard. Under XWayland (GNOME on Wayland), fullscreen set
-        before the window first shows, and GNOME's guard against windows
-        taking focus unasked, could leave a freshly started Pixel Deck drawn
-        on top but deaf to the keyboard and mouse until Alt or Esc was
-        pressed a few times."""
+        """Once the window is on the screen, raise the window and give it
+        the keyboard. Under XWayland (GNOME on Wayland), GNOME's guard
+        against windows taking focus unasked once left a freshly started
+        Pixel Deck drawn on top but deaf to the keyboard and mouse until Alt
+        or Esc was pressed a few times. That happened when fullscreen was
+        set before the window first showed, as it is again now (`__init__`).
+        The fix then also moved fullscreen to this method. On 2026-12-09, a
+        test window that was fullscreen before it showed got the keyboard
+        every time, both from a terminal and from the menu entry."""
         r = self.root
         try:
             r.wait_visibility()
-            if self.fullscreen:
-                r.attributes("-fullscreen", True)
+            self.unsettle()                  # the window's size changes as it shows
             r.lift()
             r.focus_force()
             # Only now: on Windows, Tk makes the outermost frame when the window is first shown.
@@ -457,8 +536,13 @@ class TkPlatform(DiskFiles, Platform):
             self.send(MouseUp(*self.canvas_xy(e), e.num))
 
     def on_configure(self, e) -> None:
-        if e.widget is self.root and (e.width, e.height) != self.size and e.width > 1:
-            self.resize((e.width, e.height))
+        """The window's size or position changed. A new size makes the
+        window black until it settles (`unsettle`)."""
+        if e.widget is not self.root or e.width <= 1:
+            return
+        self.seen = (e.width, e.height)
+        if not self.settled or self.seen != self.size:
+            self.unsettle()
 
     def resize(self, size) -> None:
         self.size = size
@@ -470,7 +554,9 @@ class TkPlatform(DiskFiles, Platform):
     def redraw(self) -> None:
         if self.closing or self.app is None:
             return
-        self.show(self.app.step(self.now()).to_bytes())
+        frame = self.app.step(self.now())
+        if self.settled:                     # while the window is black, nothing is drawn (`unsettle`)
+            self.show(frame.to_bytes())
         if self.pending is not None:
             self.root.after_cancel(self.pending)
             self.pending = None

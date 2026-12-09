@@ -1,9 +1,12 @@
 """Around the slide (specification, section 5.7): nothing goes more
 than half a slide past the slide, an object wholly off it shows as a
-blinking shadow on the screen's edge, and the 50% view shows all there is."""
+shadow on the screen's edge that blinks twice, and the 50% view shows all there is."""
+
+from dataclasses import replace
 
 import pytest
 
+from pixeldeck.doc.style import Style
 from pixeldeck.pixels.surface import AROUND
 
 from devtools.driver import Driver
@@ -127,15 +130,35 @@ def test_an_object_wholly_off_the_slide_shows_as_a_line_on_the_edge_on_its_side_
     assert column(f, 1, range(58, 92)) == [BLACK] * 34           # one pixel thick
 
 
-def test_the_shadow_blinks_white_and_black_and_wakes_the_program():
-    d = rect(Driver(), (2, 60, 40, 30)).key("Left", times=42).key("Esc")
-    assert d.at(1000).app.frame().get(0, 70) == WHITE and d.app.next_wake() == 500
-    assert d.at(1499).app.frame().get(0, 70) == WHITE and d.app.next_wake() == 1
-    assert d.at(1500).app.frame().get(0, 70) == BLACK            # on a black slide: gone, as good as
-    assert d.at(2000).app.frame().get(0, 70) == WHITE
-    d.move(200, 150).key("Ctrl+z")                               # back on the slide (the whole run of presses
-    assert box(d) == (2, 60, 40, 30)                             # is one step): nothing to wake for
-    assert d.app.editor.off_slide() == [] and d.key("Esc").at(9000).app.next_wake() is None   # (the pointer at rest too)
+def blinking(d, at: int) -> bool:
+    """Does the shadow of the rectangle off the left edge show at `at` ms?"""
+    return d.at(at).app.editor.shadows() != [] and d.app.frame().get(0, 70) == WHITE
+
+
+def test_the_shadow_blinks_twice_on_each_visit_and_when_an_object_goes_wholly_off():
+    d = rect(Driver(), (2, 60, 40, 30)).key("Left", times=42).key("Esc")    # wholly off at 0 ms
+    assert d.at(0).app.frame().get(0, 70) == WHITE and d.app.next_wake() == 500
+    assert d.at(499).app.frame().get(0, 70) == WHITE and d.app.next_wake() == 1
+    assert d.at(500).app.frame().get(0, 70) == BLACK             # on a black slide: gone, as good as
+    assert d.at(1000).app.frame().get(0, 70) == WHITE            # the second blink
+    assert d.at(1999).app.frame().get(0, 70) == BLACK and d.app.next_wake() == 1
+    d.at(9000)                                                   # then gone, and nothing to wake for
+    assert d.app.editor.off_slide() == [(-40, 60, 40, 30)] and not blinking(d, 9000)
+    assert d.app.next_wake() is None                             # (the pointer at rest too)
+    d.key("Ctrl+m")                                              # another slide, and back: two blinks again
+    assert d.app.editor.off_slide() == [] and not blinking(d, 9000)
+    d.at(10000).key("PgUp")
+    assert blinking(d, 10000) and blinking(d, 11000) and not blinking(d, 12000)
+    d.at(13000).key("F5").key("Esc")                             # back from presenting: a visit too
+    assert blinking(d, 13000) and not blinking(d, 15000)
+    rect(d.at(16000), (100, 20, 20, 10)).key("Up", times=30)     # another object, wholly off the top:
+    assert blinking(d, 16000) and d.app.frame().get(105, 0) == WHITE        # every shadow blinks
+    d.at(18000).key("Up")                                        # farther off: nothing new
+    assert not blinking(d, 18000)
+    d.key("Ctrl+z", "Ctrl+z")                                    # an undo is no visit
+    assert box(d, 1) == (100, 20, 20, 10) and not blinking(d, 18000)
+    d.key("Ctrl+y")                                              # wholly off again: two blinks
+    assert box(d, 1)[1] < 0 and blinking(d, 18000)
 
 
 def test_each_side_has_its_edge_and_a_corner_has_both_four_pixels_long():
@@ -543,7 +566,7 @@ def with_bitmap(d, rows, x, y) -> int:
 
 
 def test_a_see_through_object_and_a_single_pixel_off_the_slide_have_a_mark_in_the_50_percent_view():
-    d = Driver()
+    d = Driver().key("Ctrl+m")                                   # a new slide, with an empty title at (12, 8)
     clear = with_bitmap(d, ["...."] * 4, 40, 40)                 # on the slide, nothing to see
     dot = with_bitmap(d, ["r"], -100, 20)                        # one pixel, out on its own
     star = with_bitmap(d, ["r"], 200, 20)                        # one pixel on the slide: it shows, as stars do
@@ -557,6 +580,10 @@ def test_a_see_through_object_and_a_single_pixel_off_the_slide_have_a_mark_in_th
         assert f.get(x, y) == WHITE and f.get(x + 1, y) != WHITE and f.get(x + 2, y) == BLACK   # dotted
     x, y, w, h = marks.faint_box(ed.view.box(d.session.slide.find(star).box()))
     assert f.get(x, y) == (0, 0, 0)                              # no mark round the star
+    s = d.session                                                # the empty title has none either (above), but
+    unseen = replace(s.current.title_obj, text="Hidden", style=Style(ink=(0, 0, 0)))   # one with text has
+    s.commit_slide(s.current.replace_obj(unseen), ())
+    assert ed.faint() == [unseen.id, clear, dot]
 
 
 def test_a_click_inside_the_mark_takes_the_object():

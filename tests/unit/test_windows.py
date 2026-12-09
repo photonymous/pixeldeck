@@ -241,3 +241,16 @@ def test_a_file_windows_hides_is_hidden_and_a_plain_one_is_not(tmp_path):
     assert fs.exists(folder + "/PLAIN.TXT")                    # capitals do not tell files apart here
     assert not fs.is_hidden(folder[:2])                          # a drive is never hidden from the list
     assert fs.is_dir(folder[:2]) and "/" not in fs.join("/", folder[:2])
+
+
+def dropfiles(paths, wide=True):
+    """A DROPFILES structure, as File Explorer puts it on the clipboard (CF_HDROP)."""
+    text = "".join(p + "\0" for p in paths) + "\0"
+    return struct.pack("<IiiII", 20, 0, 0, 0, 1 if wide else 0) + text.encode("utf-16-le" if wide else "latin-1")
+
+
+def test_the_files_that_file_explorer_copied_are_read_from_the_drop_list():
+    assert windows.dropped_files(dropfiles(["C:\\Users\\me\\dance.gif"])) == ["C:\\Users\\me\\dance.gif"]
+    assert windows.dropped_files(dropfiles(["C:\\a.png", "D:\\b.gif"])) == ["C:\\a.png", "D:\\b.gif"]
+    assert windows.dropped_files(dropfiles(["C:\\a.png"], wide=False)) == ["C:\\a.png"]
+    assert windows.dropped_files(b"") == [] and windows.dropped_files(dropfiles([])) == []

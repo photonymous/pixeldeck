@@ -76,6 +76,15 @@ def half_background(bg: Background) -> Surface:
     return s
 
 
+def untitled(slide: Slide, obj) -> bool:
+    """Is `obj` the slide's title, with no text to show? Add slide gives
+    each new slide an empty title, ready for the slide's own title. The
+    empty title draws nothing, so the 50% view would mark it as an object
+    that would be missed. The empty title is not lost, though: the slide's
+    right-click menu sets the title. So it has no mark."""
+    return obj.id == slide.title_id and not slide.title.strip()
+
+
 def render_around(slide: Slide, elapsed_ms: int = 0, surround=(64, 64, 64),
                   into: Optional[Surface] = None) -> Tuple[Surface, List[int]]:
     """The slide and everything around it that can hold an object (`AROUND`:
@@ -84,7 +93,8 @@ def render_around(slide: Slide, elapsed_ms: int = 0, surround=(64, 64, 64),
     HALF_AT), on `surround`; every object is drawn at half size by the rule
     of pixels/half.py, bottom object first, the part of it off the slide as
     well. Returns (the picture, the ids of the objects that would be missed
-    in it: see FAINT_PIXELS)."""
+    in it: see FAINT_PIXELS). The slide's title is never among them while
+    it has no text (`untitled`)."""
     s = into if into is not None else Surface()
     s.fill_rect(0, 0, s.w, s.h, surround)
     ax, ay = HALF_AT
@@ -97,12 +107,13 @@ def render_around(slide: Slide, elapsed_ms: int = 0, surround=(64, 64, 64),
         x0, y0, x1, y1 = r.bounds()
         x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, s.w), min(y1, s.h)
         if x0 >= x1 or y0 >= y1:
-            faint.append(obj.id)                 # it draws nothing here at all
+            if not untitled(slide, obj):
+                faint.append(obj.id)             # it draws nothing here at all
             continue
         before = [s.row(y, x0, x1 - x0) for y in range(y0, y1)]
         r.apply(s)
         enough = 1 if clip(obj.box(), (0, 0, W, H)) is not None else FAINT_PIXELS
-        if not _shows(before, s, x0, y0, enough):
+        if not _shows(before, s, x0, y0, enough) and not untitled(slide, obj):
             faint.append(obj.id)
     return s, faint
 

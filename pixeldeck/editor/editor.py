@@ -88,7 +88,8 @@ class Editor(Layer):
         self.onion = False               # the onion skin while a GIF's frames are edited (gifedit.py)
         self.halfview = HalfView(self)   # the wheel, the zoom keys and the 50% view (editor/halfview.py)
         self._faint = (None, [])         # (slide, the ids of its objects marked in the 50% view)
-        self._off = (None, [])           # (slide, the boxes of its objects wholly off it: `off_slide`)
+        self._off = (None, None, {})     # (slide, its visit, {id: box} of its objects wholly off it: `off_slide`)
+        self._shadows_from = 0           # when the edge shadows started their blinks (`watch_off_slide`)
         self.keypointer = KeyPointer(self)   # the arrow keys and `;` `'` as the mouse (editor/keypointer.py)
         self.context_at = (0, 0)         # where the last right-click menu was opened, in slide pixels
         self.move_mods = frozenset()     # modifiers held at the last mouse press or move
@@ -113,7 +114,7 @@ class Editor(Layer):
     def next_wake(self, now: int) -> Optional[int]:
         """When the editor next looks different by itself: the text cursor
         blinks, the ants march, the hover strobe moves to its next step, the shadows of what is off
-        the slide blink, a hint or the readout goes, a GIF plays."""
+        the slide blink or disappear, a hint or the readout goes, a GIF plays."""
         waits = []
         if self.typing is not None:
             waits.append(next_blink(self.typing.blink_from, now))
@@ -121,8 +122,8 @@ class Editor(Layer):
             waits.append(marks.ANTS_STEP_MS - now % marks.ANTS_STEP_MS)
         elif self.hovered() is not None:          # the hover strobe on the object a click would select
             waits.append(marks.STROBE_STEP_MS - now % marks.STROBE_STEP_MS)
-        if self.off_slide():
-            waits.append(marks.SHADOW_MS - now % marks.SHADOW_MS)
+        if self.shadows():
+            waits.append(marks.SHADOW_MS - self.shadow_age() % marks.SHADOW_MS)
         for until in (self.halfview.wheel_until(), self.status.status_until, self.status.pencil_hint_until):
             if until > now:                       # the wheel's hint, the readout, the Pencil's hint go
                 waits.append(until - now)
@@ -800,7 +801,7 @@ class Editor(Layer):
             outline_of(hover, self.view).strobe(c, marks.strobe_phase(self.app.now))
         if self.drawing_clip() is not None:   # the Pencil or Floodfill draws only in these
             self.pixels.ants(c, self.pixels.region, phase)
-        marks.edge_shadows(c, self.off_slide(), self.view, self.app.now)
+        marks.edge_shadows(c, self.shadows(), self.view, self.shadow_age())
         self.tool.marks(self, c)
         mark = self.enter_mark()
         if mark is not None:
@@ -808,17 +809,37 @@ class Editor(Layer):
         if e is not None:
             e.marks(c)
 
+    def watch_off_slide(self) -> None:
+        """Start the blinks of the edge shadows (`marks.SHADOW_BLINKS`) when
+        a slide is visited (`App.slide_changed`), and again when an object
+        of the slide has just moved wholly off it. Called after every event
+        and before the shadows are drawn or waited for."""
+        slide = self.session.slide
+        visit = (self.session.slide_no, self.app.slide_visits)
+        was_slide, was_visit, was_off = self._off
+        if slide is was_slide and visit == was_visit:   # asked at every frame and every wake
+            return
+        off = {o.id: o.box() for o in slide.objects if marks.off_slide(o.box()) and not slide.is_hidden(o)}
+        if off and (visit != was_visit or not off.keys() <= was_off.keys()):
+            self._shadows_from = self.app.now
+        self._off = (slide, visit, off)
+
     def off_slide(self) -> list:
         """The boxes of the objects of this slide that are wholly off it
-        (those that show at all: not a hidden title): each has a blinking
-        shadow on the screen's edge (`marks.edge_shadows`)."""
-        if self.view.half:
-            return []                              # the 50% view shows them themselves
-        slide = self.session.slide
-        if self._off[0] is not slide:              # asked at every frame and every wake: worked out once a slide
-            self._off = (slide, [o.box() for o in slide.objects
-                                 if marks.off_slide(o.box()) and not slide.is_hidden(o)])
-        return self._off[1]
+        (those that show at all: not a hidden title). None in the 50% view,
+        which shows the objects themselves."""
+        self.watch_off_slide()
+        return [] if self.view.half else list(self._off[2].values())
+
+    def shadow_age(self) -> int:
+        """How long ago the edge shadows started their blinks, in ms."""
+        return max(0, self.app.now - self._shadows_from)
+
+    def shadows(self) -> list:
+        """The boxes of `off_slide` whose edge shadows show now: only during
+        their blinks (`marks.edge_shadows`)."""
+        boxes = self.off_slide()
+        return boxes if self.shadow_age() < marks.SHADOW_MS * 2 * marks.SHADOW_BLINKS else []
 
     def draw_bar(self, c: Surface) -> None:
         active = None
@@ -1250,7 +1271,7 @@ class Editor(Layer):
                 sk.after_history()
             if self.tool.draws_in_bitmaps and self.sketching is not None:
                 self.pixels.restored()
-            self.app.slide_changed()
+            self.app.slide_changed(visit=False)
 
     def cancel_gestures(self) -> None:
         if self.tool.busy:
