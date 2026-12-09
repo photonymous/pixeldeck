@@ -286,6 +286,76 @@ def test_a_playing_gif_is_clicked_by_a_pixel_of_any_frame_not_only_the_one_showi
 
 
 # -- Stage 3: editing the frames on the slide ------------------------------------------------------
+def gif_with_holes(**kw):
+    """A playing GIF of 4 frames, 13x9, whose pixels are opaque, semi-transparent
+    or fully transparent at random. The 3x3 pixels in its top-left corner
+    are fully transparent in every frame."""
+    import random
+    from pixeldeck.doc.objects.gif import Frames, Gif
+    rand = random.Random(3)
+    w, h, n = 13, 9, 4
+
+    def cel():
+        return bytes(b for k in range(w * h) for b in
+                     ((0, 0, 0, 0) if (k % w < 3 and k // w < 3) or rand.random() < 0.5
+                      else (rand.randrange(256), 9, 9, rand.choice((255, 255, 128, 1)))))
+    g = Gif(7, 5, w, h, edited=Frames(w, h, tuple(cel() for _ in range(n)), (40,) * n), id=1)
+    return replace(g, **kw)
+
+
+@pytest.mark.parametrize("kw", [
+    {}, {"w": 39, "h": 27}, {"w": 7, "h": 5}, {"w": 29, "h": 11}, {"angle": 90, "w": 26, "h": 18},
+    {"flip": True, "w": 26, "h": 18}, {"angle": 15, "w": 26, "h": 18},
+    {"w": 26, "h": 18, "quad": (0.1, 0, 1, 0.2, 0.9, 1, 0, 0.8)},
+    {"interp": "linear", "w": 26, "h": 18}, {"interp": "linear", "angle": 15, "w": 30, "h": 20}],
+    ids=["1x", "3x", "smaller", "odd size", "quarter rotation", "mirrored", "15 degrees", "distorted",
+         "linear", "linear at 15 degrees"])
+def test_a_playing_gif_is_hit_on_exactly_the_pixels_that_its_frames_draw_together(kw):
+    from pixeldeck.doc.objects.base import raster_of
+    from pixeldeck.doc.objects.gif import ANY_FRAME
+    g = gif_with_holes(**kw)
+    together = set().union(*(raster_of(g, f).pixels() for f in range(g.frame_count())))
+    assert raster_of(g, ANY_FRAME).pixels() == together
+    x0, y0, bw, bh = g.box()
+    assert all(g.hit(x, y, raster_of(g, 0)) == ((x, y) in together)
+               for y in range(y0 - 1, y0 + bh + 1) for x in range(x0 - 1, x0 + bw + 1))
+
+
+def test_a_grown_playing_gif_is_hit_on_exactly_the_pixels_that_its_frames_draw_together():
+    from pixeldeck.doc.objects.base import raster_of
+    from pixeldeck.doc.objects.gif import ANY_FRAME
+    g = gif_with_holes()
+    for angle in (0, 30, 90):
+        grown = g.at_geometry(7.5, 5.25, 26.5, 18.0, 20.75, 14.25, angle)
+        assert grown.pinned()
+        together = set().union(*(raster_of(grown, f).pixels() for f in range(grown.frame_count())))
+        assert raster_of(grown, ANY_FRAME).pixels() == together
+
+
+def test_hovering_over_a_pixel_that_every_frame_leaves_clear_draws_only_the_frame_shown(monkeypatch):
+    """The hover strobe asks what a click would select, on every frame that
+    is drawn. That check used to draw every frame of a playing GIF wherever
+    no frame had a pixel. A GIF too large for the cache then drew all of its
+    frames again for each frame shown. Here the cache keeps one drawing."""
+    from pixeldeck.doc.deck import Deck, Slide
+    from pixeldeck.doc.objects import base
+    from pixeldeck.doc.objects.gif import Gif
+    from pixeldeck.pixels.cache import Cache
+    g = gif_with_holes(w=26, h=18)
+    d = Driver().open(Deck(slides=(Slide(objects=(g,)),)))
+    monkeypatch.setattr(base, "_rasters", Cache(1, base._rasters.weigh))
+    drawn = [[]]
+    raster = Gif.raster
+    monkeypatch.setattr(Gif, "raster", lambda self, frame=0: drawn[-1].append(frame) or raster(self, frame))
+    d.move(8, 6)                                # the GIF's top-left corner, clear in every frame
+    assert d.app.editor.view.to_slide(8, 6) == (8, 6) and d.app.editor.hit(8, 6) is None
+    drawn = []
+    for t in range(1000, 1400, 20):
+        drawn.append([])
+        d.at(t).frame()
+    assert all(len({f for f in frames if f != "any"}) == 1 for frames in drawn), drawn
+
+
 GIF_TIME = 1200           # slime2 shows its second frame then (scenarios.py)
 
 

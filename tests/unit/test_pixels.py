@@ -88,6 +88,18 @@ def test_nearest_neighbor_picks_one_pixel_in_n_when_shrinking_by_a_whole_number(
     assert nearest_indices(16, 64)[:8] == [0, 0, 0, 0, 1, 1, 1, 1]
 
 
+def test_a_nearest_resize_takes_every_pixel_whole_from_the_source_pixel_under_its_center():
+    from pixeldeck.pixels.resample import NEAREST, resample_at
+    for sw, sh, w, h in [(7, 5, 21, 15), (9, 6, 4, 3), (10, 7, 23, 13), (5, 5, 5, 11), (6, 4, 1, 1)]:
+        img = Image(sw, sh, bytes((i * 37 + 11) % 256 for i in range(4 * sw * sh)))
+        out = img.resize(w, h)
+        xs, ys = nearest_indices(sw, w), nearest_indices(sh, h)
+        assert out.size == (w, h)
+        assert all(out.pixel(i, j) == img.pixel(xs[i], ys[j]) for j in range(h) for i in range(w))
+        placed, x0, y0 = resample_at(img, 0, 0, w, h, NEAREST)        # whole numbers: the same as a resize
+        assert (placed, x0, y0) == (out, 0, 0)
+
+
 def test_png_round_trip():
     img = Image(3, 2, bytes([255, 0, 0, 255, 0, 255, 0, 128, 0, 0, 255, 0,
                              1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255]))

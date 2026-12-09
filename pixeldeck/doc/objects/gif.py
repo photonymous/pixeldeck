@@ -23,6 +23,7 @@ from ...pixels import gif as gif_file
 from ...pixels import png
 from ...pixels.geom import clamp
 from ...pixels.recolor import replaced
+from ...pixels.resample import LINEAR, NEAREST
 from ...pixels.surface import Image, Raster
 from ..assets import Asset
 from .base import BLENDED, DISTORT, FRAMES, GIF, INTERP, ORIGINAL_SIZE, Obj, raster_of, register
@@ -57,6 +58,10 @@ def frame_playing(times: Sequence[int], mode: str, speed: int, elapsed_ms: int) 
 DEFAULT_MS = 100                  # a frame whose file gives it no time is shown this long
 LOOK_MS = 20                      # a slide with a GIF playing is looked at this often, for its next frame
 MIN_MS, MAX_MS = 20, 60000        # a frame's time, as it can be set
+# The frame `raster_of` is asked for to get the pixels that any frame
+# draws (`Gif.any_frame`).
+ANY_FRAME = "any"
+_SOLID = bytes([0] + [255] * 255)     # each alpha byte made opaque, unless it is 0
 
 
 @dataclass(frozen=True)
@@ -205,16 +210,43 @@ class Gif(PlacedImage, Obj):
     def source_size(self):
         return self.images()[0].size
 
-    def raster(self, frame: int = 0) -> Raster:
+    def raster(self, frame=0) -> Raster:
+        """The drawing of frame `frame`, or with ANY_FRAME the pixels that
+        any of its frames draws (`any_frame`)."""
+        if frame == ANY_FRAME:
+            return self.any_frame()
         frames = self.images()
         return self.placed(frames[frame % len(frames)])
+
+    def any_frame(self) -> Raster:
+        """The pixels that any of its frames draws, for `hit` alone. Nearest
+        draws each pixel from the frame's pixel under its center, and the
+        pixel is drawn where that pixel is not fully transparent. So the
+        GIF's mask, which is opaque wherever any frame is not fully
+        transparent, is placed once. Linear softens the outer edge, so
+        there the drawing of each frame is combined."""
+        if self.interp == LINEAR:
+            return Raster.coverage(raster_of(self, f) for f in range(self.frame_count()))
+        return self.placed(self.mask(), NEAREST)
+
+    def mask(self) -> Image:
+        """A picture of its own size that is opaque black wherever any of
+        its frames is not fully transparent, and clear everywhere else."""
+        frames = self.images()
+        w, h = frames[0].size
+        alpha = 0
+        for f in frames:
+            alpha |= int.from_bytes(f.data[3::4], "big")
+        data = bytearray(4 * w * h)
+        data[3::4] = alpha.to_bytes(w * h, "big").translate(_SOLID)
+        return Image(w, h, bytes(data))
 
     def hit(self, x, y, raster):
         """While it plays, by a pixel of any of its frames, so a click
         needs no luck in timing; held, by the frame it shows."""
         if not self.animates():
             return raster.covers(x, y)
-        return any(raster_of(self, f).covers(x, y) for f in range(self.frame_count()))
+        return raster_of(self, ANY_FRAME).covers(x, y)
 
     def held(self) -> Optional[int]:
         """The frame it holds (counted from 0), if Hold is on: it stands

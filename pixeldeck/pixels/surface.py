@@ -11,8 +11,9 @@ row by row at C speed instead of being drawn again.
 
 from __future__ import annotations
 
+from array import array
 from bisect import bisect_right
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .geom import Point
 from .patterns import BLACK, Color, as_paint, opaque, rgb_bytes
@@ -48,18 +49,7 @@ class Image:
         """Nearest neighbor: each pixel the source pixel under its center."""
         if (w, h) == (self.w, self.h):
             return self
-        xs = nearest_indices(self.w, w)
-        ys = nearest_indices(self.h, h)
-        src, sw = self.data, self.w
-        rows = []
-        for sy in ys:
-            base = 4 * sy * sw
-            row = bytearray(4 * w)
-            for i, sx in enumerate(xs):
-                o = base + 4 * sx
-                row[4 * i:4 * i + 4] = src[o:o + 4]
-            rows.append(bytes(row))
-        return Image(w, h, b"".join(rows))
+        return picked(self, nearest_indices(self.w, w), nearest_indices(self.h, h))
 
     def cut(self, x: int, y: int, w: int, h: int) -> "Image":
         """The w x h pixels of the picture whose top-left pixel is (x, y)."""
@@ -71,6 +61,29 @@ class Image:
 
     def __hash__(self):
         return hash((self.w, self.h, self.data))
+
+
+# The array type code whose items are 32 bits: one RGBA pixel each.
+PIXEL_CODE = next(code for code in "IL" if array(code).itemsize == 4)
+
+
+def picked(img: Image, xs: Sequence[int], ys: Sequence[int]) -> Image:
+    """A picture of len(xs) x len(ys) pixels: the pixel of `img` in column
+    xs[i] of row ys[j] at (i, j), copied whole. Each row is picked once
+    from the pixels as 32-bit items, which `map` does at C speed, and a
+    row that `ys` repeats is reused."""
+    pixels = array(PIXEL_CODE)
+    pixels.frombytes(img.data)
+    sw = img.w
+    made: Dict[int, bytes] = {}
+    rows = []
+    for sy in ys:
+        row = made.get(sy)
+        if row is None:
+            line = pixels[sy * sw:(sy + 1) * sw]
+            row = made[sy] = array(PIXEL_CODE, map(line.__getitem__, xs)).tobytes()
+        rows.append(row)
+    return Image(len(xs), len(ys), b"".join(rows))
 
 
 def nearest_indices(src: int, dst: int) -> List[int]:
@@ -372,6 +385,31 @@ class Raster:
             else:
                 r.ops.append(("px", [(x + dx, y + dy, c) for x, y, c in data]))
         return r
+
+    @classmethod
+    def coverage(cls, rasters: Iterable["Raster"]) -> "Raster":
+        """A drawing that touches exactly the pixels that any of `rasters`
+        touches, for `covers` alone: its pixels are opaque black, and it is
+        never drawn."""
+        rows: Dict[int, List[Tuple[int, int]]] = {}
+        for r in rasters:
+            for y, (starts, ends) in r._spans().items():
+                rows.setdefault(y, []).extend(zip(starts, ends))
+        runs = []
+        for y in sorted(rows):
+            spans = sorted(rows[y])
+            a, b = spans[0]
+            for s, e in spans[1:]:
+                if s <= b:
+                    b = max(b, e)
+                else:
+                    runs.append((y, a, bytes(3 * (b - a))))
+                    a, b = s, e
+            runs.append((y, a, bytes(3 * (b - a))))
+        out = cls()
+        if runs:
+            out.ops.append(("runs", runs))
+        return out
 
     def extend(self, other: "Raster") -> "Raster":
         self.ops.extend(other.ops)

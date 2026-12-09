@@ -19,7 +19,7 @@ import math
 from fractions import Fraction
 from typing import List, Tuple
 
-from .surface import Image
+from .surface import Image, picked
 
 NEAREST, LINEAR = "nearest", "linear"
 MODES = (NEAREST, LINEAR)
@@ -101,13 +101,7 @@ def resample_at(img: Image, x, y, w, h, mode: str = NEAREST) -> Tuple[Image, int
     if not xs or not ys:
         return Image(1, 1, bytes(4)), x0, y0
     if mode != LINEAR:
-        cols = [t[0][0] for t in xs]
-        data, sw = img.data, img.w
-        rows = []
-        for t in ys:
-            base = 4 * t[0][0] * sw
-            rows.append(b"".join(data[base + 4 * c:base + 4 * c + 4] for c in cols))
-        return Image(len(cols), len(ys), b"".join(rows)), x0, y0
+        return picked(img, [t[0][0] for t in xs], [t[0][0] for t in ys]), x0, y0
     return _weighed(img, xs, ys), x0, y0
 
 

@@ -17,6 +17,7 @@ messages have the details.
 - A GIF's preview no longer plays frames in the wrong location.
 - The pointer changes to the move pointer over a Distort corner handle or
   a polygon's point handle.
+- Large animated GIFs play without redrawing every frame on every loop.
 
 ## 0.5.0 (December 8, 2026)
 

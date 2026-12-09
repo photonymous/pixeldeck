@@ -41,7 +41,8 @@ KINDS: Dict[str, Type["Obj"]] = {}
 
 # Every object's drawing, kept against its value (and GIF frame): an object
 # that has not changed is never drawn again, only copied. The key weighs
-# the pixels its object holds (a bitmap's own), which the cache keeps alive.
+# the pixels its object holds (a bitmap's own), which the cache keeps alive:
+# a GIF's frames are weighed once across all of its entries (`_key_weight`).
 # A picture is drawn once where it would be at the slide's top-left corner
 # (`Obj.at_home`) and moved from there, so that a picture dragged about is
 # not resampled and rotated again at every step.
@@ -50,7 +51,14 @@ HALF_LIMIT = 16 * MB
 
 
 def _key_weight(key) -> int:
-    return sum(len(b) for b in key[0].pixel_blocks())
+    """The weight of the pixels that an entry's object holds, as this
+    entry's share. A GIF has an entry for each frame, and every entry
+    holds the same frames. Each entry therefore weighs one frame, so the
+    entries of a GIF weigh its frames once in all. A GIF that weighed all
+    of its frames in each entry would leave room for only a few entries,
+    and every frame would be drawn again on every loop."""
+    blocks = key[0].pixel_blocks()
+    return sum(len(b) for b in blocks) // len(blocks) if blocks else 0
 
 
 _rasters = Cache(RASTER_LIMIT, lambda key, r: _key_weight(key) + r.weight())

@@ -49,6 +49,19 @@ def test_backgrounds_previewed_one_after_another_leave_the_cache_under_its_limit
     assert render._backgrounds.size <= limit and len(render._backgrounds) < 12
 
 
+def test_a_looping_gif_that_fits_under_the_limit_keeps_the_drawing_of_every_frame(monkeypatch):
+    """Each entry of a GIF used to weigh all of the GIF's frames. A GIF of
+    20 frames that needs about half of the limit kept only a few entries,
+    and every frame was drawn again on every loop."""
+    from pixeldeck.doc.objects.gif import Frames, Gif
+    monkeypatch.setattr(base, "_rasters", Cache(MB, base._rasters.weigh))
+    w, h, n = 40, 30, 20
+    g = Gif(10, 10, w, h, edited=Frames(w, h, tuple(bytes([k, 50, 90, 255]) * (w * h) for k in range(n)), (40,) * n))
+    for f in range(n):
+        base.raster_of(g, f)
+    assert all((g, f) in base._rasters for f in range(n))
+
+
 # -- every drawing has one owner, limited in bytes ---------------------------------------------------
 @pytest.mark.commit
 def test_a_shape_drawn_at_many_angles_is_kept_only_in_the_raster_cache(monkeypatch):
