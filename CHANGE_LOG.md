@@ -3,9 +3,9 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.6.0 (December 8, 2026)
 
-- Subtle UI tweaks.
+- Each submenu opens next to its parent menu.
 - A GIF larger than the slide can be imported at 1/2, 1/3 and so on.
 - By default, upscaled pixel art is imported at its native size.
 - Object > Image > Crop to slide removes the pixels outside the slide.
@@ -14,7 +14,9 @@ messages have the details.
 - While a GIF's frames are edited, the hint line, the readout and the
   frame bar no longer overlap.
 - Tools > Crosshairs draws softer lines.
-- A GIF's preview no longer plays frames in the wrong place.
+- A GIF's preview no longer plays frames in the wrong location.
+- The pointer changes to the move pointer over a Distort corner handle or
+  a polygon's point handle.
 
 ## 0.5.0 (December 8, 2026)
 
