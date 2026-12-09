@@ -50,7 +50,7 @@ from devtools.driver import Driver  # noqa: E402
 from devtools.tutorial import Canvas, Page, cut, frame  # noqa: E402
 
 DECK = os.path.join(ROOT, "docs", "readme.pdeck")
-PATH = "/home/user/decks/readme.pdeck"     # the deck's path as the program sees it; the menu bar shows the file name
+PATH = "/home/user/decks/readme.pdeck"     # the deck's path as the program sees it; the File menu's heading shows the filename
 SCALE = 12
 W, H = 320, 180
 
@@ -163,7 +163,7 @@ def menus_slide() -> Page:
     p = Page("", BLACK, bare=True)
     p.title_id = p.text(W - 8, 140, "Menus and\nboxes", "arcade", T.SKY, 1, 2, anchor="ne", align="right").id
     # the menu bar and the File menu, with Preferences... highlighted from the keyboard
-    img, box = capture(p, lambda d: d.move(160, 90).key("Alt+f", *["Down"] * 9))
+    img, box = capture(p, lambda d: d.move(160, 90).key("Alt+f", *["Down"] * 8))
     bar_h = box[1]
     p.piece(cut(img, (0, 0, W, bar_h)), 0, 0, shadow=False)
     p.piece(cut(img, box), box[0], box[1], shadow=False)

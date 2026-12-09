@@ -214,8 +214,9 @@ memorize a list of keyboard shortcuts, because the program should show
 you the keys you need in context:
 
 - **The menu bar lists every command.** Hold `Alt` to show the menu bar.
-  Every command has exactly one place in the File, Edit, Slide, Tools or
-  Object menu, together with its keyboard shortcut if it has one. A
+  Every command has exactly one place in the File, Edit, View, Slide,
+  Tools, Object or Help menu. If the command has a keyboard shortcut, the
+  command's menu entry shows the shortcut. A
   command that does not apply at the moment is gray rather than hidden,
   so the menus always show everything that the program can do. Each
   entry has a hot letter, so every command can be reached from the
@@ -234,8 +235,9 @@ you the keys you need in context:
   pointer into the help pointer, and a click with the help pointer
   shows a help box explaining what you clicked on. This works on parts
   of the user interface too,
-  such as the status line. The menu bar, every hint line and the
-  heading of every right-click menu show `?:help` as a reminder.
+  such as the status line. Every hint line and the heading of every
+  right-click menu show `?:help` as a reminder. The menu bar shows
+  `Help:?`. `Alt`+`?` opens the Help menu.
 - **Searchable help.** Press `?` and then `/`, and type the name of
   a command or an everyday word, such as "eraser" or "make a GIF". Press
   `Enter` to open the highlighted topic.

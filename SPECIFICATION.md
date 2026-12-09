@@ -3957,12 +3957,16 @@ by one rule, so that the place for a new command is determined rather
 than chosen (`editor/menus.py`; a rule test enforces it):
 
 1. **The menu bar is the complete catalog.** Every command has exactly one
-   home there, always in the same place: Tools for what the mouse does
-   next, Object for the selected object, Slide for the slide, plus Edit
-   and File. An entry that does not apply at the moment is gray, not
-   hidden, so the menu always shows everything available. Its hot
-   letters make every command reachable from the keyboard (`Alt`), which
-   no right-click menu can do, including styling the next object (11.1).
+   home there, always in the same place. The Tools menu holds the
+   commands for what the mouse does next. The Object menu holds the
+   commands for the selected object. The Slide menu holds the commands
+   for the slide. The View menu holds the commands for what the screen
+   shows. The Help menu holds the explanations. The Edit and File menus
+   hold the remaining commands. An entry that does not apply at the
+   moment is gray, not hidden, so the menu always shows everything
+   available. Its hot letters make every command reachable from the
+   keyboard (`Alt`), which no right-click menu can do, including styling
+   the next object (11.1).
 2. **A right-click menu is the menu bar as seen from the clicked item.**
    It holds the commands that apply to that item and nothing else, with
    the same names and hot letters, in the same order, collected from
