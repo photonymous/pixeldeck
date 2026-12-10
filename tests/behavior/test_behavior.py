@@ -1293,6 +1293,7 @@ def test_pasting_our_own_picture_never_reads_its_bytes_as_text():
     d = Driver().open_sample(2)                      # while typing: nothing is typed
     d.click_on("bar0").key("Ctrl+c")
     assert d.platform.clipboard_png is not None
+    assert d.platform.get_clipboard_text() == d.platform.clipboard_png.decode("latin-1")   # as on Tk
     d.key("t").click(20, 150).type("ab").key("Ctrl+v")
     assert d.app.editor.typing.obj.text == "ab"
     d.platform.put_clipboard_text("cd")              # text copied in another program since: typed

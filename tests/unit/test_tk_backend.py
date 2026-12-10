@@ -275,7 +275,22 @@ def test_the_pointer_in_the_bars_is_held_at_the_edge_in_fullscreen_and_in_a_drag
     assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
     platform.on_button(_MouseEvent(5, 100, kind="ButtonPress"))        # a press in the bars
     assert warped[-1] == (0, 40) and type(sent[-1]).__name__ == "MouseDown"
+    platform.on_motion(_MouseEvent(5, 100))           # out in the bars again, then a press there
+    platform.on_button(_MouseEvent(5, 100, kind="ButtonPress"))
+    assert not platform.outside and str(platform.root.cget("cursor")) == "none"
+    platform.on_motion(_MouseEvent(5, 100))           # out in the bars again, then F11
+    monkeypatch.setattr(platform, "unsettle", lambda: None)
+    monkeypatch.setattr(platform.root, "attributes", lambda *args: None)
+    platform.set_fullscreen(True)
+    assert not platform.outside and str(platform.root.cget("cursor")) == "none"
     warped.clear()
-    monkeypatch.setattr(platform, "fullscreen", True)
     platform.on_motion(_MouseEvent(5, 100))           # in fullscreen: always held at the edge
     assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
+    monkeypatch.setattr(platform, "redraw", lambda: None)
+    monkeypatch.setattr(platform.root, "mainloop", lambda: None)
+    platform.run(None)                                # the window's motion goes to on_motion
+    try:
+        assert "on_motion" in platform.root.bind("<Motion>")
+    finally:
+        for sequence in platform.root.bind():
+            platform.root.unbind(sequence)
