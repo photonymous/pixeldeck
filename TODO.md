@@ -12,12 +12,7 @@ specification if the decision is made not to build it.
   bitmap behind Slide > Background > Image for drawing, with Tiled
   switched on. This was left out when Tiled was built, because Tiled works
   on a bitmap placed on the slide.
-- **Fit and fill for animated GIFs larger than the slide.** The PICTURE
-  box for a GIF offers only whole fractions of the GIF's size. Still
-  pictures are also offered fit and fill, and their colors are chosen
-  when needed. For a GIF, these sizes must apply to every frame and use
-  one palette for all frames. Object > Image > Crop to slide already
-  removes what lies outside the slide.
+
 
 ## Bugs left for later
 

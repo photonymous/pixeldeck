@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.7.0 (December 10, 2026)
 
 - Reorganized the menus.
 - Presenting is always fullscreen. While fullscreen is off, the pointer
