@@ -668,7 +668,9 @@ keys, in Object > Order, and in every object's right-click menu.
 - **The twinkling outline is dragged to resize**, without handles, by one
   rule for every box: a selected object's box with the Select tool, a
   sketch's walls under the Pencil (section 6), and the Select pixels
-  rectangle (section 6). The twinkling outline grabs the wall it lies on:
+  rectangle (section 6). The Select pixels rectangle has a marching
+  outline (below), and it is grabbed in the same way as a twinkling
+  outline. The twinkling outline grabs the wall it lies on:
   dragging it moves that side while the opposite side stays in place. The
   corner pixel of the outline and the 2 pixels next to it along each side
   grab the corner, which moves both of its sides; on a side shorter than 7
@@ -861,12 +863,33 @@ noise, and moving the pointer does not make it twinkle faster.
 Because it has no regular rhythm, it makes no crawling stripes over a
 dotted or dashed outline, and what is beneath it shows through all of it:
 unchanged in the transparent half, halfway in the rest.
+
+Selected pixels have a marching outline instead (section 6, Select
+pixels). A marching outline is noise in the same semi-transparent white
+and black as the twinkling outline, and in the same proportions, but its
+pattern does not change. The pattern moves along the outline, one canvas
+pixel every 100 ms. It moves clockwise around the selected pixels, and
+therefore counterclockwise around a hole in the selection. Every 4 pixels
+of the pattern hold one white pixel, one black pixel and two unchanged
+pixels, in an order chosen at random. Any 7 pixels in a row therefore hold
+both white and black, and no part of the outline is ever blank. The
+pattern never repeats. Because the pattern is random along the outline, it
+makes no crawling stripes over a dotted or dashed outline either. A
+selected object twinkles and selected pixels march, so the two outlines
+can be told apart at a glance, even where they lie on the same canvas
+pixels. On those pixels, only the marching outline is drawn: it replaces
+the twinkling outline and is never blended with it. As with the twinkling
+outline, only the white shows over black, and only the black shows over
+white. A white pixel of the pattern therefore disappears when it moves
+from a dark color onto a light color, and a black pixel appears near it.
+
 When started with `--marching-ants`, the program draws marching ants
-instead wherever this specification says twinkling outline: a repeating
-pattern of two white and two black pixels that moves along the line (one
-step every 100 ms), with every pixel fully drawn, so the ants look the
-same whatever lies beneath them. One routine (`marks.ants`) draws every
-box's twinkling outline. The rotation handle is a 3x3
+instead wherever this specification says twinkling outline or marching
+outline: a repeating pattern of two white and two black pixels that moves
+along the line. It moves one step every 100 ms. Every pixel is fully
+drawn, so the ants look the same whatever lies beneath them. One routine
+(`marks.ants`) draws every box's twinkling outline. One routine
+(`marks.march`) draws every marching outline. The rotation handle is a 3x3
 white ring in a black keyline with its corners rounded off; its center
 pixel stays open, so the slide always shows through the center. (The
 same ring, square, marks a polygon's corners while the polygon is being
@@ -1294,7 +1317,7 @@ all would reach it.
 | Tool | Key | Behavior | Screens |
 |---|---|---|---|
 | Select objects | `S` | Click to select an object, and drag to move it. To resize the selection, drag the twinkling outline of its box: drag the outline of a side to move that side, or the outline nearest a corner to move that corner (section 5.4). Drag the round handle to rotate (section 5.5). Double-click a text object to type in it (section 7), and click a third time to select all of its text. Double-click a GIF to edit its frames (section 9.1), a bitmap to draw in it with the Pencil (below), or a polygon to edit its points (section 5.4). `Enter` does what a double-click does. | `resize_circle`, `resize_gif`, `drag_text` |
-| Select pixels | `Q` `O` `B` `U` `A` | Selects pixels rather than objects, in one of five shapes (below), within the current picture: the selected bitmap, or the frame of the GIF being edited, both handled the same way (below). It is gray unless a bitmap, GIF or photo is selected, as Floodfill is. A twinkling outline stays around the selected pixels; a rectangle's outline can be dragged to resize it (below). `V` inverts the selection, `C` fills the selected pixels with one color, `Ctrl+C` copies them (the picture's own pixels) as one bitmap that is transparent wherever no pixel was selected, and `Del` and `Ctrl+X` clear them (below). A drag that starts inside the selection moves its pixels (below). `Esc` deselects them. | `pick_fill_pixels`, `marquee_lifted`, `pixels_lasso`, `pixels_by_color`, `pixels_by_color_zoomed` |
+| Select pixels | `Q` `O` `B` `U` `A` | Selects pixels rather than objects, in one of five shapes (below), within the current picture: the selected bitmap, or the frame of the GIF being edited, both handled the same way (below). It is gray unless a bitmap, GIF or photo is selected, as Floodfill is. A marching outline stays around the selected pixels; a rectangle's outline can be dragged to resize it (below). `V` inverts the selection, `C` fills the selected pixels with one color, `Ctrl+C` copies them (the picture's own pixels) as one bitmap that is transparent wherever no pixel was selected, and `Del` and `Ctrl+X` clear them (below). A drag that starts inside the selection moves its pixels (below). `Esc` deselects them. | `pick_fill_pixels`, `marquee_lifted`, `pixels_lasso`, `pixels_by_color`, `pixels_by_color_zoomed` |
 | Line | `L` | Drag from one end to the other. | |
 | Rectangle | `R` | Drag from one corner to the opposite corner. | `drag_rectangle` |
 | Circle | `I` | Drag from one corner of its bounding box to the opposite corner. | |
@@ -1336,7 +1359,7 @@ shows the shape's name:
 | Shape | Key | Readout | What it takes |
 |---|---|---|---|
 | Mar**q**uee | `Q` | `MARQUEE` | A rectangle, dragged from corner to corner. |
-| Lass**o** | `O` | `LASSO` | A freehand outline, dragged. While it is being drawn, it appears as a twinkling outline, closed by a straight line back to its start. When the mouse button is released, it selects the pixels it passed over and every pixel whose middle lies inside it (`pixels_lasso`). |
+| Lass**o** | `O` | `LASSO` | A freehand outline, dragged. While it is being drawn, it appears as a marching outline, closed by a straight line back to its start. When the mouse button is released, it selects the pixels it passed over and every pixel whose middle lies inside it (`pixels_lasso`). |
 | **B**rush | `B` | `BRUSH 1x1` | Painted on: a click selects the pixels under its square tip, and a drag selects every pixel the tip passes over, clipped to the picture. The tip is 1x1, 2x2, 3x3, 5x5, 7x7 or 9x9, sized and placed as the Pencil's tip is (the 2x2 tip covers the pixel under the pointer and the pixels above and to the left of it), and is separate from the Pencil's tip; `+` and `-` change it (as does Tools > Tip size while the Brush is active), and the readout shows the tip size before the size of the selection (`BRUSH 3x3 12x5`). A plain stroke adds to the selection, as `Shift` does; `Ctrl` removes, anywhere; `Esc` deselects everything so you can start over. Where every pixel under the tip is already selected (only the tip pixels that lie on the picture count, and the pixel under the pointer must be one of them), a plain press instead lifts the selected pixels and drags them, as the other shapes do from inside the selection, and the pointer there is the move pointer; painting there would add nothing. A drag that starts with the tip partly outside the selection paints. A selection thinner than the tip can never be grabbed this way; to move it, use a smaller tip, an arrow key or another shape. The Brush does not grab a rectangle's walls, so it paints right up to them; the arrow keys still move the selected pixels, and `Ctrl+Shift`+drag moves the outline alone. Pixels that are already lifted (pasted, or moved with an arrow key) are held above the picture, not part of it: a plain press on any of them moves them, whatever the tip size, as with every shape, and the pointer over them is the move pointer. Otherwise, the pointer is only the ring of its tip (section 15). The Brush exists so that pixels can be selected one at a time. |
 | By color, contig**u**ous | `U` | `COLOR` | A click selects the pixels of exactly the clicked color that connect to it edge to edge: the area Floodfill would flood (`pixels_by_color`). A drag selects that area for every pixel the pointer passes over. |
 | By color, **a**nywhere | `A` | `COLOR ANYWHERE` | A click selects every pixel in the picture of exactly the clicked color, whether connected to it or not. A drag selects every pixel of each color the pointer passes over (`pixels_gathered`). |
@@ -1388,7 +1411,7 @@ just as for the Floodfill tool. So:
 - **A drag gathers colors.** Pressing on an unselected pixel and dragging
   selects every pixel the pointer passes over, each as a click would, so
   that a stroke across the three shades of a shirt selects the entire
-  shirt. The twinkling outline grows as each new color is added, and the
+  shirt. The marching outline grows as each new color is added, and the
   readout counts the colors (`COLOR ANYWHERE 2 COLORS 249x122`). Every
   part of the picture the pointer passes over is included, transparent
   pixels too; `Ctrl`+click removes a stray color again.
@@ -1425,33 +1448,40 @@ a color. The right button never lifts or moves pixels, never grabs a
 rectangle's walls, and opens no right-click menu while Select pixels is
 active. To reach that menu, press `Esc` to return to the Select tool: once
 with nothing selected, twice with pixels selected. Pressing the other
-button while one is held down does nothing. (The left button adds and the
+button while one is held down does nothing. The left button adds and the
 right button removes, as with the Pencil and Floodfill, whose right
-button erases.) While either key is held, the crosshair shows a small `+`
+button erases. While either key is held, the crosshair shows a small `+`
 or `-` beyond its lower right arm (section 15), and while the shape is
-being drawn, the previous selection keeps its twinkling outline next to
+being drawn, the previous selection keeps its marching outline next to
 it. What remains is trimmed to its pixels; if nothing remains, nothing is
 selected. (`Alt` is the key other programs use for removing; here it is
 reserved for the menu bar.) With nothing selected yet, the hint line says so: `Shift:add
 Ctrl/Rt.clk.:remove  ?:help`, and with the Brush `Ctrl/Rt.clk.:remove
 +-:size  ?:help` (section 12).
 
-**The twinkling outline of any shape.** A selection that is not a
-rectangle has its twinkling outline on the outermost canvas pixels of each
-selected pixel, on each side where the neighboring pixel is not selected,
-so the outline follows the selection's shape at any zoom
+**The marching outline.** Selected pixels have a marching outline, not a
+twinkling outline (section 5.4). The picture that they are in keeps its
+twinkling outline, so the selection can be told apart from the picture.
+Where the two outlines lie on the same canvas pixels, only the marching
+outline is drawn. When the entire picture is selected, as after `Ctrl+A`,
+the marching outline therefore replaces the picture's entire twinkling
+outline. A rectangle has its marching outline on the outermost pixels of
+its box, as every box has its outline. A selection that is not a rectangle
+has its marching outline on the outermost canvas pixels of each selected
+pixel, on each side where the neighboring pixel is not selected, so the
+outline follows the selection's shape at any zoom
 (`pixels_by_color_zoomed`). When zoomed in, an inward corner (a step, or
 the corner of a hole such as `V` leaves) has its own canvas pixel too, so
 the outline never breaks there. Inverting moves the outline: the pixels
 just outside the old outline now form the edge of the selection, and so
-does the picture's own edge. The outline twinkles like every twinkling
-outline (section 5.4: each pixel is white, black or transparent, chosen at
-random again every 100 ms; when the program is started with
-`--marching-ants`, the ants march along each side). Only a rectangle's
-twinkling outline can be grabbed to resize the selection.
+does the picture's own edge. The pattern moves clockwise around the
+selected pixels and counterclockwise around a hole in the selection, so
+inverting also reverses its direction. When the program is started with
+`--marching-ants`, the ants march along each side. Only a rectangle's
+marching outline can be grabbed to resize the selection.
 
 **Changing the marquee's rectangle.** Once drawn, the rectangle is changed
-the same way as every box (section 5.4): drag its twinkling outline to
+the same way as every box (section 5.4): drag its marching outline to
 move a side, or drag the outline nearest a corner to move that corner.
 Over these spots the pointer is a grabber (section 5.4), and the tag shows
 the size; a side or corner dragged past the picture stops at its edge. A
@@ -1464,8 +1494,8 @@ is clipped to the picture. `Ctrl+Shift` with an arrow key moves the
 selection alone in the same way, one pixel at a time and one undo step per
 press, and stops at the picture's edge: a step that would clip part of the
 selection is not taken, since pressing the key repeatedly would otherwise
-shave it away. (The keys do what the drag does. The plain arrow keys move
-the pixels; see below.) While pixels are lifted, the twinkling outline
+shave it away. The keys do what the drag does. The plain arrow keys move
+the pixels; see below. While pixels are lifted, the marching outline
 cannot be grabbed: the rectangle belongs to the lifted pixels.
 
 **`Del` and `Ctrl+X` with Select pixels.** While Select pixels has pixels
@@ -1561,11 +1591,12 @@ use Paste here from its right-click menu.
 **Moving pixels with Select pixels.** A selection also lets you move the
 picture's pixels, the way artists fix a picture: shifting an arm, or
 moving a pose over by a pixel. A drag that starts on a selected pixel
-*lifts* the selected pixels, and only those; they follow the pointer
-along with the twinkling outline, the pointer is the four-arrow move
-pointer, and they leave a transparent hole where they were. The arrow
-keys lift them the same way and move them one pixel at a time. Lifted
-pixels replace whatever they are placed over, except for their own
+*lifts* the selected pixels, and only those. The lifted pixels follow the
+pointer along with the marching outline. The pointer is the four-arrow
+move pointer. The selected pixels leave a transparent hole where they
+were.
+The arrow keys lift them the same way and move them one pixel at a time.
+Lifted pixels replace whatever they are placed over, except for their own
 transparent pixels, which leave what is beneath; a bitmap grows to hold
 them, as it does for the pencil, and a GIF's frame clips them at its
 edge. They are placed where they are, as one undo step (recorded the same
@@ -1638,9 +1669,9 @@ a GIF's frame alike.
 
 **Drawing only in the selected pixels.** While Select pixels has pixels
 selected, the Pencil and Floodfill change only those pixels. Switching to
-either tool keeps the selection (lifted pixels are placed first), its
-twinkling outline stays around it, and switching back to Select pixels
-finds it as it was. A Pencil stroke, with either button and through Mirror
+either tool keeps the selection. Lifted pixels are placed first. The
+marching outline stays around the selection. Switching back to Select
+pixels shows the selection as it was. A Pencil stroke, with either button and through Mirror
 and Tiled as usual, leaves every pixel outside the selection unchanged and
 never grows the bitmap, since the selection never extends past the
 picture. Floodfill floods within the selection, stopping at its edge as
@@ -1757,7 +1788,7 @@ for the Pencil and the Floodfill tool:
     any), so the result is always symmetric, whatever lies on the other
     side;
   - with Select pixels, every shape also selects, adds or removes its
-    mirror images, clipped to the picture; the twinkling outline of a
+    mirror images, clipped to the picture; the marching outline of a
     shape being drawn shows them too. Invert selection, `C`, `Del`,
     `Ctrl+C` and `Ctrl+X` then work on both sides at once, as on any
     selection;

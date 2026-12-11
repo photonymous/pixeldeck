@@ -1,5 +1,6 @@
 """Editing marks drawn over the slide: marching ants (and where they are
-grabbed), the hover strobe on the object a click would select, the rotation handle,
+grabbed), the marching outline of selected pixels, the hover strobe on the
+object a click would select, the rotation handle,
 rubber bands, the text cursor and the tag that follows the pointer while
 dragging."""
 
@@ -155,6 +156,114 @@ def path_ants(c: Surface, points, phase: int = 0) -> None:
     """Marching ants along a path of canvas pixels, closed back to its
     start: the lasso while it is drawn."""
     _ants_on(c, shapes.polyline_points(list(points), closed=True), phase)
+
+
+# -- the marching outline of selected pixels -------------------------------------------------------
+# Selected pixels (Select pixels) have a marching outline, so that it can
+# be told apart from the twinkling outline of the picture they are in, even
+# where the two outlines lie on the same canvas pixels. The marching
+# outline is noise in the same inks and the same mix as the twinkling
+# outline, but its pattern is fixed and moves along the outline, one canvas
+# pixel every ANTS_STEP_MS, clockwise around the selected pixels. The
+# pattern is random along the outline, so it makes no crawling stripes over
+# a dotted or dashed drawing.
+
+# Every 4 pixels of the pattern hold white (0), black (1) and two unchanged
+# pixels (2) in one of these 12 orders, chosen at random for each block. So
+# the mix is exactly the twinkling outline's (25%, 25%, 50%), any 7 pixels
+# in a row hold both inks, and no stretch of the outline is ever blank.
+MARCH_BLOCKS = ((0, 1, 2, 2), (0, 2, 1, 2), (0, 2, 2, 1), (1, 0, 2, 2), (1, 2, 0, 2), (1, 2, 2, 0),
+                (2, 0, 1, 2), (2, 0, 2, 1), (2, 1, 0, 2), (2, 1, 2, 0), (2, 2, 0, 1), (2, 2, 1, 0))
+
+
+def marching() -> bool:
+    """Whether selected pixels show the marching outline. With
+    `--marching-ants`, they show marching ants, as every outline does."""
+    return ANTS_NOISE
+
+
+def march_at(n: int) -> int:
+    """The pattern's pixel at place `n`, for any whole number: 0 white, 1
+    black, 2 unchanged."""
+    return _march_block(n >> 2)[n & 3]
+
+
+@lru_cache(maxsize=1 << 16)
+def _march_block(block: int) -> tuple:
+    """The 4 pixels of the pattern in `block`: the same every time it is
+    asked, for any whole number, so the pattern never repeats."""
+    h = (block * 83492791 ^ 0x9E3779B9) & 0xFFFFFFFF
+    h ^= h >> 16
+    h = (h * 0x45D9F3B) & 0xFFFFFFFF
+    h ^= h >> 16
+    h = (h * 0x45D9F3B) & 0xFFFFFFFF
+    h ^= h >> 16
+    return MARCH_BLOCKS[h % len(MARCH_BLOCKS)]
+
+
+def march(c: Surface, cells, phase: int = 0, below: Optional[Surface] = None) -> None:
+    """The marching outline on `cells`: (px, py, n) for each canvas pixel of
+    an outline, where n counts the pixels along the outline. The pattern
+    moves toward larger n. `below`: the screen before any outline was drawn.
+    Each pixel is first returned to what `below` has there, so the marching
+    outline replaces a twinkling outline on the same pixel and is never
+    blended over it."""
+    w, h = c.w, c.h
+    for px, py, n in cells:
+        if not (0 <= px < w and 0 <= py < h):
+            continue
+        if below is not None:
+            c.put(px, py, below.get(px, py))
+        at = n - phase
+        t = _march_block(at >> 2)[at & 3]
+        if t < 2:
+            c.put(px, py, NOISE_INKS[t])
+
+
+def box_cells(box: Box, within: Box) -> list:
+    """The outermost pixels of `box` as cells for `march`, counted clockwise
+    from the top-left corner. `within`: only the pixels inside this box."""
+    x, y, w, h = box
+    if w <= 0 or h <= 0:
+        return []
+    x1, y1 = x + w - 1, y + h - 1
+    wx, wy, ww, wh = within
+    xs = range(max(x, wx), min(x1, wx + ww - 1) + 1)
+    ys = range(max(y + 1, wy), min(y1 - 1, wy + wh - 1) + 1)
+    top, right, bottom = 0, w - 1, w - 1 + h - 1
+    left = bottom + w - 1
+    cells = []
+    if wy <= y < wy + wh:
+        cells += [(px, y, top + px - x) for px in xs]
+    if wx <= x1 < wx + ww:
+        cells += [(x1, py, right + py - y) for py in ys]
+    if y1 != y and wy <= y1 < wy + wh:
+        cells += [(px, y1, bottom + x1 - px) for px in xs]
+    if x1 != x and wx <= x < wx + ww:
+        cells += [(x, py, left + y1 - py) for py in ys]
+    return cells
+
+
+def march_box(c: Surface, box: Box, phase: int = 0, below: Optional[Surface] = None) -> Box:
+    """The outline of a rectangle of selected pixels on the outermost pixels
+    of `box`: the marching outline, or marching ants with `--marching-ants`."""
+    if not marching():
+        return ants(c, box, phase)
+    march(c, box_cells(box, (0, 0, c.w, c.h)), phase, below)
+    return box
+
+
+def march_path(c: Surface, points, phase: int = 0, below: Optional[Surface] = None) -> None:
+    """The outline along a path of canvas pixels, closed back to its start
+    (the lasso while it is drawn): the marching outline, or marching ants
+    with `--marching-ants`."""
+    if not marching():
+        path_ants(c, points, phase)
+        return
+    cells = {}
+    for n, p in enumerate(shapes.polyline_points(list(points), closed=True)):
+        cells.setdefault(p, n)           # a pixel that the path crosses twice keeps its first place
+    march(c, [(px, py, n) for (px, py), n in cells.items()], phase, below)
 
 
 # -- what is wholly off the slide ----------------------------------------------------------------

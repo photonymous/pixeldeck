@@ -288,6 +288,77 @@ class Region:
                         out.add((bx + k - 1, by + k - 1))
         return sorted(out)
 
+    def marching(self, k: int, ox: int, oy: int, within: Optional[Box] = None) -> list:
+        """The canvas pixels of `edge` in order along the outline, for the
+        marching outline (editor/marks.py, `march`): (px, py, n) for each
+        pixel, where n counts the pixels clockwise around the selected
+        pixels. So n counts the other way around a hole. The count belongs
+        to the region, not to the view, so the pattern stays on the same
+        pixels while the view is scrolled.
+
+        The outline is walked side by side. Each side of a selected slide
+        pixel that faces an unselected pixel is a step, and the next step is
+        found from the two pixels ahead. Pixels that touch only at a corner
+        are walked around separately. A canvas pixel that lies on several
+        sides takes its count from its top side, then its right, bottom and
+        left side."""
+        w, h, wide = self.w, self.h, self.w + 2
+        mask = bytearray(wide * (h + 2))         # the region with one unselected pixel around it
+        bits = self._bits()
+        for j in range(h):
+            mask[(j + 1) * wide + 1:(j + 1) * wide + 1 + w] = bits[j * w:(j + 1) * w]
+        ahead = (1, wide, -1, -wide)             # one step along a top, right, bottom and left side
+        outside = (-wide, 1, wide, -1)           # from a pixel across that side
+        walked = bytearray(4 * len(mask))
+        steps = []                               # (place in the mask, side, turns inward after it)
+        for start in range(wide + 1, len(mask) - wide - 1):
+            if not mask[start]:
+                continue
+            for side in range(4):
+                if mask[start + outside[side]] or walked[4 * start + side]:
+                    continue
+                p, d = start, side
+                while not walked[4 * p + d]:
+                    walked[4 * p + d] = 1
+                    a = p + ahead[d]
+                    if not mask[a]:              # the outline bends around this pixel's corner
+                        steps.append((p, d, False))
+                        d = (d + 1) & 3
+                    elif mask[a + outside[d]]:   # an inward corner
+                        steps.append((p, d, True))
+                        p, d = a + outside[d], (d - 1) & 3
+                    else:
+                        steps.append((p, d, False))
+                        p = a
+        x0, y0, x1, y1 = self.x, self.y, self.x + w, self.y + h
+        if within is not None:
+            wx, wy, ww, wh = within
+            x0, y0, x1, y1 = max(x0, wx), max(y0, wy), min(x1, wx + ww), min(y1, wy + wh)
+        last = k - 1
+        cells = {}                               # canvas pixel: (side, n); a lower side wins
+        for e, (p, d, inward) in enumerate(steps):
+            sx, sy = self.x + p % wide - 1, self.y + p // wide - 1
+            bx, by, n = (sx - ox) * k, (sy - oy) * k, e * k
+            if x0 <= sx < x1 and y0 <= sy < y1:
+                if d == 0:
+                    run = [(bx + t, by) for t in range(k)]
+                elif d == 1:
+                    run = [(bx + last, by + t) for t in range(k)]
+                elif d == 2:
+                    run = [(bx + last - t, by + last) for t in range(k)]
+                else:
+                    run = [(bx, by + last - t) for t in range(k)]
+                for t, at in enumerate(run):
+                    had = cells.get(at)
+                    if had is None or d < had[0]:
+                        cells[at] = (d, n + t)
+            if inward and k > 1:                 # the canvas pixel in the corner itself (`edge`)
+                ax, ay = ((1, 0), (0, 1), (-1, 0), (0, -1))[d]
+                if x0 <= sx + ax < x1 and y0 <= sy + ay < y1:    # it lies in the next slide pixel
+                    corner = ((bx + k, by), (bx + last, by + k), (bx - 1, by + last), (bx, by - 1))[d]
+                    cells.setdefault(corner, (4, n + k))
+        return [(px, py, n) for (px, py), (_side, n) in cells.items()]
+
 
 class Gather:
     """Colors gathered from a picture by a by-color click or drag (Select

@@ -1,5 +1,6 @@
 """Ants as noise (the default) and as marching ants (`--marching-ants`),
-and the hover strobe on the object a click would select: specification, section 5.4."""
+the marching outline of selected pixels, and the hover strobe on the object
+a click would select: specification, section 5.4."""
 
 import sys
 from collections import Counter
@@ -41,6 +42,10 @@ def test_the_noise_is_white_black_or_see_through_a_quarter_a_quarter_and_a_half(
     n = sum(counts.values())
     assert abs(counts[0] / n - 0.25) < 0.02 and abs(counts[1] / n - 0.25) < 0.02
     assert abs(counts[2] / n - 0.5) < 0.02
+    # The marching outline's pattern has exactly that mix, and any 7 pixels in a row hold both inks.
+    pattern = [marks.march_at(n) for n in range(-2000, 2000)]
+    assert [pattern.count(t) for t in (0, 1, 2)] == [1000, 1000, 2000]
+    assert all({0, 1} <= set(pattern[i:i + 7]) for i in range(len(pattern) - 6))
 
 
 def test_a_selections_noise_is_tossed_again_every_100_ms_and_the_same_on_every_repaint_between():
@@ -52,6 +57,19 @@ def test_a_selections_noise_is_tossed_again_every_100_ms_and_the_same_on_every_r
     d.move(201, 170)
     assert top(d.app.frame(), box) == one                          # a repaint for the pointer too
     assert top(d.at(1100).app.frame(), box) != one                 # the next step: tossed again
+    # Selected pixels march: the pattern moves one pixel along the outline at each step. It replaces
+    # the picture's twinkling outline on the same pixels, and is never blended over it.
+    d = two_pictures("q").key("Ctrl+a").at(1000).move(200, 170)    # all of A, which is (40, 40, 8, 8), red
+    red, box, step = (255, 0, 0), (40, 40, 8, 8), marks.ants_phase(1000)
+    marching = lambda places, step: [noise_over(red, marks.march_at(n - step)) for n in places]
+    assert top(d.app.frame(), box) == marching(range(8), step)
+    assert top(d.at(1190).app.frame(), box) == marching(range(8), step + 1)
+    d.key("Esc").drag((40, 40), (43, 43)).at(1200).move(200, 170)  # a rectangle on two of the picture's walls
+    f, step = d.app.frame(), marks.ants_phase(1200)
+    assert top(f, (40, 40, 4, 4)) == marching(range(4), step)
+    assert top(f, (44, 40, 4, 8)) == noise(d, (44, 40, 4, 8), step)                  # the rest of the wall twinkles
+    d.key("p").at(1300).move(200, 170)                             # the Pencil keeps the selection and its outline
+    assert top(d.app.frame(), (40, 40, 4, 4)) == marching(range(4), marks.ants_phase(1300))
 
 
 def test_the_noise_leaves_half_the_ants_pixels_as_they_were():
@@ -91,6 +109,10 @@ def test_a_pixel_an_outline_passes_twice_is_blended_once():
         c = Surface(40, 30, color)
         marks.path_ants(c, [(5, 5), (30, 20), (30, 5), (5, 20)], step)       # a figure of eight
         assert {c.get(x, y) for x in range(40) for y in range(30)} <= kinds
+        for below in (None, Surface(40, 30, color)):                         # the marching outline of a lasso
+            c = Surface(40, 30, color)
+            marks.march_path(c, [(5, 5), (30, 20), (30, 5), (5, 20)], step, below)
+            assert {c.get(x, y) for x in range(40) for y in range(30)} <= kinds
 
 
 # -- the hover strobe on the object a click would select ----------------------------------------
@@ -161,6 +183,14 @@ def test_the_outline_pixels_of_a_box_each_once_and_only_what_shows():
     assert len(marks.outline_pixels((-5, 10, 400, 20), (0, 0, 320, 180))) == 2 * 320
     assert sorted(marks.outline_pixels((300, 170, 40, 40), (0, 0, 320, 180))) == sorted(   # partly off the canvas
         [(x, 170) for x in range(300, 320)] + [(300, y) for y in range(171, 180)])
+    # The marching outline lies on the same pixels, counted clockwise from the top-left corner.
+    canvas = (0, 0, 320, 180)
+    assert sorted(marks.box_cells((10, 20, 4, 3), canvas), key=lambda cell: cell[2]) == [
+        (10, 20, 0), (11, 20, 1), (12, 20, 2), (13, 20, 3), (13, 21, 4),
+        (13, 22, 5), (12, 22, 6), (11, 22, 7), (10, 22, 8), (10, 21, 9)]
+    for box in ((10, 20, 4, 2), (10, 20, 4, 1), (10, 20, 1, 3), (10, 20, 0, 3), (-500, -500, 5000, 5000),
+                (-5, 10, 400, 20), (300, 170, 40, 40)):
+        assert sorted(cell[:2] for cell in marks.box_cells(box, canvas)) == sorted(marks.outline_pixels(box, canvas))
 
 
 @pytest.mark.commit
@@ -200,6 +230,8 @@ def test_marching_ants_bring_back_two_white_two_black_marching(marching_ants):
     one = top(d.app.frame(), box)
     assert set(one) == {T.WHITE, T.BLACK}                          # every pixel drawn
     assert top(d.at(2100).app.frame(), box) != one                 # marching
+    d = two_pictures("q").key("Ctrl+a").at(2000).move(200, 170)    # selected pixels have marching ants too
+    assert set(top(d.app.frame(), (40, 40, 8, 8))) == {T.WHITE, T.BLACK}
 
 
 class _Window(Headless):

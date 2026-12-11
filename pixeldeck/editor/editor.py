@@ -73,6 +73,7 @@ class Editor(Layer):
         self.tools = {cls.name: cls() for cls in TOOLS}
         self.editing: Optional[Editing] = None   # what is edited in place, if anything (editor/editing.py)
         self.under = None                # the screen before the marks were drawn on it (`draw_slide`)
+        self.before_outlines = None      # the screen before the outlines were drawn on it (`draw_slide`)
         self.asking_to_convert = False   # a photo is to be drawn in: asked whether to make it a bitmap
         self.converted = None            # the id of the photo last made a bitmap that way
         self.drawing_tool = "pencil"     # the tool that last drew in a picture: Enter goes back in with it
@@ -787,6 +788,11 @@ class Editor(Layer):
             # from the drawing under it, never from the ants, which march.
             marks.mirror_folds(c, self.view, *lines, lit=self.lit_fold())
         phase = marks.ants_phase(self.app.now)
+        # The marching outline of selected pixels replaces a twinkling outline
+        # on the same pixels (`marks.march`), so it needs the screen as it
+        # is before the outlines.
+        outlined = marks.marching() and (s.tool == "marquee" or self.drawing_clip() is not None)
+        self.before_outlines = c.copy() if outlined else None
         if self.typing is None and self.tool.editing_points(self) is None:   # a polygon gone into shows its points
             objs = s.selected()
             if len(objs) == 1:                # its walls (where they are dragged to), or a line's path

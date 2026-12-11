@@ -77,6 +77,19 @@ def test_its_ants_run_on_the_outermost_canvas_pixels_of_what_is_in():
     assert dot.edge(1, 0, 0) == [(2, 2), (4, 2)]
     assert len(Region.rect((0, 0, 1, 1)).edge(3, 0, 0)) == 8            # a 3x3 block's ring at 3x
     assert Region.of_points({(1, 0), (0, 1)}).edge(1, 1, 0) == [(-1, 1), (0, 0)]
+    # The marching outline counts the same pixels in order: clockwise, and the other way around a hole.
+    ring = Region.of_points({(i, j) for i in range(5) for j in range(5) if not (j == 2 and 1 <= i <= 3)} | {(5, 5)})
+    for k in (1, 3):
+        cells = ring.marching(k, 0, 0)
+        assert sorted(cell[:2] for cell in cells) == ring.edge(k, 0, 0)
+        n = {cell[:2]: cell[2] for cell in cells}
+        top = [n[(x, 0)] for x in range(5 * k)]
+        assert top == sorted(top) and len(set(top)) == len(top)                 # left to right along the top
+        above_hole = [n[(x, 2 * k - 1)] for x in range(k, 4 * k)]
+        leftward = [a - b for a, b in zip(above_hole, above_hole[1:])]
+        assert leftward.count(1) >= len(leftward) - 1                           # right to left, but for where
+                                                                                # the count starts over
+        assert sorted(ring.marching(k, 2, 1)) == sorted((x - 2 * k, y - k, m) for x, y, m in cells)   # scrolled
 
 
 def test_zoomed_in_its_ants_are_worked_out_only_for_what_the_view_shows():
@@ -87,6 +100,7 @@ def test_zoomed_in_its_ants_are_worked_out_only_for_what_the_view_shows():
     shown = board.edge(4, 5, 5, view)
     on = [p for p in board.edge(4, 5, 5) if 0 <= p[0] < 40 and 0 <= p[1] < 40]
     assert shown == on
+    assert sorted(cell[:2] for cell in board.marching(4, 5, 5, view)) == shown  # the marching outline too
 
 
 def test_combining_and_trimming_keep_every_pixel():

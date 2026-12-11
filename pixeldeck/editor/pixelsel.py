@@ -42,7 +42,7 @@ from ..doc.objects.base import PIXELS
 from ..edit import folds
 from ..pixels.region import Gather, Region, Selected
 from ..pixels.rotate import mirrored, quarter_rotated
-from ..pixels.surface import CLEAR, Image
+from ..pixels.surface import CLEAR, H, W, Image
 from . import marks
 
 def own_pixels(pic) -> Tuple[Image, int, int]:
@@ -152,6 +152,7 @@ class PixelSelection:
         self.lifted: Optional[Lifted] = None
         self.colors = 0           # how many colors are seen in the region, when by color chose it
         self._edge = (None, None)  # (key, canvas pixels) of the ants last drawn round an irregular region
+        self._marching: dict = {}  # key: the canvas pixels of the marching outline last drawn around an irregular region
 
     @property
     def region(self) -> Optional[Region]:
@@ -555,10 +556,15 @@ class PixelSelection:
         return self.mirror().region(region)
 
     def ants(self, c, region: Region, phase: int) -> None:
-        """The ants round `region`; those of a shape other than a rectangle
-        are worked out once for each region and view, and only for the part
-        of it the view shows."""
+        """The outline of `region`, a region of selected pixels: the marching
+        outline (`marching`), or marching ants with `--marching-ants`. The
+        ants of a shape other than a rectangle are worked out once for each
+        region and view, and only for the part of the region that the view
+        shows."""
         v = self.ed.view
+        if marks.marching():             # selected pixels show the marching outline, not the twinkling outline
+            marks.march(c, self.marching(region), phase, self.ed.before_outlines)
+            return
         if region.is_rect:
             marks.region_ants(c, region, v, phase)
             return
@@ -566,3 +572,20 @@ class PixelSelection:
         if self._edge[0] != key:
             self._edge = (key, region.edge(v.k, v.ox, v.oy, (v.ox, v.oy) + v.shown()))
         marks.region_ants(c, region, v, phase, self._edge[1])
+
+    def marching(self, region: Region) -> list:
+        """The canvas pixels of the outline of `region`, in order along the
+        outline, for the marching outline (`marks.march`). The pixels of a
+        shape other than a rectangle are worked out once for each region and
+        view, for the two regions drawn last: while a shape is added or
+        removed, the previous selection keeps its outline next to the shape."""
+        v = self.ed.view
+        if region.is_rect:
+            return marks.box_cells(v.box(region.box), (0, 0, W, H))
+        key = (region, v.k, v.ox, v.oy)
+        cells = self._marching.get(key)
+        if cells is None:
+            if len(self._marching) >= 2:
+                del self._marching[next(iter(self._marching))]
+            cells = self._marching[key] = region.marching(v.k, v.ox, v.oy, (v.ox, v.oy) + v.shown())
+        return cells

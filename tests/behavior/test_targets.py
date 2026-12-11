@@ -143,6 +143,17 @@ def test_a_boxs_walls_grab_on_the_twinkling_outline_alone():
                 target = set(marks.outline_pixels(outline.box, (0, 0, W, H)))
             target = {(x, y) for x, y in target if on_canvas(ed, x, y)}
             assert_grabs_exactly(ed, target, lambda kind: kind.startswith(("wall_", "corner_")), r=2)
+        # The Select pixels rectangle grabs on its marching outline alone.
+        d = opened(Bitmap.from_image(Image(60, 40, b"\xff\x00\x00\xff" * 2400), 100, 60, 7))
+        d.session.select({7})
+        zoomed(d, k, (110, 70))
+        ed = d.app.editor
+        d.key("q").drag(ed.view.pt(110, 70), ed.view.pt(121, 79))
+        cells = marks.box_cells(ed.view.box(ed.marquee()), (0, 0, W, H))
+        target = set(drawn(lambda c: marks.march(c, cells, 0, Surface(color=(128, 128, 128)))))
+        assert target == {cell[:2] for cell in cells}                  # where the marching outline is drawn
+        target = {(x, y) for x, y in target if on_canvas(ed, x, y)}
+        assert_grabs_exactly(ed, target, lambda kind: kind.startswith(("wall_", "corner_")), r=2)
 
 
 def test_a_mirror_line_grabs_on_its_own_pixels_on_the_twinkling_outline_alone():

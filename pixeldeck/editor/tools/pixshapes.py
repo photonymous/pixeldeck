@@ -129,7 +129,7 @@ class RectShape(Shape):
     def shape_ants(self, ed, c, phase):
         v = ed.view
         for tw in ed.pixels.mirror().twins():
-            marks.ants(c, v.box(from_corners(tw(*self.anchor), tw(*self.last))), phase)
+            marks.march_box(c, v.box(from_corners(tw(*self.anchor), tw(*self.last))), phase, ed.before_outlines)
 
     def tag(self, ed, c):
         """The size of the rectangle drawn."""
@@ -159,7 +159,7 @@ class Lasso(Shape):
     def shape_ants(self, ed, c, phase):
         v = ed.view
         for tw in ed.pixels.mirror().twins():
-            marks.path_ants(c, [v.pt(*tw(*p)) for p in self.path], phase)
+            marks.march_path(c, [v.pt(*tw(*p)) for p in self.path], phase, ed.before_outlines)
 
 
 class Brush(Shape):
