@@ -8,6 +8,8 @@ messages have the details.
 - Selected pixels have a marching outline. Its pattern moves along the
   outline, so a selection is clear even when the entire picture is
   selected.
+- The new Help > Examples submenu opens the sample decks: Tutorial and
+  Showcase.
 
 ## 0.7.0 (December 10, 2026)
 

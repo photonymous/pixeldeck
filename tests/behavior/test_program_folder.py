@@ -12,7 +12,7 @@ from pixeldeck.editor.dialogs.files import FileDialog
 from pixeldeck.editor.dialogs.message import MessageBox
 from pixeldeck.editor.files import PROGRAM_FOLDER
 from pixeldeck.platform import base
-from pixeldeck.platform.base import DiskFiles
+from pixeldeck.platform.base import SAMPLE_DECKS, DiskFiles
 
 PROGRAM = HOME + "/.local/share/pixeldeck"
 SAMPLES = PROGRAM + "/app/decks"
@@ -134,18 +134,26 @@ def laid_out(tmp_path, monkeypatch, record: bool = True) -> str:
 
 def test_the_program_folder_is_the_folder_that_holds_the_install_record_and_app(tmp_path, monkeypatch):
     root = laid_out(tmp_path, monkeypatch)
+    for name in reversed(SAMPLE_DECKS):
+        (tmp_path / "share" / "pixeldeck" / "app" / "decks" / name).write_bytes(sample_bytes())
     fs = DiskFiles(str(tmp_path / "config"))
     assert fs.program_folder() == os.path.realpath(root).replace("\\", "/")
+    assert fs.sample_decks() == [root + "/app/decks/" + n for n in SAMPLE_DECKS]      # in the order of Help > Examples
     assert fs.in_program_folder(root + "/app/decks/tutorial.pdeck")
     assert fs.in_program_folder(root + "/talk.pdeck") and fs.in_program_folder(root)
     assert not fs.in_program_folder(str(tmp_path / "talk.pdeck").replace("\\", "/"))
     assert not fs.in_program_folder(root + "2/talk.pdeck")
 
 
-def test_a_copy_with_no_install_record_has_no_program_folder(tmp_path, monkeypatch):
+def test_a_copy_with_no_install_record_has_no_program_folder_and_a_git_checkout_has_its_sample_decks_in_docs(
+        tmp_path, monkeypatch):
     root = laid_out(tmp_path, monkeypatch, record=False)
     fs = DiskFiles(str(tmp_path / "config"))
     assert fs.program_folder() is None and not fs.in_program_folder(root + "/app/decks/tutorial.pdeck")
+    assert fs.sample_decks() == []                                    # an empty decks/ and no docs/, as in a pip install
+    (tmp_path / "share" / "pixeldeck" / "app" / "docs").mkdir()
+    (tmp_path / "share" / "pixeldeck" / "app" / "docs" / SAMPLE_DECKS[0]).write_bytes(sample_bytes())
+    assert DiskFiles(str(tmp_path / "config")).sample_decks() == [root + "/app/docs/" + SAMPLE_DECKS[0]]
 
 
 def test_a_link_into_the_program_folder_counts_as_inside_the_program_folder(tmp_path, monkeypatch):

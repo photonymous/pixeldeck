@@ -39,6 +39,7 @@ class Headless(Platform):
         self.backdrop = (0, 0, 0)                     # the color of the bars beside the picture
         self.errors: List[str] = []                   # what log_error was given
         self.program: Optional[str] = None            # the installed program's folder, when a script sets it
+        self.samples: List[str] = []                  # the sample decks, when a script sets them
         self.head_reads: List[str] = []               # the files read_head read the start of
 
     def _add_parents(self, path: str) -> None:
@@ -92,6 +93,9 @@ class Headless(Platform):
 
     def program_folder(self) -> Optional[str]:
         return self.program
+
+    def sample_decks(self) -> List[str]:
+        return [p for p in self.samples if p in self.files]
 
     def same_name(self, a: str, b: str) -> bool:
         return a.lower() == b.lower() if self.drives else a == b

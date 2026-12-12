@@ -24,6 +24,11 @@ PACKAGE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the 
 RESERVED = {"con", "prn", "aux", "nul", *(f"com{n}" for n in range(1, 10)), *(f"lpt{n}" for n in range(1, 10))}
 ERROR_LOG = "pixeldeck-error.log"       # in the config folder
 ERROR_LOG_MAX = 1_000_000               # bytes
+# The sample decks, in the order of Help > Examples. The release puts the
+# sample decks in `decks/`, next to this package (devtools/release.py,
+# DECKS). In a git checkout, the sample decks are in `docs/`.
+SAMPLE_DECKS = ("tutorial.pdeck", "showcase.pdeck")
+SAMPLE_FOLDERS = ("decks", "docs")
 
 
 def windows_name_ok(name: str) -> bool:
@@ -158,6 +163,12 @@ class Platform:
         folder = self.program_folder()
         return bool(folder) and within(path, folder, self.same_name)
 
+    def sample_decks(self) -> List[str]:
+        """The paths of the sample decks that Help > Examples opens, in the
+        order of `SAMPLE_DECKS`. A sample deck that is missing is left out.
+        A pip install has no sample decks."""
+        return []
+
     def same_name(self, a: str, b: str) -> bool:
         """Do these two names refer to the same file? On Windows, names
         that differ only in capitalization are the same name."""
@@ -206,6 +217,7 @@ class DiskFiles:
         self.config_dir = config_dir or config_folder(self.on_windows)
         self._start = os.getcwd().replace("\\", "/")
         self._program: Optional[str] = None      # the program folder after the first lookup, or "" if there is none
+        self._samples: Optional[List[str]] = None   # the sample decks after the first lookup
 
     def log_error(self, text: str) -> str:
         """Appended to the error log in the config folder, with the time and
@@ -242,6 +254,22 @@ class DiskFiles:
             installed = os.path.basename(app) == "app" and os.path.isfile(os.path.join(root, "install.json"))
             self._program = os.path.realpath(root).replace("\\", "/") if installed else ""
         return self._program or None
+
+    def sample_decks(self) -> List[str]:
+        """The sample decks are in `decks/` next to this package, both in an
+        install and in an unpacked release. In a git checkout, they are in
+        `docs/`. The first of these folders that holds a sample deck is
+        used. The sample decks are looked up once and then remembered."""
+        if self._samples is None:
+            self._samples = []
+            top = os.path.dirname(PACKAGE)
+            for folder in SAMPLE_FOLDERS:
+                found = [os.path.join(top, folder, n) for n in SAMPLE_DECKS]
+                found = [p.replace("\\", "/") for p in found if os.path.isfile(p)]
+                if found:
+                    self._samples = found
+                    break
+        return list(self._samples)
 
     def in_program_folder(self, path: str) -> bool:
         """The answer uses the file's real path, so a link that points

@@ -17,6 +17,7 @@ from __future__ import annotations
 import posixpath
 from typing import List, Optional
 
+from ..doc import pdeck
 from ..doc.deck import TRANSITIONS
 from ..pixels.events import MouseDown, MouseMove
 from ..pixels.geom import clamp
@@ -60,7 +61,7 @@ BAR = {
               "slide.next", "slide.previous", "slide.list", SEP, "slide.present", "slide.present_here"],
     "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_qr", "draw.tip", "draw.mirror", "draw.tiled",
                                                   SEP, "draw.colors", "draw.swap"],
-    "Help": ["help.explain", "help.search", "help.keys", SEP, "file.about"],
+    "Help": ["help.explain", "help.search", "help.keys", "help.examples", SEP, "file.about"],
 }
 
 # What can be done to an object: what any object can have done to it, then
@@ -229,6 +230,8 @@ def bar_items(ed, names) -> List[Optional[Item]]:
 def submenu(ed, name: str) -> List[Optional[Item]]:
     if name == "recent":
         return recent_items(ed)
+    if name == "examples":
+        return example_items(ed)
     return bar_items(ed, SUBMENUS[name])
 
 
@@ -263,6 +266,17 @@ def recent_items(ed) -> List[Optional[Item]]:
                         help="file.recent", name="file.recent"))
     if out:
         out += [None, Item("Clear &recent", run=ed.app.platform.clear_recent, help="file.clear_recent")]
+    return out
+
+
+def example_items(ed) -> List[Optional[Item]]:
+    """One entry for each sample deck, named after its file: tutorial.pdeck
+    is Tutorial, with the hot letter T."""
+    out = []
+    for path in ed.app.platform.sample_decks():
+        stem = posixpath.basename(path)[:-len(pdeck.EXTENSION)]
+        out.append(Item("&" + stem.capitalize(), run=lambda p=path: ed.files.open_path(p),
+                        help="help.examples", name="help.examples"))
     return out
 
 

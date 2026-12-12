@@ -56,6 +56,14 @@ def recent_driver(**kw) -> Driver:
     return Driver(recent=F.RECENT_PATHS, **kw)
 
 
+def examples_driver() -> Driver:
+    """The installed program, with its sample decks in place."""
+    folder = HOME + "/.local/share/pixeldeck/app/decks/"
+    d = Driver(files={folder + "tutorial.pdeck": sample_bytes(), folder + "showcase.pdeck": sample_bytes()})
+    d.platform.samples = [folder + "tutorial.pdeck", folder + "showcase.pdeck"]
+    return d
+
+
 def with_files(damaged: str = "", export: bool = False) -> Driver:
     return F.driver(damaged, export, recent=F.RECENT_PATHS)
 
@@ -127,7 +135,13 @@ def _():
 @golden("menu_help")
 def _():
     # The Help menu: Explain shows ?, the key of the help pointer.
-    return Driver().open_sample(0, modified=True).key("Alt+h").point_at("Explain")
+    return examples_driver().open_sample(0, modified=True).key("Alt+h").point_at("Explain")
+
+
+@golden("menu_help_examples")
+def _():
+    d = examples_driver().open_sample(0, modified=True)
+    return d.key("Alt+h").open_at("Examples").point_at("Tutorial")
 
 
 @golden("menu_file_recent")

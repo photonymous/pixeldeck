@@ -90,6 +90,11 @@ Opens the help search. Type a word, and then choose a topic from the list. In a 
 also: shortcut list, keys page
 Shows every keyboard shortcut, grouped by context.
 
+== help.examples
+also: sample decks, tutorial, showcase, demo
+gray: This copy of Pixel Deck has no sample decks. The installer installs sample decks with Pixel Deck.
+Lists the sample decks that come with Pixel Deck. Tutorial explains what Pixel Deck is for and shows every part of the program. Showcase is a tour of many key features in action. Click a deck or press its highlighted letter to open it. In an installed copy of Pixel Deck, a sample deck is a template: Save opens Save as, so the sample deck stays unchanged.
+
 == file.title_menu
 Opens the title menu, which shows main deck actions, common keyboard shortcuts, and tool keys.
 

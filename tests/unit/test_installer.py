@@ -16,6 +16,7 @@ import zipfile
 import pytest
 
 from pixeldeck import __version__, installer as I
+from pixeldeck.platform.base import SAMPLE_DECKS
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REAL_INSTALLER = os.path.join(REPO, "pixeldeck", "installer.py")
@@ -961,7 +962,8 @@ def test_install_sh_installs_a_real_release_and_pixeldeck_uninstall_removes_it(h
     for name in ("pixeldeck.zip", "VERSION", "SHA256SUMS", "install.sh", "install.ps1", "install.cmd"):
         assert os.path.isfile(os.path.join(out, name))
     names = zipfile.ZipFile(os.path.join(out, "pixeldeck.zip")).namelist()
-    assert "pixeldeck/installer.py" in names and "decks/showcase.pdeck" in names and "LICENSE" in names
+    assert "pixeldeck/installer.py" in names and "LICENSE" in names
+    assert all("decks/" + n in names for n in SAMPLE_DECKS)            # the decks that Help > Examples opens
     assert not any("__pycache__" in n or n.startswith("tests/") for n in names)
     before = tree(home)
     env = dict(os.environ, PIXELDECK_SOURCE=out, PIXELDECK_ANSWER="no", PIXELDECK_PYTHON=sys.executable)

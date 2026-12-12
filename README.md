@@ -140,7 +140,8 @@ Deck in a location where your OS can find it, and tells you where:
 To open a deck, double-click a `.pdeck` file, or run `pixeldeck deck.pdeck`
 from a terminal. Two sample decks are included: `tutorial.pdeck` explains
 what Pixel Deck is for and shows every part of the program, and
-`showcase.pdeck` is a tour of many key features in action.
+`showcase.pdeck` is a tour of many key features in action. To open a
+sample deck from inside Pixel Deck, choose Help > Examples.
 
 **Getting updates:** On Linux and on Windows, you can update Pixel Deck
 in any of three ways:

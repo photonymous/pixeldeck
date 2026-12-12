@@ -4439,18 +4439,28 @@ selected objects moves just above the new bitmap, as it does for a group.
 For a group, the menu offers whatever
 its members' styles offer.
 
-**Help** (`menu_help`)
+**Help** (`menu_help`, `menu_help_examples`)
 
 | Entry | Shortcut |
 |---|---|
 | **E**xplain | `?` |
 | **S**earch help | |
 | **K**eyboard shortcuts | |
+| E**x**amples ▸ | **T**utorial, **S**howcase |
 | A**b**out Pixel Deck... | The version, the license, Check for updates (`about`, section 11.5) |
 
 Explain turns the pointer into the help pointer (section 14). Search help
 opens the help search. In a box of help, `/` also opens the help search.
 Keyboard shortcuts opens the keys page.
+
+Examples lists the sample decks, and each entry opens its sample deck.
+An entry is named after the sample deck's file: `tutorial.pdeck` is
+Tutorial, with the hot letter `T`. The release puts the sample decks in
+`decks/`, next to the `pixeldeck` package (section 11.6). In a git
+checkout, the sample decks are in `docs/`. A sample deck that is missing
+is left out of the submenu. A copy of Pixel Deck with no sample decks,
+such as a pip install, shows Examples gray. A sample deck in the installed
+program's folder is a template (section 11.5).
 
 **Unsaved mark** (`menu_unsaved`)
 
@@ -4949,8 +4959,9 @@ installer skips that file. The install finishes, the summary lists the
 skipped file, and only the feature that the file provides is missing.
 
 **The sample decks are templates.** They are in `app/decks/`, which an
-update replaces and an uninstall removes. Pixel Deck never saves a file
-in the program's folder (section 11.5), so nothing a user saves is in the
+update replaces and an uninstall removes. Help > Examples opens the
+sample decks (section 11.2). Pixel Deck never saves a file in the
+program's folder (section 11.5), so nothing a user saves is in the
 folder that is replaced.
 
 The launcher (`~/.local/bin/pixeldeck`, `bin\pixeldeck.cmd`) checks that

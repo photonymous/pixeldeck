@@ -37,6 +37,9 @@ action("file.about", "A&bout Pixel Deck...", run=lambda ed: ed.files.about_dialo
 action("help.explain", "&Explain", "?", bind=False, run=lambda ed: ed.help.key(), while_sketching=True)
 action("help.search", "&Search help", run=lambda ed: ed.help.search(), while_sketching=True)
 action("help.keys", "&Keyboard shortcuts", run=lambda ed: ed.help.keys_page(), while_sketching=True)
+# The sample decks: gray in a copy of Pixel Deck that has none, such as a pip install.
+action("help.examples", "E&xamples", sub="examples", applies=lambda ed: bool(ed.app.platform.sample_decks()),
+       run=lambda ed: None)
 action("file.title_menu", "&Title menu", "Esc", bind=False, run=lambda ed: ed.app.open_title_menu())
 action("file.quit", "&Quit", "Ctrl+Q", run=lambda ed: ed.files.quit())
 

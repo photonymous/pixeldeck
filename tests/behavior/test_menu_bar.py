@@ -8,7 +8,7 @@ from pixeldeck.editor.menus import heading_name
 from pixeldeck.pixels.surface import W
 from pixeldeck.ui.menu import cell_boxes
 
-from devtools.driver import Driver
+from devtools.driver import HOME, Driver, sample_bytes
 
 pytestmark = pytest.mark.commit
 
@@ -30,7 +30,7 @@ def test_the_bar_has_seven_menus_with_the_moved_entries_and_help_is_one_item_wit
     assert menus.BAR_NAMES == ["File", "Edit", "View", "Slide", "Tools", "Object", "Help"]
     assert menus.BAR["View"] == ["view.zoom_in", "view.zoom_out", "view.actual", "view.pan", None,
                                  "slide.preview", "file.fullscreen", "draw.crosshairs", None, "file.title_menu"]
-    assert menus.BAR["Help"] == ["help.explain", "help.search", "help.keys", None, "file.about"]
+    assert menus.BAR["Help"] == ["help.explain", "help.search", "help.keys", "help.examples", None, "file.about"]
     for name in ("file.fullscreen", "file.about", "file.title_menu"):
         assert name not in menus.BAR["File"]
     assert "slide.preview" not in menus.BAR["Slide"] and "draw.crosshairs" not in menus.BAR["Tools"]
@@ -147,7 +147,7 @@ def test_each_arrow_is_clicked_on_its_own_cell_alone_and_a_click_on_it_moves_the
 
 
 # -- the Help menu ------------------------------------------------------------------------
-def test_the_help_menus_entries_open_the_help_pointer_search_and_the_shortcuts():
+def test_the_help_menus_entries_open_the_help_pointer_search_the_shortcuts_and_the_examples():
     d = Driver().open_sample(0).key("Alt+h", "e")
     assert d.top_name == "HelpPointer"
     d = Driver().open_sample(0).key("Alt+h", "s")
@@ -156,3 +156,17 @@ def test_the_help_menus_entries_open_the_help_pointer_search_and_the_shortcuts()
     assert d.top_name == "HelpBox" and d.top.title == "KEYBOARD SHORTCUTS"
     d = Driver().open_sample(0).key("Alt+h", "b")
     assert d.top_name == "AboutBox"
+
+    # Examples lists each sample deck under its own letter, and the letter opens that sample deck.
+    # A missing sample deck is left out, and with no sample decks Examples is gray.
+    folder = HOME + "/.local/share/pixeldeck/app/decks/"
+    tutorial, showcase = folder + "tutorial.pdeck", folder + "showcase.pdeck"
+    d = Driver(files={tutorial: sample_bytes(), showcase: sample_bytes()})
+    d.platform.samples = [tutorial, showcase]
+    assert [i.text for i in menus.example_items(d.app.editor)] == ["&Tutorial", "&Showcase"]
+    d.key("Alt+h", "x", "s")
+    assert d.session.path == showcase and not d.session.modified
+    del d.platform.files[tutorial]
+    assert [i.text for i in menus.example_items(d.app.editor)] == ["&Showcase"]
+    level = Driver().key("Alt+h").opened().levels[0]
+    assert level.items[menus.BAR["Help"].index("help.examples")].disabled
