@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.8.0 (December 12, 2026)
 
 - Selected pixels have a marching outline. Its pattern moves along the
   outline, so a selection is clear even when the entire picture is
