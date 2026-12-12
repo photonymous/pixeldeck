@@ -205,6 +205,30 @@ def test_slash_in_the_50_percent_view_opens_the_bar_and_stays_in_that_view():
     assert d.app.editor.view.half
 
 
+def test_in_the_50_percent_view_a_command_that_is_not_for_that_view_returns_to_1x_and_runs_there():
+    d = with_picture()
+    d.key("q").drag((41, 41), (43, 43)).key("Ctrl+-")              # 9 of the 64 pixels selected, then the 50% view
+    d.key("/").type("invert")
+    c = bar(d).chosen()
+    assert c.action == "pixels.invert" and not c.gray              # listed as it is at 1x
+    d.key("Enter")
+    ed = d.app.editor
+    assert not ed.view.half and d.session.tool == "marquee"
+    assert len(list(ed.marquee_region().points())) == 64 - 9
+    d.key("Ctrl+-", "/").type("select all").key("Enter")           # a command for the 50% view runs there
+    assert ed.view.half and d.top_name == "Editor"
+
+
+def test_slash_while_a_tapped_alt_keeps_the_menu_bar_visible_hides_the_bar_and_opens_the_command_bar():
+    d = Driver().open_sample(1).key("Alt")
+    assert d.app.bar.visible
+    d.key("/")
+    bar(d)
+    assert not d.app.bar.visible
+    d.key("Esc")
+    assert d.top_name == "Editor" and not d.app.overlay
+
+
 def test_frame_time_has_no_key():
     assert ACTIONS["frame.time"].shortcut == ""
     d = slime_edited().key("Alt+o", "i", "e")

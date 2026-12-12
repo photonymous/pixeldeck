@@ -119,10 +119,10 @@ bottom.
     (`F` is File, so `F`, `S`, `T` and `O` open File, Slide, Tools and
     Object instead of performing their usual shortcuts); `←` and `→` move
     the highlight; `↓` or `Enter` opens the highlighted menu;
-  - any other regular shortcut of the program (a menu entry's key, a
-    tool's key, `?`, `Space`, the pencil's `+` and `-`; `R`, `Delete`,
-    `Ctrl`+`Z`) hides the bar and then performs its usual action, whatever
-    is selected;
+  - any other regular shortcut of the program hides the bar and then
+    performs its usual action, whatever is selected. These shortcuts are
+    a menu entry's key, a tool's key, `?`, `/`, `Space`, and the pencil's
+    `+` and `-`. `R`, `Delete` and `Ctrl`+`Z` are examples;
   - any other key is treated as an accident: it does nothing, and the bar
     stays visible (this also applies while you are typing in a text
     object; typing continues once the bar is hidden);
@@ -190,7 +190,9 @@ bottom.
   once. When the window loses keyboard focus, the release of `Space`
   will not arrive, so the preview ends at that moment. View > Previe**w**
   shows the preview until you press `Esc`. In that preview, `Space`
-  advances, as it does in present mode. There is no keyboard key for a
+  advances, as it does in present mode. A click on the window's close
+  button ends the preview first. The question about unsaved changes then
+  shows over the editor. There is no keyboard key for a
   GIF's Play: the preview shows the GIF playing along with the rest of
   the slide, and the `▶` button in the frame bar plays the GIF by itself.
 
@@ -5408,7 +5410,9 @@ and runs the command as the command's menu entry does.
 - Opening the command bar ends nothing. The text being typed, the drawing
   in a picture, a GIF's frame editing, the pixels lifted by Select pixels
   and the 50% view all stay as they are. The command that the user then
-  runs follows its own rules, as it does when its menu entry runs it.
+  runs follows its own rules, as it does when its menu entry runs it. In
+  the 50% view, a command that is not for the 50% view first returns to
+  1x and runs there, as the command's key does.
 - The command bar is as wide as the screen. Its top edge is at the top of
   the screen, where the menu bar is. Unlike a box, it does not move. Its
   heading reads `/ FIND COMMAND`. The query field has keyboard focus from

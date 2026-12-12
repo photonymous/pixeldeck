@@ -4,7 +4,8 @@ being worked at, and nothing else (specification, section 12)."""
 import pytest
 
 from pixeldeck.doc.render import render_slide
-from pixeldeck.pixels.events import FocusLost, KeyUp
+from pixeldeck.editor.dialogs.message import MessageBox
+from pixeldeck.pixels.events import CloseRequested, FocusLost, KeyUp
 
 from devtools.driver import Driver
 
@@ -109,3 +110,34 @@ def test_losing_the_keys_ends_a_held_preview_and_esc_ends_it_too():
     assert not d.app.previewing
     let_go(d).key("Space")
     assert d.app.previewing
+
+
+def test_space_while_a_tapped_alt_keeps_the_menu_bar_visible_hides_the_bar_and_previews_on_the_first_press():
+    d = Driver().open_sample(4)
+    d.key("Alt")
+    assert d.app.overlay
+    d.key("Space")                                                 # the first press, with no repeat yet
+    assert not d.app.overlay and d.app.previewing == "held" and d.frame() == presented(d)
+    d.key("Space")                                                 # the held key repeats
+    assert d.app.previewing == "held"
+    let_go(d)
+    assert not d.app.previewing and not d.app.overlay
+    d = Driver().open_sample(3)
+    x, y = d.pixel_of("wide")
+    d.at(1000).click(x, y).at(1100).click(x, y).at(1200)           # typing in a text object: Space types
+    assert " " not in d.app.editor.typing.obj.text
+    d.key("Alt", "Space")
+    assert not d.app.overlay and not d.app.previewing and " " in d.app.editor.typing.obj.text
+
+
+def test_the_windows_close_button_ends_the_preview_so_that_the_unsaved_changes_box_shows():
+    for start in (lambda d: d.key("Alt+v", "w"), lambda d: d.key("Space")):     # View > Preview, and Space held
+        d = Driver().open_sample(4, modified=True)
+        start(d)
+        assert d.app.previewing
+        d.app.handle(CloseRequested())
+        box = d.app.stack.top
+        assert not d.app.previewing and isinstance(box, MessageBox) and box.title == "UNSAVED CHANGES"
+        assert d.frame() != presented(d)                           # the box is drawn, over the editor
+        d.key("c")                                                 # Cancel: the box takes the key
+        assert d.top_name == "Editor" and not d.platform.quit_requested and not d.app.previewing

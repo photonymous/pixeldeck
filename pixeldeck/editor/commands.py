@@ -184,11 +184,15 @@ class FindCommand(Layer):
     def run(self) -> None:
         """Enter or a click: the bar closes, and the highlighted command
         runs, as its menu entry runs it. A gray command does not run, and
-        the bar stays open."""
+        the bar stays open. In the 50% view, a command that is not for the
+        50% view returns to 1x first and runs there, as the command's key
+        does (`HalfView.key`)."""
         c = self.chosen()
         if c is None or c.gray:
             return
         self.close()
+        if not ACTIONS[c.action].half_view:
+            self.ed.halfview.leave()
         self.ed.run(c.action)
 
     def explain(self) -> None:

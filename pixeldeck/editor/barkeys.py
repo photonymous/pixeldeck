@@ -33,9 +33,9 @@ class BarKeys:
 
     def is_shortcut(self, ev: Key) -> bool:
         """Is this key one of the program's regular shortcuts, whatever is
-        selected: a menu entry's key, a tool's, `?`, Space (the preview), or
-        the pencil's + and -?"""
-        return bool(actions_for(ev)) or (not ev.ctrl and (ev.key in ("?", "Space") or ev.char in TIP_KEYS))
+        selected: a menu entry's key, a tool's, `?`, `/` (the command bar),
+        Space (the preview), or the pencil's + and -?"""
+        return bool(actions_for(ev)) or (not ev.ctrl and (ev.key in ("?", "/", "Space") or ev.char in TIP_KEYS))
 
     def visible_key(self, ev: Key) -> bool:
         """A key while a tapped Alt keeps the menu bar visible. A menu's

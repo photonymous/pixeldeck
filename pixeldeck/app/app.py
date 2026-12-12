@@ -120,6 +120,9 @@ class App:
             self.pointer_pos = None
             return
         if isinstance(ev, CloseRequested):
+            # The preview ends first. The preview draws only the slide, so
+            # it would hide the UNSAVED CHANGES box and take the box's keys.
+            self.previewing = ""
             self.editor.files.quit()               # the same as File > Quit (`FileOps.unless_unsaved`)
             return
         bar = self.bar
@@ -171,10 +174,14 @@ class App:
             elif not self.player.handle(ev, self.now):
                 self.stop_present()
             return
-        if (isinstance(ev, Key) and ev.key == "Space" and not ev.mods and not self.key_repeat
-                and self.can_preview()):
-            self.begin_preview("held")
-            return
+        if isinstance(ev, Key) and ev.key == "Space" and not ev.mods and not self.key_repeat:
+            # A tapped Alt keeps the menu bar visible. Space hides the bar
+            # first and then previews, on this first press: a repeat of the
+            # held key never starts the preview.
+            bar.hide()
+            if self.can_preview():
+                self.begin_preview("held")
+                return
         if isinstance(ev, Key) and ev.key == "F12":
             # The screenshot takes the screen as it is, so it goes before any
             # open menu or dialog gets the key.
