@@ -23,7 +23,7 @@ from ..pixels.events import MouseDown, MouseMove
 from ..pixels.geom import clamp
 from ..pixels.surface import H, W
 from ..ui import theme as T
-from ..ui.menu import SUB_MAX_H, Cell, Item, MenuChain, MenuLevel, head_h, menu_size
+from ..ui.menu import SUB_MAX_H, Cell, Item, MenuChain, MenuLevel, menu_size
 from ..ui.widgets import hot_letter, menu_bar_layout, parse_hot
 from .actions import ACTIONS
 from .actions.registry import never
@@ -259,12 +259,19 @@ def context_submenu(ed, name: str, objs) -> List[Optional[Item]]:
     return out[:-1] if out and out[-1] is None else out
 
 
+def shown_path(ed, path: str) -> str:
+    """A deck's full path as the menus reveal it, with `~` for the home folder."""
+    return ed.app.platform.display_path(path.replace("\\", "/"))
+
+
 def recent_items(ed) -> List[Optional[Item]]:
+    """Open recent: one entry for each deck, named by its file name. A
+    highlighted entry reveals the deck's full path (ui/menu.py)."""
     out = []
     for n, path in enumerate(ed.app.platform.recent()[:len(RECENT_KEYS)]):
         name = posixpath.basename(path.replace("\\", "/"))
         out.append(Item(f"&{RECENT_KEYS[n]} {name}", run=lambda p=path: ed.files.open_path(p),
-                        help="file.recent", name="file.recent"))
+                        help="file.recent", name="file.recent", path=shown_path(ed, path)))
     if out:
         out += [None, Item("Clear &recent", run=ed.app.platform.clear_recent, help="file.clear_recent")]
     return out
@@ -330,7 +337,9 @@ class BarMenu(MenuChain):
     """A menu dropped from the menu bar, with its submenus. The menu bar is
     visible for as long as one is dropped, and `Esc` out of it leaves the
     bar visible. The File menu has the deck's filename in a heading band,
-    which has no grip and does not drag the menu."""
+    which has no grip and does not drag the menu. The highlight can land on
+    that heading band, which then reveals the deck's full path. The unsaved
+    mark's menu has the same heading band."""
 
     holds_bar = True
     top_y = T.UNDER_BAR
@@ -342,7 +351,11 @@ class BarMenu(MenuChain):
         x = min(xs[name][0], W - w - 1)
         # A menu taller than the room under the bar would scroll by the rule
         # of every menu that is (`▾ 2 more`); none is.
-        super().__init__(MenuLevel(items, x, T.UNDER_BAR, title=title, max_h=H - T.BAR_H - 2, grip=False),
+        root = MenuLevel(items, x, T.UNDER_BAR, title=title, max_h=H - T.BAR_H - 2, grip=False)
+        if title:
+            root.lands_on_heading = True
+            root.title_path = shown_path(ed, ed.session.path) if ed.session.path else ""
+        super().__init__(root,
                          sub_max_h=SUB_MAX_H,
                          on_help=ed.help.menu_item,
                          keep_clear=(lambda: clear_of(ed)) if name == "Object" else None,
@@ -400,8 +413,7 @@ class BarMenu(MenuChain):
         level = self.levels[0]
         if level.title is None:
             return super().regions()
-        x, y, w, _h = level.box()
-        return [((x, y, w, head_h(level.title, level.grip)), "region.deck_name")] + super().regions()
+        return [(level.heading_box(), "region.deck_name")] + super().regions()
 
 
 def clear_of(ed) -> list:

@@ -163,6 +163,8 @@ distort
 menu_object_transform
 picture_gif
 menu_file_long_name
+menu_file_path
+menu_file_recent_path
 menu_bar_unsaved
 menu_unsaved
 menu_view

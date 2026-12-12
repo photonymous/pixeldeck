@@ -25,6 +25,9 @@ messages have the details.
   Frames submenu still open Frame time.
 - In Search help, a name that begins with the query ranks above an
   everyday word that equals the query.
+- The File menu's heading band can be highlighted. After one second, the
+  heading band scrolls to show the deck's full path. A highlighted entry
+  in Open recent shows its full path the same way.
 
 ## 0.7.0 (December 10, 2026)
 

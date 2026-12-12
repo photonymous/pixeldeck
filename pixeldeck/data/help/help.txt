@@ -13,7 +13,7 @@ Starts a new untitled deck with one empty slide: black in Dark mode, white in Li
 Opens a deck file from the file browser. Highlighting a deck previews its first slide and shows its total slide count.
 
 == file.recent
-Lists the decks you opened or saved most recently, newest first. Click a deck or press its highlighted shortcut key to open it.
+Lists the decks you opened or saved most recently, newest first. Click a deck or press its highlighted shortcut key to open it. One second after the highlight lands on a deck, the entry scrolls to show the deck's full path.
 
 == file.clear_recent
 also: forget recent decks, empty recent list, clear history
@@ -822,7 +822,7 @@ keys: Drag:move | Arrows:move 1 px | ] [:raise/lower | Del:delete | Right-click:
 # ---------------------------------------------------------------- Parts of the screen
 == region.deck_name
 title: DECK NAME
-The heading of the File menu shows the filename of the current deck. A filename longer than 30 characters keeps its extension. An ellipsis replaces the middle of the part before the extension.
+The heading of the File menu shows the filename of the current deck. A filename longer than 30 characters keeps its extension. An ellipsis replaces the middle of the part before the extension. Highlight the heading with the arrow keys or the pointer. After one second, the heading scrolls to show the deck's full path.
 keys: Ctrl+S:save | Alt+F A:save as
 
 == region.unsaved_mark

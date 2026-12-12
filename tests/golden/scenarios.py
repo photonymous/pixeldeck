@@ -21,6 +21,8 @@ from pixeldeck.editor import marks
 from pixeldeck.editor.pickers.color import swatch_spot
 from pixeldeck.pixels import png
 from pixeldeck.pixels.surface import Image
+from pixeldeck.ui.menu import REVEAL_HOLD_MS, REVEAL_STEP_MS
+from pixeldeck.ui.widgets import text_w
 
 from devtools import files as F
 from devtools.driver import DECKS, HOME, Driver, sample_bytes, sample_deck, starting_with
@@ -93,6 +95,25 @@ def _():
     # filename: the extension kept, and … in the middle of the rest.
     d = recent_driver().open_sample(0, modified=True, path=DECKS + "/quarterly-business-review-2026-final.pdeck")
     return d.key("Alt+f").point_at("Save")
+
+
+@golden("menu_file_path")
+def _():
+    # The heading band highlighted (Down, then Up). One second later, the deck's full path
+    # moves right, one screen pixel every 30 ms, until the left end of the path shows.
+    d = recent_driver().open_sample(0, modified=True, path=DECKS + "/quarterly-business-review-2026-final.pdeck")
+    d.key("Alt+f", "Down", "Up").at(1000)
+    level = d.opened().levels[0]
+    distance = text_w(level.title_path) - text_w(level.title)
+    return d.at(1000 + REVEAL_HOLD_MS + distance * REVEAL_STEP_MS)
+
+
+@golden("menu_file_recent_path")
+def _():
+    # Entry 2 of Open recent highlighted, halfway through the motion: the key 2 stays in place,
+    # and the folders of the deck's full path show in part.
+    d = recent_driver().open_sample(0, modified=True).key("Alt+f", "r", "Down").at(1000)
+    return d.at(1000 + REVEAL_HOLD_MS + text_w("~/decks/") // 2 * REVEAL_STEP_MS)
 
 
 @golden("menu_bar_unsaved")

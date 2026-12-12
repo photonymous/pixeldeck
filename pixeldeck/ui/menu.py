@@ -27,6 +27,20 @@ Entries with a mark, and the keys:
   and the menu stays open. Shift with a target's arrow key runs that
   target and moves the highlight to it. A target is clicked on its own
   character cell alone.
+
+The File menu's heading band, which shows the deck's filename, can take the
+highlight (`lands_on_heading`). The arrow keys reach the heading band
+before the first entry, and the pointer highlights the heading band when
+the pointer hovers over it. `Enter`, `Space` and a click on the heading
+band do nothing.
+
+A highlighted heading band, or a highlighted entry of Open recent, shows a
+full path (`title_path`, `Item.path`). The text waits `REVEAL_HOLD_MS`
+after the highlight lands. Then the text moves right, one screen pixel
+every `REVEAL_STEP_MS`, until the left end of the path shows. The text
+waits again and moves back to the file name. The motion repeats while the
+highlight stays. The text stays inside the space that it has, and the menu
+does not grow wider (`reveal_offset`).
 """
 
 from __future__ import annotations
@@ -48,6 +62,10 @@ SUB_MAX_H = H - 42
 # A submenu that overlaps its parent menu keeps its left edge at least this
 # many pixels from the parent menu's left edge, so the two menus look separate.
 SUB_OFFSET = 8
+# A highlighted full path waits this long before it moves, and at each end.
+REVEAL_HOLD_MS = 1000
+# A full path that moves moves one screen pixel each step of this length.
+REVEAL_STEP_MS = 30
 
 
 class Cell(NamedTuple):
@@ -76,8 +94,11 @@ class Item:
                  sample_w: int = 0, disabled: bool = False,
                  run: Optional[Callable] = None, submenu: Optional[Callable] = None,
                  help: str = "", name: str = "", checked: Optional[Callable[[], bool]] = None,
-                 cells: Sequence[Cell] = ()):
+                 cells: Sequence[Cell] = (), path: str = ""):
         self.text, self.key, self.sub = text, key, sub
+        # The full path that a highlighted row reveals (Open recent). The
+        # row's text ends with the file name, which is the last part of `path`.
+        self.path = path
         self.cells = tuple(cells)     # a row of targets after the label (`cell_boxes`)
         self.checked = checked
         self.check = bool(checked()) if checked is not None else False
@@ -113,6 +134,70 @@ def cell_boxes(row: Tuple[int, int, int, int], item: "Item") -> List[Tuple[int, 
     x, y, _w, _h = row
     x0 = x + 10 + text_w(item.plain) + T.CHAR_W
     return [(x0 + T.CHAR_W * n, y + 1, T.CHAR_W, T.uifont().line_h) for n in range(len(item.cells))]
+
+
+def reveal_offset(t: int, distance: int) -> int:
+    """How far a full path has moved right, in screen pixels, `t`
+    milliseconds after the highlight landed. The path waits at 0, moves
+    right to `distance`, waits there and moves back to 0. Each wait lasts
+    REVEAL_HOLD_MS, and each step of one screen pixel lasts REVEAL_STEP_MS.
+    The motion repeats. A path that is no wider than the shown text never
+    moves."""
+    if distance <= 0:
+        return 0
+    move = distance * REVEAL_STEP_MS
+    p = t % (2 * (REVEAL_HOLD_MS + move))
+    if p < REVEAL_HOLD_MS:
+        return 0
+    if p < REVEAL_HOLD_MS + move:
+        return (p - REVEAL_HOLD_MS) // REVEAL_STEP_MS
+    if p < 2 * REVEAL_HOLD_MS + move:
+        return distance
+    return distance - (p - 2 * REVEAL_HOLD_MS - move) // REVEAL_STEP_MS
+
+
+def reveal_wait(t: int, distance: int) -> Optional[int]:
+    """Milliseconds from `t` until `reveal_offset` next changes, or until
+    the full path first replaces the shown text. The result is None for a
+    path that never moves."""
+    if distance <= 0:
+        return None
+    move = distance * REVEAL_STEP_MS
+    p = t % (2 * (REVEAL_HOLD_MS + move))
+    if p < REVEAL_HOLD_MS:
+        return REVEAL_HOLD_MS - p
+    if p < REVEAL_HOLD_MS + move:
+        return REVEAL_STEP_MS - (p - REVEAL_HOLD_MS) % REVEAL_STEP_MS
+    if p < 2 * REVEAL_HOLD_MS + move:
+        return 2 * REVEAL_HOLD_MS + move - p
+    return REVEAL_STEP_MS - (p - 2 * REVEAL_HOLD_MS - move) % REVEAL_STEP_MS
+
+
+def path_name(path: str) -> str:
+    """The last part of a path: the file name."""
+    return path.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def draw_reveal(c: Surface, area: Tuple[int, int, int, int], end: int, y: int,
+                shown: str, full: str, t: Optional[int], color) -> None:
+    """Text that reveals a full path. `shown` ends at `end`. From
+    REVEAL_HOLD_MS after the highlight landed (`t`), `full` is drawn in its
+    place instead, with its right end at `end` moved right by
+    `reveal_offset`. The full path is clipped to `area`, an (x0, y0, x1, y1)
+    box. While `t` is None, the highlight is elsewhere, and `shown` is drawn."""
+    font = T.uifont()
+    distance = text_w(full) - text_w(shown)
+    if t is None or t < REVEAL_HOLD_MS or distance <= 0:
+        c.text(end - text_w(shown), y, shown, font, color)
+        return
+    keep = c.clip
+    x0, y0, x1, y1 = keep
+    left, top = max(x0, area[0]), max(y0, area[1])
+    c.clip = (left, top, max(left, min(x1, area[2])), max(top, min(y1, area[3])))
+    try:
+        c.text(end - text_w(full) + reveal_offset(t, distance), y, full, font, color)
+    finally:
+        c.clip = keep
 
 
 def rows_h(items) -> int:
@@ -213,20 +298,31 @@ def menu_layout(x: int, y: int, items: Sequence[Optional[Item]], title: Optional
 
 def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
               selected: Optional[int] = None, title: Optional[str] = None, grip: bool = True,
-              cell: int = 0) -> None:
+              cell: int = 0, heading_lit: bool = False, title_path: str = "",
+              t: Optional[int] = None) -> None:
     """Draw a menu panel laid out as `layout`. A menu with a title has it
     in a heading band. A right-click menu's heading band drags the menu,
     and has `?:help` and the grip of a box's heading at its right end
     (`grip`). The File menu's heading band, the deck's filename, has
     neither. A menu that scrolls says how many entries are above and below
-    those shown. On a row of targets, the highlight is on target `cell`."""
+    those shown. On a row of targets, the highlight is on target `cell`.
+
+    The highlight is on the heading band while `heading_lit` is true. A
+    highlighted heading band reveals `title_path`, and a highlighted row
+    reveals its `path` (`draw_reveal`). `t` is the time in milliseconds
+    since the highlight landed."""
     font = T.uifont()
     x, y, w, h = layout.box
     panel(c, x, y, w, h)
     if title:
         band = head_h(title, grip)
-        c.fill_rect(x + 1, y + 1, w - 2, band - 1, T.TITLE_BG)
-        c.text(x + 5, y + 2, title, font, T.TITLE_TEXT)
+        c.fill_rect(x + 1, y + 1, w - 2, band - 1, T.SEL if heading_lit else T.TITLE_BG)
+        ink = T.SEL_TEXT if heading_lit else T.TITLE_TEXT
+        if heading_lit and title_path:
+            draw_reveal(c, (x + 5, y + 1, x + w - 5, y + band), x + 5 + text_w(title), y + 2,
+                        title, title_path, t, ink)
+        else:
+            c.text(x + 5, y + 2, title, font, ink)
         if grip:
             hints(c, x + w - HEAD_RIGHT - hints_w([HELP]), y + 2, [HELP])
             draw_grip(c, x, y, w)
@@ -263,8 +359,18 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
             color = T.SEL_TEXT if is_sel else T.TEXT
         if is_sel:
             c.fill_rect(x + 1, cy, w - 2, T.ROW_H, T.SEL)
-        mark(c, x + 2, cy + 1, item, color if item.disabled else T.HOT)
-        label(c, x + 10, cy + 1, item.text, color, color if item.disabled else T.HOT)
+        hot = color if item.disabled else T.HOT
+        mark(c, x + 2, cy + 1, item, hot)
+        name = path_name(item.path) if is_sel and item.path else ""
+        if name and item.text.endswith(name):
+            # The entry's key, such as 2, stays in place while the path moves.
+            lead = item.text[:-len(name)]
+            label(c, x + 10, cy + 1, lead, color, hot)
+            left = x + 10 + text_w(parse_hot(lead)[0])
+            draw_reveal(c, (left, cy, x + w - 5, cy + T.ROW_H), left + text_w(name), cy + 1,
+                        name, item.path, t, color)
+        else:
+            label(c, x + 10, cy + 1, item.text, color, hot)
         right = x + w - 5
         key_color = (T.SEL_GRAYED if item.disabled else T.SEL_DIM) if is_sel else T.DIM
         if item.sub:
@@ -333,7 +439,12 @@ def park_point(rows: dict, items, index: int) -> Tuple[int, int]:
 # Walking menus
 # ---------------------------------------------------------------------------
 class MenuLevel:
-    """One open menu: its items, highlight, scroll position and place."""
+    """One open menu: its items, highlight, scroll position and place.
+
+    The highlight can be on the heading band, when `lands_on_heading` is
+    set (the File menu). While `heading_lit` is true, `selected` is None,
+    so `Enter`, `Space` and `Right` do nothing on the heading band. Setting
+    `selected` moves the highlight off the heading band."""
 
     def __init__(self, items, x: int, y: int, title: Optional[str] = None,
                  max_h: Optional[int] = None, grip: bool = True):
@@ -342,10 +453,54 @@ class MenuLevel:
         self.title = title
         self.grip = grip          # its heading band has `?:help` and the grip (`draw_menu`)
         self.max_h = max_h
-        self.selected: Optional[int] = None
+        self.lands_on_heading = False
+        self.title_path = ""      # the full path that the highlighted heading band reveals
+        self.heading_lit = False
+        self.selected = None
+        # The highlight that the clock of a revealed path counts from, as
+        # (selected, heading_lit), and the time it landed (`MenuChain.tick`).
+        self.lit: Optional[Tuple[Optional[int], bool]] = None
+        self.lit_since = 0
         self.cell = 0             # the target highlighted on a row of targets, kept while the highlight is away
         self.first = 0
         self.parent_index: Optional[int] = None   # in the level above
+
+    @property
+    def selected(self) -> Optional[int]:
+        """The index of the highlighted row, or None."""
+        return self._selected
+
+    @selected.setter
+    def selected(self, n: Optional[int]) -> None:
+        self._selected = n
+        self.heading_lit = False
+
+    def light_heading(self) -> None:
+        """Put the highlight on the heading band."""
+        self.selected = None
+        self.heading_lit = True
+
+    def heading_box(self) -> Tuple[int, int, int, int]:
+        """The heading band, as drawn. The box is empty for a menu without a title."""
+        w, _h = self.size()
+        return (self.x, self.y, w, head_h(self.title, self.grip))
+
+    def reveal(self) -> Optional[Tuple[str, str]]:
+        """(the shown text, the full path) that the highlight reveals, if any."""
+        if self.heading_lit:
+            return (self.title, self.title_path) if self.title and self.title_path else None
+        n = self.selected
+        item = self.items[n] if n is not None and n < len(self.items) else None
+        if item is None or not item.path:
+            return None
+        return path_name(item.path), item.path
+
+    def clock(self, now: Optional[int]) -> Optional[int]:
+        """Milliseconds since the highlight landed. The result is None
+        before `MenuChain.tick` has seen the highlight."""
+        if now is None or self.lit != (self.selected, self.heading_lit):
+            return None
+        return now - self.lit_since
 
     def layout(self) -> MenuLayout:
         """Where its parts are, where it is now."""
@@ -396,13 +551,21 @@ class MenuLevel:
 
     def move(self, step: int, gray: bool = True) -> None:
         """Highlight the next entry up or down, gray ones too (`gray`): a
-        gray entry can be highlighted to be explained, not run."""
+        gray entry can be highlighted to be explained, not run. In a menu
+        whose highlight lands on the heading band, the heading band comes
+        before the first entry. A step up from the first entry, or down
+        from the last entry, highlights the heading band."""
         n = self.selected
         count = len(self.items)
+        from_heading = self.heading_lit
         if n is None:
             n = -1 if step > 0 else count
         for _ in range(count):
-            n = (n + step) % count
+            n += step
+            if not 0 <= n < count and self.lands_on_heading and not from_heading:
+                self.light_heading()
+                return
+            n %= count
             if self.enabled(n) or (gray and self.items[n] is not None):
                 self.selected = n
                 self.show(n)
@@ -440,8 +603,9 @@ class MenuLevel:
                 return n
         return None
 
-    def draw(self, c: Surface) -> None:
-        draw_menu(c, self.layout(), self.items, self.selected, self.title, self.grip, self.cell)
+    def draw(self, c: Surface, now: Optional[int] = None) -> None:
+        draw_menu(c, self.layout(), self.items, self.selected, self.title, self.grip, self.cell,
+                  self.heading_lit, self.title_path, self.clock(now))
 
 
 class MenuChain(Layer):
@@ -474,6 +638,7 @@ class MenuChain(Layer):
         # The menu whose highlighted entry `?` explains: the one the pointer
         # last moved in, until a key moves the highlight in the last menu.
         self.focus = 0
+        self.now: Optional[int] = None      # the time of the last `tick`
 
     @property
     def top(self) -> MenuLevel:
@@ -691,7 +856,8 @@ class MenuChain(Layer):
 
     def hover(self, x: int, y: int) -> None:
         """The pointer only highlights the row it is on, a gray one too
-        (which `?` then explains). A submenu opens when its entry is clicked
+        (which `?` then explains), and the heading band of a menu whose
+        highlight lands there. A submenu opens when its entry is clicked
         (or by the keys), never by the pointer passing over it, so it covers
         nothing it was not asked to; one that is open stays open until
         another entry is clicked."""
@@ -701,6 +867,9 @@ class MenuChain(Layer):
                 continue
             row = level.row_at(x, y)
             if row is None:
+                if level.lands_on_heading and inside(level.heading_box(), x, y):
+                    level.light_heading()
+                    self.focus = n
                 return
             level.selected = row
             self.focus = n
@@ -779,12 +948,39 @@ class MenuChain(Layer):
             return True
         return False
 
+    # -- time ----------------------------------------------------------------------
+    def tick(self, now: int) -> None:
+        """Start the clock of each highlight that has moved since the last tick."""
+        self.now = now
+        for level in self.levels:
+            lit = (level.selected, level.heading_lit)
+            if lit != level.lit:
+                level.lit, level.lit_since = lit, now
+
+    def next_wake(self, now: int) -> Optional[int]:
+        """The time until a highlighted full path next moves. The result
+        is None while no highlighted text reveals a full path."""
+        waits = []
+        base = super().next_wake(now)
+        if base is not None:
+            waits.append(base)
+        for level in self.levels:
+            texts = level.reveal()
+            if texts is None:
+                continue
+            distance = text_w(texts[1]) - text_w(texts[0])
+            t = level.clock(now)
+            if distance <= 0:
+                continue
+            waits.append(1 if t is None else reveal_wait(t, distance))   # the next tick starts the clock
+        return min(waits) if waits else None
+
     def draw(self, c: Surface, ctx=None) -> None:
         if self.stale:
             self.stale = False
             self.refresh()
         for level in self.levels:
-            level.draw(c)
+            level.draw(c, self.now)
 
     def regions(self):
         out = []

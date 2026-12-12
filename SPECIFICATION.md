@@ -4264,6 +4264,40 @@ before the extension. For example,
 `quarterly-business-review-2026-final.pdeck` is shown as
 `quarterly-bu…-2026-final.pdeck`. Screen: `menu_file_long_name`.
 
+The highlight can land on the heading band. The menu never opens with the
+highlight on the heading band. In the cycle of the arrow keys, the
+heading band comes before the first entry. Pressing `↑` while the
+highlight is on New deck highlights the heading band. Pressing `↑` again
+highlights Quit. Pressing `↓` while the highlight is on Quit highlights
+the heading band. `Home` and `End` highlight the first and the last entry,
+never the heading band. The heading band also takes the highlight when the
+pointer hovers over the heading band. The hover area is exactly the drawn
+heading band. `Enter`, `Space` and a click on the heading band do nothing.
+`Right` and `Left` go to the next and the previous bar menu. Pressing `?`
+while the highlight is on the heading band explains the deck's filename.
+The highlighted heading band uses the highlight colors of a row. The
+keyline under the heading band stays.
+
+One second after the highlight lands on the heading band, the heading band
+shows the deck's full path, with `~` for the home folder. The full path
+starts with its right end where the filename ends. Then the full path moves
+right, one screen pixel every 30 ms, until the left end of the full path
+reaches the left margin of the heading band. The full path waits there for
+one second. Then the full path moves back and waits one second at the
+filename. The motion repeats for as long as the highlight stays on the
+heading band. The full path is clipped to the margins of the heading band,
+and the menu does not grow wider. A shortened filename changes to the full
+path once, when the motion starts. When the highlight leaves the heading
+band, the heading band shows the filename at once. When the highlight
+comes back, the wait of one second starts again. An untitled deck has no
+path, so its heading band shows `untitled.pdeck` and never moves. The
+motion is always on. Screen: `menu_file_path`.
+
+Open recent works the same way. One second after the highlight lands on an
+entry, the entry shows the deck's full path with the same motion. The full
+path stays between the entry's key, such as `2`, and the right margin of
+the menu. The entry's key does not move. Screen: `menu_file_recent_path`.
+
 | Entry | Shortcut |
 |---|---|
 | **N**ew deck | `Ctrl+N` |
@@ -4483,7 +4517,9 @@ program's folder is a template (section 11.5).
 **Unsaved mark** (`menu_unsaved`)
 
 The unsaved mark's menu shows the deck's filename in a heading band, as
-the File menu does. The menu opens against the right edge of the screen.
+the File menu does. The highlight lands on this heading band, which shows
+the deck's full path, as in the File menu. The menu opens against the
+right edge of the screen.
 
 | Entry | Shortcut |
 |---|---|
@@ -4579,7 +4615,8 @@ heading (section 12.3): the pointer becomes four arrows over it, and any
 open submenus follow, each repositioned beside its entry by the rule it
 opened with. The entries still work at the new position. Unlike a box,
 the menu does not remember that position: the next menu opens according
-to what is clicked.
+to what is clicked. The highlight never lands on the heading of a
+right-click menu.
 
 ### 11.5 Files, questions and errors
 

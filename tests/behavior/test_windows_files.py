@@ -10,6 +10,7 @@ from pixeldeck.doc import pdeck
 from pixeldeck.doc.deck import Deck, Slide
 from pixeldeck.editor.dialogs.files import FileDialog
 from pixeldeck.editor.dialogs.message import MessageBox
+from pixeldeck.editor.menus import recent_items
 
 DECKS = "C:/Users/user/decks"
 
@@ -68,3 +69,12 @@ def test_save_as_asks_before_replacing_a_file_whose_name_differs_only_in_capital
     assert isinstance(asked, MessageBox) and "already exists. Replace it?" in asked.text
     d.key("Enter")                                                    # Enter is Cancel
     assert isinstance(d.app.stack.top, FileDialog) and d.session.path == DECKS + "/talk.pdeck"
+
+
+def test_open_recent_reveals_a_windows_path_with_forward_slashes_and_a_tilde_for_the_home_folder(d):
+    for path in ("D:/shared/team.pdeck", DECKS + "/talk.pdeck", "C:\\Users\\user\\decks\\Notes.pdeck"):
+        d.platform.add_recent(path)
+    items = [i for i in recent_items(d.app.editor) if i is not None and i.path]
+    assert [(i.plain, i.path) for i in items] == [("1 Notes.pdeck", "~/decks/Notes.pdeck"),
+                                                  ("2 talk.pdeck", "~/decks/talk.pdeck"),
+                                                  ("3 team.pdeck", "D:/shared/team.pdeck")]

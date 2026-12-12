@@ -336,13 +336,18 @@ class Help:
     def menu_item(self, chain, item) -> None:
         """`?` with a menu open: the highlighted entry (a gray one first
         says what it needs), or with none the menu itself: a bar menu its
-        own topic, any other the way menus work, under its own heading."""
+        own topic, any other the way menus work, under its own heading.
+        With the highlight on the File menu's heading band: the deck's
+        filename (`region.deck_name`)."""
         level = chain.help_focus()[0]
         for lv in chain.levels:
             if item is not None and item in lv.items:
                 level = lv
         bx, by, bw, bh = level.box()
-        if item is None:
+        if item is None and level.heading_lit:
+            t = topic("region.deck_name")
+            title, text, keys, ry = t["title"] or "DECK NAME", t["text"], t["keys"] or [], by + 2
+        elif item is None:
             name = chain.name
             t = topic(f"menu.{name}") if name else topic("menu")
             heading = chain.levels[0].title or "MENU"
