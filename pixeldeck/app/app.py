@@ -122,7 +122,11 @@ class App:
         if isinstance(ev, CloseRequested):
             # The preview ends first. The preview draws only the slide, so
             # it would hide the UNSAVED CHANGES box and take the box's keys.
+            # A presentation does the same, so it ends first too when Quit
+            # is about to ask.
             self.previewing = ""
+            if self.mode == "present" and self.session.modified:
+                self.stop_present()
             self.editor.files.quit()               # the same as File > Quit (`FileOps.unless_unsaved`)
             return
         bar = self.bar

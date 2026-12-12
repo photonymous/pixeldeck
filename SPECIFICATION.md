@@ -4691,7 +4691,9 @@ right-click menu.
   saves a deck where the deck was opened.
 - **New deck, Open and Quit with unsaved changes** ask first: **S**ave,
   **D**iscard or **C**ancel. Screen: `ask_unsaved`. The window's close
-  button does what File > Quit does. While the question for quitting is
+  button does what File > Quit does. During a presentation of a deck
+  with unsaved changes, the close button ends the presentation first.
+  The question then shows over the editor. While the question for quitting is
   open, another click on the close button does nothing. Before the question, everything in
   progress on the slide is finished, so that the question sees every
   change: a drag is canceled, lifted pixels are placed, and a text object

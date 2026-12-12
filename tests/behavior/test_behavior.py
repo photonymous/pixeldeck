@@ -858,6 +858,24 @@ def test_the_windows_close_button_quits_as_ctrl_q_does_and_a_second_click_opens_
     assert d.top.title == "UNSAVED CHANGES"
 
 
+def test_the_windows_close_button_while_presenting_ends_the_presentation_before_it_asks_about_unsaved_changes():
+    from pixeldeck.pixels.events import CloseRequested
+    d = Driver().open_sample(4, modified=True)
+    window = d.platform.fullscreen
+    d.key("Shift+F5")                                # Present here: slide 5
+    assert d.app.mode == "present" and d.platform.fullscreen
+    d.app.handle(CloseRequested())
+    box = d.app.stack.top
+    assert d.app.mode == "editor" and isinstance(box, MessageBox) and box.title == "UNSAVED CHANGES"
+    assert d.session.slide_no == 4 and d.platform.fullscreen == window and not d.platform.quit_requested
+    d.key("c")                                       # Cancel: the box takes the key
+    assert d.top_name == "Editor" and not d.platform.quit_requested
+    d = Driver().open_sample(4)                      # with nothing to save, the program quits at once
+    d.key("Shift+F5")
+    d.app.handle(CloseRequested())
+    assert d.platform.quit_requested
+
+
 def test_a_read_only_folder_gives_an_error_and_keeps_the_star():
     d = F.driver().open_sample(4)
     d.platform.read_only.add(DECKS)
