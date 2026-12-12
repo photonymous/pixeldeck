@@ -44,7 +44,7 @@ PAN_STEPS = (("view.pan_left", "Pan &left", "←", "Left", (-1, 0)), ("view.pan_
 for _name, _label, _glyph, _key, (_dx, _dy) in PAN_STEPS:
     action(_name, _label, bind=False, help="view.pan_step", views=True, while_typing=True, while_sketching=True,
            applies=lambda ed, d=(_dx, _dy): ed.view.can_pan(*d), run=lambda ed, d=(_dx, _dy): ed.view.pan(*d))
-action("view.pan", "&Pan:", "Shift+arrows", bind=False, applies=lambda ed: ed.view.zoomed, run=lambda ed: None,
+action("view.pan", "Pa&n:", "Shift+arrows", bind=False, applies=lambda ed: ed.view.zoomed, run=lambda ed: None,
        cells=tuple((name, glyph, key) for name, _label, glyph, key, _d in PAN_STEPS))
 
 # Slide > Background

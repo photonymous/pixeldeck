@@ -4,7 +4,7 @@ being worked at, and nothing else (specification, section 12)."""
 import pytest
 
 from pixeldeck.doc.render import render_slide
-from pixeldeck.pixels.events import KeyUp
+from pixeldeck.pixels.events import FocusLost, KeyUp
 
 from devtools.driver import Driver
 
@@ -12,9 +12,12 @@ pytestmark = pytest.mark.commit
 
 
 def presented(d):
-    """The current slide as presenting shows it, through the editor's view."""
-    ed = d.app.editor
-    return ed.view.apply(render_slide(d.session.kept_slide(), ed.elapsed())).to_bytes()
+    """The current slide as presenting shows it, through the editor's view:
+    on the preview's clock once the preview has started."""
+    ed, p = d.app.editor, d.app.preview
+    if p is None:
+        return ed.view.apply(render_slide(d.session.kept_slide(), ed.elapsed())).to_bytes()
+    return ed.view.apply(render_slide(d.session.kept_slide(), d.app.now - p.shown_at, starts=p.started)).to_bytes()
 
 
 def let_go(d):
@@ -83,16 +86,26 @@ def test_space_types_in_a_text_and_belongs_to_an_open_box():
     assert not d.app.previewing
 
 
-def test_slide_preview_in_the_menu_shows_it_until_the_next_key_or_click():
+def test_slide_preview_in_the_menu_shows_it_until_esc_and_a_click_there_selects_nothing():
     d = Driver().open_sample(4).click_on("rect")
     d.key("Alt+v", "w")
     assert d.app.previewing and d.frame() == presented(d)
-    d.click_on("star")                                    # ends it, and does nothing else
+    d.click_on("star").key("Space", "Right")                       # advances: no GIF waits, so the slide restarts
+    assert d.app.previewing and d.session.selected()[0] == d.obj("rect")
+    d.key("Esc")
     assert not d.app.previewing and d.session.selected()[0] == d.obj("rect")
 
 
-def test_a_click_ends_a_preview_whose_release_went_missing():
+def test_losing_the_keys_ends_a_held_preview_and_esc_ends_it_too():
     d = Driver().open_sample(4)
     d.key("Space")
     d.click_on("star")
-    assert not d.app.previewing and not d.session.selection
+    assert d.app.previewing and not d.session.selection
+    d.app.handle(FocusLost())                                      # the release of Space will not come
+    assert not d.app.previewing
+    d.key("Space", "Esc")
+    assert not d.app.previewing
+    d.key("Space")                                                 # the held key repeating: no new preview
+    assert not d.app.previewing
+    let_go(d).key("Space")
+    assert d.app.previewing

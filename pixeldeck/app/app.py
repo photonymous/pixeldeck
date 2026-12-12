@@ -70,6 +70,7 @@ class App:
         self.box_spots = {}        # where each kind of box was dragged to, until the program quits
         self.keeps_colors = False  # the color chooser's Keep open, as it was left, until then too
         self.previewing = ""       # "held": Space is held down; "menu": View > Preview was chosen
+        self.preview: Optional[Player] = None   # the preview: the current slide, presented alone
         self.bars: Optional[Tuple[int, int, int]] = None   # the bars' color, if one was chosen (`set_bars`)
         self.held_keys = set()     # the keys of RELEASED pressed and not let go
         self.pointer_moved_at = now   # the last mouse event (`idle_pointer`)
@@ -124,6 +125,8 @@ class App:
         bar = self.bar
         if isinstance(ev, FocusLost):
             bar.focus_lost()
+            if self.previewing == "held":
+                self.previewing = ""                 # the release of Space will not come
             self.editor.keypointer.let_go()          # a key held as a button: its release will not come
             self.editor.move_mods = frozenset()      # nor will Shift's or Ctrl's
             self.editor.dropper.reset()
@@ -168,8 +171,9 @@ class App:
             elif not self.player.handle(ev, self.now):
                 self.stop_present()
             return
-        if isinstance(ev, Key) and ev.key == "Space" and not ev.mods and self.can_preview():
-            self.previewing = "held"
+        if (isinstance(ev, Key) and ev.key == "Space" and not ev.mods and not self.key_repeat
+                and self.can_preview()):
+            self.begin_preview("held")
             return
         if isinstance(ev, Key) and ev.key == "F12":
             # The screenshot takes the screen as it is, so it goes before any
@@ -198,23 +202,33 @@ class App:
                 and not ed.tool.busy and not self.bar.shown)
 
     def start_preview(self) -> None:
-        """View > Preview: the preview until the next key or click."""
-        self.previewing = "menu"
+        """View > Preview: the preview until Esc."""
+        self.begin_preview("menu")
+
+    def begin_preview(self, how: str) -> None:
+        """Present the current slide alone, as a deck of one slide: every GIF
+        starts from its first frame, and every GIF that starts on a click
+        waits for an advance."""
+        self.previewing = how
+        self.preview = Player(Deck((self.session.kept_slide(),)), 0, self.now)
 
     def preview_event(self, ev) -> bool:
-        """An event while the preview shows: True if it is taken. Space
-        letting go ends it (and a key or a click, its release having gone
-        missing, or after View > Preview); the held key's repeats, the
-        mouse moving and the wheel do nothing."""
+        """An event while the preview shows: True if it is taken. The
+        release of Space ends a held preview, and `Esc` ends either
+        preview. The keys and buttons of present mode advance and go back
+        as in a deck of one slide. The held key's repeats, the mouse
+        moving, the wheel and every other key do nothing."""
         if isinstance(ev, KeyUp):
-            if ev.key != "Space":
+            if ev.key != "Space" or self.previewing != "held":
                 return False
             self.previewing = ""
             return True
         if isinstance(ev, Key) and ev.key == "Space" and self.previewing == "held":
             return True                    # still held: the key repeats
-        if isinstance(ev, (Key, MouseDown)):
-            self.previewing = ""
+        if isinstance(ev, Key) and ev.key == "?":
+            return True                    # present mode's card of keys is not part of the preview
+        if isinstance(ev, (Key, MouseDown)) and not self.preview.handle(ev, self.now):
+            self.previewing = ""           # Esc
         return True
 
     def tick(self, now: int) -> None:
@@ -325,7 +339,9 @@ class App:
                 pointers.draw(out, *self.pointer_pos, "arrow")
             return out
         if self.previewing:
-            return self.editor.preview_frame()
+            out = self.preview.frame(self.now)
+            self.editor.zoomed_in_place(out)       # at the view's zoom and scroll
+            return out
         # What the pointer is aimed at, worked out once for the frame: the
         # editor's hover strobe and the pointer, which is drawn last, both read it.
         self.frame_aim = self.pointer_aim() if self.pointer_shows() else None
@@ -562,11 +578,12 @@ class App:
     def next_wake(self) -> Optional[int]:
         """Milliseconds until the picture next changes by itself, or None when
         nothing is animating (an idle program uses no processor time)."""
-        if self.mode == "present":
-            if self.player.animating():
+        player = self.player if self.mode == "present" else self.preview if self.previewing else None
+        if player is not None:
+            if player.animating():
                 waits = [TRANSITION_FRAME_MS]
             else:
-                waits = [LOOK_MS] if self.player.playing() else []
+                waits = [LOOK_MS] if player.playing() else []
         else:
             waits = [w for w in (layer.next_wake(self.now) for layer in self.stack) if w is not None]
         if self.pointer_visible and self.pointer_may_hide():   # the pointer goes, having been still

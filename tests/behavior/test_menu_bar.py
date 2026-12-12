@@ -29,11 +29,13 @@ def zoomed(slide: int = 0, notches: int = 3) -> Driver:
 def test_the_bar_has_seven_menus_with_the_moved_entries_and_help_is_one_item_with_its_question_mark():
     assert menus.BAR_NAMES == ["File", "Edit", "View", "Slide", "Tools", "Object", "Help"]
     assert menus.BAR["View"] == ["view.zoom_in", "view.zoom_out", "view.actual", "view.pan", None,
-                                 "slide.preview", "file.fullscreen", "draw.crosshairs", None, "file.title_menu"]
+                                 "slide.preview", "slide.present", "slide.present_here", None,
+                                 "file.fullscreen", "draw.crosshairs", None, "file.title_menu"]
     assert menus.BAR["Help"] == ["help.explain", "help.search", "help.keys", "help.examples", None, "file.about"]
     for name in ("file.fullscreen", "file.about", "file.title_menu"):
         assert name not in menus.BAR["File"]
-    assert "slide.preview" not in menus.BAR["Slide"] and "draw.crosshairs" not in menus.BAR["Tools"]
+    assert not {"slide.preview", "slide.present", "slide.present_here"} & set(menus.BAR["Slide"])
+    assert "draw.crosshairs" not in menus.BAR["Tools"]
     x, w = menus.bar_places(Driver().open_sample(0).app.editor)["Help"]
     assert w == 6 * len("Help:?") + 8                       # Help:? is one bar item
     for key, name in (("Alt+v", "View"), ("Alt+h", "Help"), ("Alt+?", "Help")):
@@ -80,7 +82,7 @@ def test_the_pan_rows_keys_move_the_view_and_the_highlight_and_the_menu_stays_op
     d = Driver().open_sample(0).key("Alt+v")
     level, n = pan_row(d)
     assert level.items[n].disabled
-    d.key("p")
+    d.key("n")
     assert level.selected == n and level.cell == 0 and not d.top.closed
     before = (d.app.editor.view.ox, d.app.editor.view.oy)
     d.key("Space", "Enter")
@@ -88,7 +90,7 @@ def test_the_pan_rows_keys_move_the_view_and_the_highlight_and_the_menu_stays_op
 
     # Zoomed in, Left and Right move between the arrows and stop at the ends. Space, Enter and
     # Shift with an arrow move the view.
-    d = zoomed().key("Alt+v", "p")
+    d = zoomed().key("Alt+v", "n")
     view = d.app.editor.view
     level, n = pan_row(d)
     d.key("Left")
@@ -114,7 +116,7 @@ def test_the_pan_rows_keys_move_the_view_and_the_highlight_and_the_menu_stays_op
     assert view.can_pan(-1, 0)                              # a fresh zoom: the view is not at the left edge
     while view.can_pan(-1, 0):
         d.key("Shift+Left")
-    d.key("Alt+v", "p")
+    d.key("Alt+v", "n")
     level, n = pan_row(d)
     assert level.items[n].cells[0].disabled and not level.items[n].cells[2].disabled
     d.key("?")

@@ -10,6 +10,13 @@ messages have the details.
   selected.
 - The new Help > Examples submenu opens the sample decks: Tutorial and
   Showcase.
+- Present and Present here moved from the Slide menu to the View menu.
+  In the View menu, Pan's hot letter is now N, and Crosshairs' hot
+  letter is now C.
+- The preview (Space held, or View > Preview) presents the current slide
+  alone. GIFs that start on a click wait, and Right or a click starts
+  them. The window does not switch to fullscreen.
+- View > Preview ends with Esc.
 
 ## 0.7.0 (December 10, 2026)
 

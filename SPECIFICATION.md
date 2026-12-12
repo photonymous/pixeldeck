@@ -154,31 +154,45 @@ bottom.
   goes up one level, as usual.
 - **`F5`** starts present mode from the first slide; **`Shift+F5`** starts
   it from the current slide.
-- **Holding `Space`** previews the current slide. While it is held,
-  the screen shows only what presenting would show, at the current zoom
-  and scroll position (it does not zoom out, which would be distracting).
-  The preview hides the pointer, every mark (twinkling outlines, the hover
+- **Holding `Space`** previews the current slide. The preview presents
+  the current slide alone, as present mode presents a deck of one slide.
+  The preview stays at the current zoom and scroll position, because
+  zooming out would be distracting. The window does not switch to
+  fullscreen. The preview hides the pointer, every mark (twinkling outlines, the hover
   strobe, grabbers, the rotation handle, mirror lines, the copies around a
   tile), the readout, the hint line, the `↵` mark, the menu bar, notes
   such as `EDITING GIF`, and a GIF's frame bar and onion skin. Anything
   being edited in place is shown the way it will be kept: a GIF whose
   frames are being edited plays as the slide plays it, and a bitmap shown
   upright at 1:1 for drawing is shown stretched and rotated again,
-  including its new strokes. The mouse and the wheel do nothing during the
-  preview. Releasing `Space` brings everything back exactly as it was,
-  including the frame being edited, the tool and the selection. Space
+  including its new strokes.
+
+  When the preview starts, every GIF on the slide starts again from its
+  first frame. Every GIF that starts on a click waits on its first frame
+  (section 10). The keys and mouse buttons of present mode then work as
+  in a deck of one slide. An advance starts the next waiting GIF. Once
+  every GIF on the slide has started, the next advance restarts the
+  slide. The keys and mouse buttons that go back restart the slide, and
+  so do `Home` and `End`. While `Space` is held, the other Next slide
+  keys and the left click advance. The pointer stays hidden. Moving the
+  mouse and the wheel do nothing. Every other key does nothing either.
+  Screen: `preview_gif_waiting`.
+
+  Releasing `Space` ends the preview, and so does `Esc`. Everything
+  comes back exactly as it was, including the frame being edited, the
+  tool and the selection. Space
   previews in the editor whenever nothing else is using it: it does not
   preview while you are typing in a text object (it types a space), while
   a box or menu is open, or during a drag. On X11, a held key repeats as a
   release and a press with the same timestamp, sent together; such a pair
   counts as a repeat, and any other release of Space ends the preview
-  immediately. (Windows repeats only the press, and sends the release
-  once.) If the release goes missing (because the window lost keyboard
-  focus), the next key or click ends the preview and does nothing else.
-  View > Previe**w** shows the preview until the next key or click. There
-  is no keyboard key for a GIF's Play: the preview shows the GIF playing
-  along with the rest of the slide, and the `▶` button in the frame bar
-  plays the GIF by itself.
+  immediately. Windows repeats only the press, and sends the release
+  once. When the window loses keyboard focus, the release of `Space`
+  will not arrive, so the preview ends at that moment. View > Previe**w**
+  shows the preview until you press `Esc`. In that preview, `Space`
+  advances, as it does in present mode. There is no keyboard key for a
+  GIF's Play: the preview shows the GIF playing along with the rest of
+  the slide, and the `▶` button in the frame bar plays the GIF by itself.
 
 ### 3.1 The title menu
 
@@ -1878,7 +1892,7 @@ for the Pencil and the Floodfill tool:
   while Tiled is on. The setting is kept until the program is quit.
   A tile can then serve as a slide's background image (section 10).
 
-**Crosshairs.** View > Cross**h**airs (`F6`), checked while it is on,
+**Crosshairs.** View > **C**rosshairs (`F6`), checked while it is on,
 draws a horizontal line and a vertical line through the pointer's hot
 spot, across the entire screen, to help line up pixels and objects. It
 works with every tool, at every zoom and in the 50% view. Each line is
@@ -3332,10 +3346,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   frame).
 - **A GIF that starts on a click** waits on its first frame in present
   mode until an advance starts it: the first advance on the slide starts
-  Click 1, the second starts Click 2, and so on (section 10).
-  In the editor, in the preview (`Space` held) and in every export but
-  Export HTML, it plays as soon as its slide appears, as any GIF does.
-  Present here (`Shift+F5`) shows it waiting.
+  Click 1, the second starts Click 2, and so on (section 10). The preview
+  (`Space` held) shows it waiting too, and an advance starts it there
+  (section 3). In the editor and in every export but Export HTML, it
+  plays as soon as its slide appears, as any GIF does.
 - **Each slide numbers its click GIFs 1, 2, 3** and so on, with no
   repeats and no gaps. The count covers every GIF on the slide, including
   the GIFs inside groups. A GIF whose Hold is on never plays, so it has
@@ -4306,8 +4320,6 @@ enabled (section 6).
 | Ne**x**t | `PgDn` |
 | Pre**v**ious | `PgUp` |
 | Slide l**i**st... | `Tab` |
-| **P**resent | `F5` |
-| Present **h**ere | `Shift+F5` |
 
 **Tools** (`menu_tools_pencil_tip`, `menu_tools_select_pixels`)
 
@@ -4346,10 +4358,12 @@ opening the menu.
 | Zoom **i**n | `Ctrl++` |
 | Zoom **o**ut | `Ctrl+-` |
 | **A**ctual size | `Ctrl+0` |
-| **P**an: `←↑→↓` | `Shift+arrows` |
+| Pa**n**: `←↑→↓` | `Shift+arrows` |
 | Previe**w** | `Space` (held) |
+| **P**resent | `F5` |
+| Present **h**ere | `Shift+F5` |
 | **F**ullscreen (checked when on) | `F11` |
-| Cross**h**airs (checked when on) | `F6` |
+| **C**rosshairs (checked when on) | `F6` |
 | **T**itle menu | `Esc` |
 
 The pan row holds four arrows. Each arrow is a character of the menu font.
@@ -4357,7 +4371,7 @@ The arrows are 6 pixels apart. Only the highlighted arrow takes the
 highlight, which fills that arrow's 6x8 character cell. The pan row's
 shortcut, `Shift+arrows`, is gray at the right like every shortcut.
 
-- The hot letter `P` highlights the left arrow. The menu stays open.
+- The hot letter `N` highlights the left arrow. The menu stays open.
 - `Left` and `Right` move the highlight between the arrows. The highlight
   stops at the first arrow and at the last arrow.
 - `Space` or `Enter` pans the view one step in the direction of the

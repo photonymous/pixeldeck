@@ -995,15 +995,6 @@ class Editor(Layer):
     def pointer(self, x: int, y: int) -> str:
         return self.aim(x, y).pointer
 
-    def preview_frame(self) -> Surface:
-        """Held Space: the slide as presenting would show it, at the view's
-        zoom and scroll, and nothing else: no marks, no readout, no hint
-        line, no pointer, and what is edited in place as it is kept."""
-        c = Surface()
-        render_slide(self.session.kept_slide(), self.elapsed(), into=c)
-        self.zoomed_in_place(c)
-        return c
-
     def hovered(self, aim: Optional[Aim] = None):
         """The object that a click would grab where the pointer hovers, if
         that object is not selected yet: the object the Select tool would

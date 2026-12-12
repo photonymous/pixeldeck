@@ -14,7 +14,7 @@ from pixeldeck.doc.objects.gif import Frames
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.starts import gifs, set_start, tidied
 from pixeldeck.editor.pickers.playback import PlaybackBox
-from pixeldeck.pixels.events import Key, MouseDown
+from pixeldeck.pixels.events import Key, KeyUp, MouseDown
 from pixeldeck.present.player import Player
 
 from devtools.driver import Driver
@@ -272,12 +272,28 @@ def test_the_app_stays_idle_on_a_slide_whose_gifs_wait():
     assert d.app.next_wake() is not None
 
 
-def test_the_editor_plays_every_gif_whatever_its_start():
+def test_the_editor_plays_every_gif_whatever_its_start_and_the_preview_presents_the_slide_alone():
     d = three()
     slide = d.session.deck.slides[6]
     assert slide.animates()
     assert render_slide(slide, 700).buf == render_slide(replace(
         slide, objects=tuple(o.with_start(0) for o in slide.objects)), 700).buf
+
+    # The preview restarts the slide's GIFs, and the GIFs that start on a click wait.
+    d.at(1000).key("Space")
+    p = d.app.preview
+    d.at(1700)
+    assert d.app.frame().buf == render_slide(slide, 700, starts={}).buf
+    d.at(2000).key("Right")
+    assert p.started == {1: 1000}
+    d.at(2500).click(10, 10).at(2600).right_click(10, 10)          # Click 2, then back: the slide restarts
+    assert (p.started, p.shown_at) == ({}, 2600)
+    d.key("Right", "Right", "Right", "Right")                      # all three started, then a restart
+    assert p.started == {}
+    d.key("Right", "Home")
+    assert p.started == {} and d.app.previewing
+    d.app.handle(KeyUp("Space"))
+    assert not d.app.previewing and d.session.slide_no == 6
 
 
 # -- the numbers on the slide -------------------------------------------------------------------

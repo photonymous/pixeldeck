@@ -168,3 +168,4 @@ menu_view_1x
 menu_view_edge
 menu_help
 menu_help_examples
+preview_gif_waiting

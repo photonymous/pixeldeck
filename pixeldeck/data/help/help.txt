@@ -231,9 +231,10 @@ The mouse pointer appears when you move the mouse and hides after 5 seconds with
 In a deck that has only one slide, every key and mouse button that would change slides restarts the slide instead, so you can show the slide's GIFs again from a remote.
 
 == slide.preview
-also: preview, peek, see the slide clean, hide the selection, hide the pointer, how it will look
-Hold Space to preview the current slide exactly as it will appear during a presentation, at your current zoom and scroll position. Editor elements that do not appear in presentations (twinkling outlines, the status readout, the hint line, the pointer, and anything else that would not show) are hidden. A GIF being edited plays normally, and any bitmap shown upright for drawing appears at its actual scale and rotation.
-Release Space to return to editing exactly where you left off. Choosing Preview from the menu holds the preview until your next key press or click.
+also: preview, peek, see the slide clean, hide the selection, hide the pointer, how it will look, test a gif, click gif, rehearse
+Hold Space to present the current slide alone, exactly as it will appear during a presentation, at your current zoom and scroll position. The window does not switch to fullscreen. Editor elements that do not appear in presentations (twinkling outlines, the status readout, the hint line, the pointer, and anything else that would not show) are hidden. A GIF being edited plays normally, and any bitmap shown upright for drawing appears at its actual scale and rotation.
+Every GIF on the slide starts again from its first frame, and a GIF that starts on a click waits. While you hold Space, press Right or click to start the next waiting GIF, just as in a presentation. Once every GIF has started, the next click or key press restarts the slide. Press Left or right-click to restart the slide at any time.
+Release Space or press Esc to return to editing exactly where you left off. Choosing Preview from the menu keeps the preview until you press Esc. In that preview, Space also starts the next waiting GIF.
 Space does not trigger preview while typing in a text object (it inserts a space instead) or while a dialog box or menu is open.
 
 == slide.present_here
@@ -639,7 +640,7 @@ The same frame remains held even if earlier frames are added, removed, or reorde
 == frame.play
 gray: Select or edit one GIF to play its frames.
 Plays the GIF animation in place using its speed and loop settings (ignoring Hold in the GIF playback box). Click the button again to pause on the current frame and resume editing.
-To preview the GIF playing in context on the slide, hold Space (View > Preview). On the frame bar, this is the play triangle (which changes to a stop square while playing).
+To preview the GIF playing in context on the slide, hold Space (View > Preview). If the GIF starts on a click, press Right while you hold Space to start it. On the frame bar, this is the play triangle (which changes to a stop square while playing).
 
 == obj.crop
 gray: Select a bitmap, GIF, or photo that lies partly outside the slide to crop it. The picture must not be rotated, mirrored, or distorted. A photo that is shown smaller than its original size may need Untransform first.

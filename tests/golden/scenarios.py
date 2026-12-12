@@ -122,14 +122,14 @@ def _():
 @golden("menu_view_1x")
 def _():
     # At 1x, the pan row is gray. Its letter highlights the left arrow, gray on the highlight.
-    return Driver().open_sample(0, modified=True).key("Alt+v", "p")
+    return Driver().open_sample(0, modified=True).key("Alt+v", "n")
 
 
 @golden("menu_view_edge")
 def _():
     # Against the right edge of the slide, the right arrow is gray; Right moves the highlight onto it.
     d = Driver().open_sample(0, modified=True).wheel(160, 90, -1, 3)
-    return d.key(*["Shift+Right"] * 40).key("Alt+v", "p", "Right", "Right")
+    return d.key(*["Shift+Right"] * 40).key("Alt+v", "n", "Right", "Right")
 
 
 @golden("menu_help")
@@ -1367,6 +1367,16 @@ def _():
     d = click_gifs(Driver().open_sample(6, modified=True))
     d.key("Shift+F5").at(1000).click(160, 40)
     return d.at(1000 + GIF_TIME).move(200, 60)
+
+
+@golden("preview_gif_waiting")
+def _():
+    # The preview of slide 7, Space held, one advance later: the 1x GIF has
+    # started and plays, and the wide GIF waits on its first frame. The 4x
+    # GIF starts immediately and plays from its first frame.
+    d = click_gifs(Driver().open_sample(6, modified=True))
+    d.key("Space", "Right")
+    return d.at(GIF_TIME)
 
 
 @golden("present_pointer")
