@@ -1987,9 +1987,9 @@ them.
 
 A key that belongs to something else (`PgDn`, `S`) ends the drawing and
 does what it always does. A key that belongs to nothing (`Z`, `F7`,
-`Ctrl`+an arrow) does nothing at all, and `?` shows the help pointer:
-neither ends the drawing, so the pixels Select pixels has selected, and
-any pixels it has lifted, are still there afterward. While Select pixels
+`Ctrl`+an arrow) does nothing at all. `?` shows the help pointer, and `/`
+opens the command bar (section 14.2). None of these keys ends the drawing, so afterward Select pixels still
+has its selected pixels and any pixels it has lifted. While Select pixels
 is active, clicking the help pointer on the picture it works in explains
 Select pixels (with another tool, it explains the bitmap or the GIF's
 editing, as usual).
@@ -2253,10 +2253,11 @@ The program's own interface is drawn in two fonts:
   descenders (g j p q y) drop into the cell's eighth row, within the
   9-pixel rows of the menus.
 - **Nano 3x5** for everything in a box: the choosers, the Outline and Text
-  style boxes, the dialogs (file and slide lists, questions and messages,
-  Preferences, the one-line prompts), the help boxes, Search help and
-  present mode's card of keys (`ui/boxtext.py`). This way, the boxes cover
-  less of the slide underneath. In a box, lines of text are 7 pixels
+  style boxes, the dialogs, the help boxes, Search help, the command bar
+  and present mode's card of keys (`ui/boxtext.py`). The dialogs are the
+  file and slide lists, the questions and messages, Preferences and the
+  one-line prompts. This way, the boxes cover less of the slide
+  underneath. In a box, lines of text are 7 pixels
   apart, list rows are 8 pixels apart, and fields and buttons are 9 pixels
   high; hints are 6 pixels apart.
 - **Every box is drawn the same way** (`box_panel` and `box_foot` in
@@ -3654,7 +3655,7 @@ in place, on the slide; there is no separate screen for them.
   |---|---|---|
   | `◄` `►` | Previous frame, next frame. They wrap around at the ends. | `,` `.` |
   | `2/4` | Opens the frame list | (none: `Tab` still opens the slide list) |
-  | Clock (7x7, showing ten past twelve) | Opens the `FRAME 2 TIME, MS` box for the frame showing, as Object > Image > Frames > Frame **t**ime... does; the hint line says `/:frame time` (its key, not a click, since nobody needs to be told to click) | `/`, next to `,` and `.` (because the GIF plays whenever it is merely selected, the time of a single frame is hard to set without the frame list) |
+  | Clock (7x7, showing ten past twelve) | Opens the `FRAME 2 TIME, MS` box for the frame showing, as Object > Image > Frames > Frame **t**ime... does. Frame time has no key, so the hint line shows the keys of frame editing, as it does over `2/4` and `+`. | (none: `/` opens Find command, section 14.2) |
   | `▶` | Plays the GIF in place, as the slide plays it (but not held on frame 1); the button changes to `■`, which stops the GIF on the frame showing | (none: holding `Space` previews the slide with the GIF playing) |
   | `+` | Adds a copy of this frame after it and goes to the copy | |
   | Onion skin (two squares, one behind the other; the back square is in the keys' color while the onion skin is on) | Switches the onion skin on or off; the hint line says `K:onion skin on` or `off` | `K` |
@@ -3690,9 +3691,9 @@ in place, on the slide; there is no separate screen for them.
   so do their keys. On a bitmap only Edit frames applies, because a
   bitmap has one frame. An object's right-click menu also has Add frame
   and Frames, containing the actions that apply.
-  **Frame time...** (`/`, and the frame bar's clock) opens a one-line box
-  for typing the frame's time in milliseconds; the readout updates as the
-  time is typed. Only digits can be typed, and the time is kept in tens
+  **Frame time...** and the frame bar's clock open a one-line box
+  for typing the frame's time in milliseconds. The readout updates as
+  the time is typed. Only digits can be typed, and the time is kept in tens
   of milliseconds, from 20 to 60000.
 - **The frame list** is the slide list's dialog, listing frames. Each row
   shows a frame's number and time, the number in the color of the row's
@@ -4419,7 +4420,7 @@ never scrolls, and at most five rows are gray.
 | | Crop to **s**lide: removes the pixels that lie outside the slide (section 9) | | Bitmap, GIF, Photo |
 | | (a separator) | | |
 | | **A**dd frame: a bitmap becomes a GIF (section 9.1) | | Bitmap, GIF (one) |
-| | Fram**e**s ▸: Edit fra**m**es (bitmap or GIF; `Enter` for a GIF), then **N**ext frame `.`, **P**revious frame `,`, Pla**y**, **H**old on this frame, Onion s**k**in `K`, **R**emove frame, Move **e**arlier, Move **l**ater, Frame **t**ime... `/`, Frame l**i**st... (GIF) | | Bitmap, GIF (one) |
+| | Fram**e**s ▸: Edit fra**m**es (bitmap or GIF; `Enter` for a GIF), then **N**ext frame `.`, **P**revious frame `,`, Pla**y**, **H**old on this frame, Onion s**k**in `K`, **R**emove frame, Move **e**arlier, Move **l**ater, Frame **t**ime..., Frame l**i**st... (GIF) | | Bitmap, GIF (one) |
 | | GIF **p**layback...: the GIF playback box (section 9.2) | | GIF |
 | | Export **G**IF... | | GIF (one) |
 
@@ -4459,13 +4460,16 @@ its members' styles offer.
 |---|---|
 | **E**xplain | `?` |
 | **S**earch help | |
+| **F**ind command | `/` |
 | **K**eyboard shortcuts | |
 | E**x**amples ▸ | **T**utorial, **S**howcase |
 | A**b**out Pixel Deck... | The version, the license, Check for updates (`about`, section 11.5) |
 
 Explain turns the pointer into the help pointer (section 14). Search help
 opens the help search. In a box of help, `/` also opens the help search.
-Keyboard shortcuts opens the keys page.
+Find command opens the command bar, which finds a command by its name
+(section 14.2). Elsewhere, `/` also opens the command bar. Keyboard
+shortcuts opens the keys page.
 
 Examples lists the sample decks, and each entry opens its sample deck.
 An entry is named after the sample deck's file: `tutorial.pdeck` is
@@ -5311,8 +5315,9 @@ does not move.)
 Pressing `/` while the help pointer is active, or in any help box, opens
 **Search help** over it (`editor/search.py`, `HelpSearch` in
 `editor/help.py`). Every help box ends its keys with `/:search help`, and
-the help pointer's hint line includes it. Elsewhere, `/` is an ordinary
-character typed into a text object or a name.
+the help pointer's hint line includes it. Elsewhere, `/` opens Find
+command (section 14.2). While text is typed in a text object or a box,
+`/` is an ordinary character.
 
 - The query field has keyboard focus from the start. Typing filters the
   list below it, best match first. `↑↓` and a click select a row, `PgUp`
@@ -5336,8 +5341,12 @@ character typed into a text object or a name.
   "arrowhead" for the Outline box, "make a GIF" for Add frame and Edit
   frames). When two topics share a name, each is listed with the last two
   steps of its menu route (`Tools > Floodfill`, `Object > Interior`).
-- Ranking: a name or everyday word that equals the query, begins with it,
-  or contains it as whole words ranks first. Next come topics where each
+- Ranking: a name that equals the query ranks first. Next comes a name
+  that begins with the query, then an everyday word that equals the
+  query or begins with it, then a name or everyday word that contains
+  the query as whole words. A name that begins with the query therefore
+  ranks above an everyday word that equals the query: `keyboard` finds
+  Keyboard shortcuts before Shortcut keys. Next come topics where each
   word of the query starts a word of a name, of an everyday word, of the
   menu route, or, ranked lowest, of the text.
 - An empty query lists every topic by name, for browsing. A query that
@@ -5348,6 +5357,68 @@ character typed into a text object or a name.
 Every feature must be easy to discover. The menu bar therefore shows
 `Help:?`. The heading of every right-click menu, every hint line and the
 title menu show `?:help`.
+
+### 14.2 Finding a command
+
+Pressing `/` opens **Find command**, the command bar
+(`editor/commands.py`). Help > Find command opens it too. The command bar
+is an alternative to navigating the menus. It finds a command by its name
+and runs the command as the command's menu entry does.
+
+- In a box of help and while the help pointer is active, `/` opens
+  Search help instead (section 14.1). While text is typed in a text
+  object or a box, `/` types a slash.
+- Opening the command bar ends nothing. The text being typed, the drawing
+  in a picture, a GIF's frame editing, the pixels lifted by Select pixels
+  and the 50% view all stay as they are. The command that the user then
+  runs follows its own rules, as it does when its menu entry runs it.
+- The command bar is as wide as the screen. Its top edge is at the top of
+  the screen, where the menu bar is. Unlike a box, it does not move. Its
+  heading reads `/ FIND COMMAND`. The query field has keyboard focus from
+  the start.
+- What it lists: every command that the menu bar holds, once. The list
+  is read from the menus each time the command bar opens, so a command
+  that moves in the menus moves in the list too. An entry that opens a
+  submenu is not listed, but the entries of its submenu are. The four
+  targets of View > Pan are listed as Pan left, Pan up, Pan right and Pan
+  down. The decks in File > Open recent and Help > Examples are not
+  listed. The unsaved mark's menu repeats Save and Save as, which are
+  listed once, in the File menu.
+- Each row shows the command's menu route in a dim color
+  (`Object > Image > Frames >`), then the command's label as the menu
+  shows it now (`Frame time...`), and its shortcut at the right. A label
+  that depends on the selection shows the current label, such as Ungroup
+  for a selected group. An on/off entry shows its check mark while it is
+  on, and a choice shows its radio ring, as in the menu. The label has no
+  hot letter, because typing a letter enters that letter in the field.
+- A command that the menu bar shows gray is listed in gray. When a gray
+  command is highlighted, the first line of the command bar's foot states what
+  the command requires. This statement is the `gray:` text of the
+  command's help topic, and a long statement takes both lines of the
+  foot. `Enter` and a click do nothing on a gray command.
+- Ranking: the ranking of Search help (section 14.1). The command's label
+  is its name, and the `also:` words of its help topic are its everyday
+  words. Commands that rank the same are listed in menu-bar order. An
+  empty query lists every command in menu-bar order: the menus from File
+  to Help, each from top to bottom, with the entries of each submenu in
+  place of the entry that opens the submenu.
+- Typing updates the list and highlights its first row. `Backspace`
+  deletes the last character. `↑↓`, `PgUp` `PgDn`, `Home` and `End`
+  highlight a row, as in Search help. `Tab` fills the field with the
+  highlighted command's name and keeps that command highlighted. `Enter`
+  closes the command bar and runs the highlighted command. `?` explains
+  the highlighted command in a help box below its row, and `Esc` in the
+  help box returns to the command bar. `Esc` closes the command bar and
+  changes nothing.
+- Hovering over a row highlights the row. A click on a row runs the
+  command. The wheel scrolls the list, and the scroll bar can be dragged.
+  A click outside the command bar closes the command bar.
+- The first line of the foot gives the highlighted command's keys
+  through the menu bar (`Alt+O I E T:by menu`). The second line reads
+  `↑↓:choose  Tab:complete  Enter:run  ?:help  Esc:close`. On a gray
+  command, the second line leaves out `Enter:run`.
+- A query that finds nothing says so and remains editable.
+- Screens: `find_command`, `find_command_gray`.
 
 ## 15. Mouse pointers
 

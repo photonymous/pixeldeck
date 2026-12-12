@@ -139,7 +139,7 @@ _frame("frame.add", "&Add frame", do=lambda ge: ge.add(), needs=FRAMES)
 _frame("frame.remove", "&Remove frame", do=lambda ge: ge.remove(), applies=lambda ed: ed.frames.several())
 _frame("frame.earlier", "Move &earlier", do=lambda ge: ge.move(-1))
 _frame("frame.later", "Move &later", do=lambda ge: ge.move(1))
-_frame("frame.time", "Frame &time...", "/", do=lambda ge: ge.time_prompt())    # `/`: beside , and .
+_frame("frame.time", "Frame &time...", do=lambda ge: ge.time_prompt())
 _frame("frame.list", "Frame l&ist...", run=lambda ed: ed.frames.open_list())
 # The frame list's own letters (dialogs/slides.py), about its highlighted frame
 action("list.frame_add", "&Add", run=lambda ed: ed.frames.list_add(), help="frame.add", while_sketching=True)

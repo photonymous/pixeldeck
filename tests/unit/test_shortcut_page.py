@@ -161,7 +161,7 @@ _EVERYWHERE = (EDIT, POLYGON, TYPING, PIXELS, LISTS, FRAMES)
 
 ACTION_SECTIONS = {
     "file.fullscreen": (ANYWHERE,), "file.title_menu": (ANYWHERE,), "edit.screenshot": (ANYWHERE,),
-    "help.explain": (ANYWHERE,),
+    "help.explain": (ANYWHERE,), "help.find": (ANYWHERE,),
     "edit.char_map": (TYPING,), "obj.group": (EDIT, OBJECTS),
     "draw.colors": (DRAWING,), "draw.swap": (DRAWING,), "draw.tip": (DRAWING, PIXELS),
     "mirror.across": (TOOLS,), "mirror.down": (TOOLS,),

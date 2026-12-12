@@ -73,6 +73,8 @@ menu_object_next
 export_pdf
 help_scrolled
 help_search
+find_command
+find_command_gray
 export_gif
 gif_editing
 gif_frames_menu

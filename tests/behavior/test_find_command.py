@@ -1,0 +1,212 @@
+"""Help > Find command (`/`): the command bar, which finds a command by its
+name and runs it (editor/commands.py)."""
+
+import pytest
+
+from pixeldeck.editor import menus, search
+from pixeldeck.editor.actions import ACTIONS
+from pixeldeck.editor.commands import FindCommand, commands
+from pixeldeck.editor.help import HelpBox, topic
+
+from devtools.driver import Driver
+from tests.behavior.test_select_pixels import with_picture
+
+pytestmark = pytest.mark.commit
+
+
+def bar(d) -> FindCommand:
+    top = d.app.stack.top
+    assert isinstance(top, FindCommand), type(top).__name__
+    return top
+
+
+def listed(d) -> list:
+    return [c.action for c in commands(d.app.editor)]
+
+
+def slime_edited():
+    d = Driver().open_sample(6)
+    d.click_on("slime2").at(1200).key("Enter")
+    assert d.app.editor.gif_editing is not None
+    return d
+
+
+# -- the list of commands ---------------------------------------------------------------
+def test_the_list_holds_every_command_that_the_menu_bar_reaches_once_and_nothing_else():
+    """Computed from the menus themselves: when a command moves in the
+    menus, the list follows."""
+    reach, todo = set(), [n for menu, names in menus.BAR.items() if menu != menus.UNSAVED for n in names]
+    while todo:
+        n = todo.pop()
+        if n is None:
+            continue
+        a = ACTIONS[n]
+        if a.sub in menus.SUBMENUS:
+            todo += menus.SUBMENUS[a.sub]
+        elif a.cells:
+            reach |= {cell for cell, _glyph, _key in a.cells}
+        elif a.sub is None:
+            reach.add(n)
+    names = listed(Driver())
+    assert len(names) == len(set(names))
+    assert set(names) == reach
+
+
+def test_entries_that_open_a_submenu_are_not_listed_and_the_pan_row_lists_its_four_targets():
+    names = listed(Driver())
+    for n in ("file.recent", "help.examples", "file.export_menu", "obj.image", "obj.frames", "view.pan"):
+        assert n not in names, n
+    for n in ("view.pan_left", "view.pan_up", "view.pan_right", "view.pan_down"):
+        assert n in names, n
+
+
+def test_the_list_is_in_menu_bar_order_and_each_route_is_the_route_that_help_gives():
+    cs = commands(Driver().app.editor)
+    assert [c.action for c in cs[:3]] == ["file.new", "file.open", "file.save"]
+    assert cs[-1].action == "file.about"
+    for c in cs:
+        if not c.action.startswith("view.pan_"):
+            assert c.route == search.route(c.action), c.action
+    pan = next(c for c in cs if c.action == "view.pan_left")
+    assert (pan.where, pan.label, pan.shortcut) == ("View > ", "Pan left", "Shift+←")
+    time = next(c for c in cs if c.action == "frame.time")
+    assert (time.where, time.label, time.shortcut) == ("Object > Image > Frames > ", "Frame time...", "")
+
+
+def test_a_label_that_follows_the_selection_is_listed_as_the_menu_shows_it_now():
+    d = Driver().open_sample(1)
+    d.key("Ctrl+a", "Ctrl+g")
+    group = next(c for c in commands(d.app.editor) if c.action == "obj.group")
+    assert group.label == "Ungroup" and not group.gray
+
+
+def test_a_command_that_the_menu_bar_shows_gray_is_gray_with_what_it_needs():
+    d = Driver()
+    time = next(c for c in commands(d.app.editor) if c.action == "frame.time")
+    assert time.gray and time.why == topic("frame.time")["gray"]
+    assert not menus.fits(d.app.editor, "frame.time")
+
+
+# -- the command bar ---------------------------------------------------------------------
+def test_slash_opens_the_command_bar_and_esc_closes_it_changing_nothing():
+    d = Driver().open_sample(1)
+    d.click_on(next(iter(d.tags[1])))
+    selection, tool = set(d.session.selection), d.session.tool
+    d.key("/")
+    b = bar(d)
+    assert b.box[:2] == (1, 1) and b.box[2] == 318
+    d.key("Esc")
+    assert not isinstance(d.app.stack.top, FindCommand)
+    assert set(d.session.selection) == selection and d.session.tool == tool
+
+
+def test_help_find_command_opens_the_command_bar_and_names_its_key():
+    d = Driver().key("Alt+h")
+    row = next(i for i in d.app.stack.top.levels[0].items if i and i.plain == "Find command")
+    assert row.key == "/" and row.letter == "F"
+    d.key("f")
+    bar(d)
+
+
+def test_enter_runs_the_highlighted_command():
+    d = Driver()
+    slides = len(d.session.deck.slides)
+    d.key("/").type("add slide").key("Enter")
+    assert len(d.session.deck.slides) == slides + 1
+    assert not isinstance(d.app.stack.top, FindCommand)
+    d.key("/").type("undo")
+    assert bar(d).chosen().action == "edit.undo"
+    d.key("Enter")
+    assert len(d.session.deck.slides) == slides
+
+
+def test_a_name_that_starts_with_the_query_ranks_first():
+    d = Driver().key("/").type("fill")
+    found = [c.action for c in bar(d).found]
+    assert found.index("pixels.fill") < found.index("tool.fill")
+
+
+def test_tab_completes_the_name_of_the_highlighted_command_and_keeps_it_highlighted():
+    d = Driver().key("/").type("flood").key("Tab")
+    b = bar(d)
+    assert b.query == "Floodfill" and b.chosen().action == "tool.fill"
+
+
+def test_a_gray_command_says_what_it_needs_and_enter_does_not_run_it():
+    d = Driver().key("/").type("frame time")
+    b = bar(d)
+    assert b.chosen().action == "frame.time" and b.chosen().gray
+    d.key("Enter")
+    assert d.app.stack.top is b
+
+
+def test_question_mark_explains_the_highlighted_command_and_esc_goes_back_to_the_bar():
+    d = Driver().key("/").type("frame time").key("?")
+    help_box = d.app.stack.top
+    assert isinstance(help_box, HelpBox) and help_box.title == "FRAME TIME"
+    assert help_box.text.startswith(topic("frame.time")["gray"] + "\n")
+    d.key("Esc")
+    bar(d)
+
+
+def test_hovering_highlights_a_row_a_click_runs_it_and_a_click_outside_closes_the_bar():
+    d = Driver().key("/").type("zoom")
+    b = bar(d)
+    d.frame()
+    x, y, w, h = b.rows[1]
+    d.move(x + 40, y + 3)
+    assert b.selected == 1
+    ran = b.chosen().action
+    assert ran in ("view.zoom_in", "view.zoom_out")
+    k = d.app.editor.view.k
+    d.click(x + 40, y + 3)
+    assert not isinstance(d.app.stack.top, FindCommand)
+    assert d.app.editor.view.k != k or d.app.editor.view.half
+    d.key("/").frame()
+    d.click(160, 170)
+    assert not isinstance(d.app.stack.top, FindCommand)
+
+
+def test_slash_types_a_slash_in_a_text_object():
+    d = Driver().key("t").click(100, 100).type("a/b")
+    assert d.app.editor.typing.obj.text == "a/b"
+
+
+def test_slash_keeps_the_editing_of_a_gifs_frames_which_runs_frame_time_from_the_bar():
+    d = slime_edited()
+    ge = d.app.editor.gif_editing
+    d.key(",", "/")
+    bar(d)
+    assert d.app.editor.gif_editing is ge
+    d.type("frame time").key("Enter")
+    assert d.app.stack.top.title == f"FRAME {ge.working.frame + 1} TIME, MS"
+    d.key("Esc")
+    assert d.app.editor.gif_editing is ge
+
+
+def test_slash_keeps_the_pixels_lifted_by_select_pixels_where_they_are():
+    d = with_picture()
+    d.key("u").drag((41, 41), (41, 43)).drag((41, 41), (41, 44))
+    lifted = d.app.editor.lifted()
+    assert lifted is not None
+    d.key("/")
+    bar(d)
+    d.key("Esc")
+    assert d.app.editor.lifted() is not None and d.session.tool == "marquee"
+
+
+def test_slash_in_the_50_percent_view_opens_the_bar_and_stays_in_that_view():
+    d = Driver().open_sample(1).key("Ctrl+-")
+    assert d.app.editor.view.half
+    d.key("/")
+    bar(d)
+    assert d.app.editor.view.half
+    d.key("Esc")
+    assert d.app.editor.view.half
+
+
+def test_frame_time_has_no_key():
+    assert ACTIONS["frame.time"].shortcut == ""
+    d = slime_edited().key("Alt+o", "i", "e")
+    row = next(i for i in d.app.stack.top.levels[-1].items if i and i.plain == "Frame time...")
+    assert row.key == ""

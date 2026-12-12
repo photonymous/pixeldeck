@@ -348,6 +348,18 @@ def _():
     return d.key("?", "/").type("fill").key("Down")     # search help, from the help pointer
 
 
+@golden("find_command")
+def _():
+    # Help > Find command (`/`): the commands that match "color", best first.
+    return Driver().open_sample(4, modified=True).key("/").type("color").leave()
+
+
+@golden("find_command_gray")
+def _():
+    # A gray command highlighted: the foot of the bar says what it needs.
+    return Driver().open_sample(4, modified=True).key("/").type("frame time").leave()
+
+
 @golden("help_selected_object")
 def _():
     d = Driver().open_sample(0, modified=True).click_on("deck")

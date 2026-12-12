@@ -450,8 +450,11 @@ def test_12_slash_types_as_text_while_editing():
 def test_12_hot_short_or_keys_finds_the_page_of_keyboard_shortcuts_first():
     """What is on that page is held to the code by tests/unit/test_shortcut_page.py."""
     from pixeldeck.editor import help as H, search as S
-    for query in ("hot", "hotkeys", "short", "shortcuts", "keys", "keyboard", "cheat sheet"):
+    for query in ("hot", "hotkeys", "short", "shortcuts", "keys", "cheat sheet"):
         assert S.search(H.index(), query)[0].topic == "keys", query
+    # A name that starts with the query ranks first: Help > Keyboard
+    # shortcuts, which opens the same page.
+    assert [e.topic for e in S.search(H.index(), "keyboard")[:2]] == ["help.keys", "keys"]
 
 
 def test_12_a_list_in_help_has_no_empty_lines_between_its_items_and_indents_what_they_wrap_onto():

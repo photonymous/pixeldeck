@@ -31,7 +31,8 @@ def test_the_bar_has_seven_menus_with_the_moved_entries_and_help_is_one_item_wit
     assert menus.BAR["View"] == ["view.zoom_in", "view.zoom_out", "view.actual", "view.pan", None,
                                  "slide.preview", "slide.present", "slide.present_here", None,
                                  "file.fullscreen", "draw.crosshairs", None, "file.title_menu"]
-    assert menus.BAR["Help"] == ["help.explain", "help.search", "help.keys", "help.examples", None, "file.about"]
+    assert menus.BAR["Help"] == ["help.explain", "help.search", "help.find", "help.keys", "help.examples", None,
+                                 "file.about"]
     for name in ("file.fullscreen", "file.about", "file.title_menu"):
         assert name not in menus.BAR["File"]
     assert not {"slide.preview", "slide.present", "slide.present_here"} & set(menus.BAR["Slide"])

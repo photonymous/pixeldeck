@@ -39,6 +39,7 @@ from . import marks, menus
 from .aim import Aim
 from .actions import ACTIONS, actions_for
 from .barkeys import BarKeys
+from .commands import FindCommand
 from .dropper import DropperSwitch
 from .editing import Editing, PictureEditing
 from .files import FileOps
@@ -233,18 +234,18 @@ class Editor(Layer):
         if name is None:
             # The menu bar leaves it so: the command chosen there decides
             # (`run`), so Select pixels keeps what is chosen for Invert
-            # selection and Fill with color. `?` does too: asking changes nothing.
-            return ev.alt or ev.key in ("Alt", "?")
+            # selection and Fill with color. `?` and `/` do too: asking changes nothing.
+            return ev.alt or ev.key in ("Alt", "?", "/")
         return self.keeps_drawing(name)
 
     def idle_key(self, ev: Key) -> bool:
         """Does this key do nothing while a picture is drawn in? It is no
-        command's (as things are selected), does not open the menu bar or
-        help, and moves neither the view nor the picture. Such a key is
+        command's (as things are selected), does not open the menu bar,
+        help or the command bar, and moves neither the view nor the picture. Such a key is
         left to do nothing: ending the drawing, as a key of something else
         does, would lose what Select pixels has selected to a slip of the
         finger."""
-        if self.key_action(ev) is not None or ev.alt or ev.key in ("Alt", "?", "Esc"):
+        if self.key_action(ev) is not None or ev.alt or ev.key in ("Alt", "?", "/", "Esc"):
             return False
         if self.shift_arrow(ev):
             return False
@@ -619,11 +620,18 @@ class Editor(Layer):
         return True
 
     def command_key(self, ev: Key) -> bool:
-        """The menu bar (Alt), help (`?`), Enter on a bitmap, the action table."""
+        """The menu bar (Alt), help (`?`), the command bar (`/`), Enter on a
+        bitmap, the action table. `?` and `/` run no command themselves, so
+        nothing ends for them: neither the text being typed, which takes
+        them as characters first, nor the drawing in a picture, nor the
+        pixels lifted by Select pixels."""
         if ev.alt and not ev.ctrl and self.barkeys.key(ev):
             return True
         if ev.key == "?":
             self.help.key()
+            return True
+        if ev.key == "/" and not ev.ctrl:
+            self.find_command()
             return True
         if self.enter_draws(ev):
             return True
@@ -632,6 +640,10 @@ class Editor(Layer):
             self.run(name)
             return True
         return False
+
+    def find_command(self) -> None:
+        """`/`, or Help > Find command: the command bar (editor/commands.py)."""
+        self.app.stack.push(FindCommand(self, self.app.now))
 
     def arrow_key(self, ev: Key) -> bool:
         """Shift with an arrow key pans a zoomed view; a plain arrow key

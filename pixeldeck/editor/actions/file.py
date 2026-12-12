@@ -31,11 +31,14 @@ action("file.fullscreen", "&Fullscreen", "F11", checked=lambda ed: ed.app.platfo
        run=lambda ed: ed.app.toggle_fullscreen())
 action("file.preferences", "&Preferences...", run=lambda ed: ed.files.preferences_dialog())
 action("file.about", "A&bout Pixel Deck...", run=lambda ed: ed.files.about_dialog())
-# The Help menu. `?` is the editor's own (Editor.command_key), shown here. `/`
-# searches help in help's own boxes (editor/help.py); on the slide it is Frame
-# time's, so Search help has no key of its own.
+# The Help menu. `?` and `/` are the editor's own (Editor.command_key), shown
+# here. In help's own boxes, `/` searches help instead (editor/help.py), so
+# Search help has no key of its own. Find command keeps the pixels lifted
+# by Select pixels where they are, as asking for help does.
 action("help.explain", "&Explain", "?", bind=False, run=lambda ed: ed.help.key(), while_sketching=True)
 action("help.search", "&Search help", run=lambda ed: ed.help.search(), while_sketching=True)
+action("help.find", "&Find command", "/", bind=False, run=lambda ed: ed.find_command(),
+       while_sketching=True, on_pixels=True)
 action("help.keys", "&Keyboard shortcuts", run=lambda ed: ed.help.keys_page(), while_sketching=True)
 # The sample decks: gray in a copy of Pixel Deck that has none, such as a pip install.
 action("help.examples", "E&xamples", sub="examples", applies=lambda ed: bool(ed.app.platform.sample_decks()),

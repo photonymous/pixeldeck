@@ -43,7 +43,7 @@ from .pickers.base import previewing
 
 NOTE = "EDITING GIF"
 NOTE_KEYS = [("Esc", "done")]
-KEYS_HINT = [(",.", "frame"), ("/", "time"), ("Space", "preview"), ("Esc", "done"), HELP]
+KEYS_HINT = [(",.", "frame"), ("Space", "preview"), ("Esc", "done"), HELP]
 
 # The frame bar's parts, left to right: what each does, as the action
 # behind it (whose help topic explains it), and what the hint line says
@@ -569,7 +569,7 @@ class FrameOps:
 
 def part_key(part: str) -> str:
     """The key that does what a part of the frame bar does: its action's
-    shortcut (`,` `.` `/` `K`), or "" for a part that has none."""
+    shortcut (`,` `.` `K`), or "" for a part that has none."""
     return ACTIONS[PART_ACTION[part]].shortcut
 
 

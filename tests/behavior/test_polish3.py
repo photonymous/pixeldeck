@@ -459,7 +459,7 @@ def slime_edited(d=None):
 
 
 def test_10_the_clock_between_next_and_play_opens_the_frame_time_box_for_the_frame_showing():
-    from pixeldeck.editor.gifedit import CLOCK_ICON, ICON_W, PARTS
+    from pixeldeck.editor.gifedit import CLOCK_ICON, ICON_W, KEYS_HINT, PARTS
     assert PARTS.index("time") == PARTS.index("next") + 1 == PARTS.index("play") - 1
     assert CLOCK_ICON == (".#####.", "#..#..#", "#..#..#", "#..##.#", "#.....#", "#.....#", ".#####.")
     d = slime_edited()
@@ -470,23 +470,11 @@ def test_10_the_clock_between_next_and_play_opens_the_frame_time_box_for_the_fra
     x, y, w, h = parts["time"]
     assert w == ICON_W
     d.move(x + w // 2, y + h // 2)
-    assert d.app.editor.status.hint()[0] == ("/", "frame time")
+    assert d.app.editor.status.hint() == KEYS_HINT                # Frame time has no key
     d.click(x + w // 2, y + h // 2)
     assert d.app.stack.top.title == f"FRAME {frame + 1} TIME, MS"
     d.key("Backspace", "Backspace", "Backspace").type("250").key("Enter")
     assert ge.gif().times()[frame] == 250 and ge.working.frame == frame
-
-
-def test_10_slash_does_the_same_from_the_keys_and_the_menu_and_the_hint_name_it():
-    d = slime_edited()
-    ge = d.app.editor.gif_editing
-    d.key(",", "/")
-    assert d.app.stack.top.title == f"FRAME {ge.working.frame + 1} TIME, MS"
-    d.key("Esc")
-    assert ("/", "time") in d.app.editor.status.hint()
-    d.key("Alt+o", "i", "e")
-    row = next(i for i in d.app.stack.top.levels[-1].items if i and i.plain == "Frame time...")
-    assert row.key == "/"
 
 
 def test_10_the_wider_bar_still_fits_beside_a_gif_at_the_screens_edge():

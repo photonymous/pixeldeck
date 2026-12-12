@@ -242,6 +242,9 @@ you the keys you need in context:
 - **Searchable help.** Press `?` and then `/`, and type the name of
   a command or an everyday word, such as "eraser" or "make a GIF". Press
   `Enter` to open the highlighted topic.
+- **Find command.** Press `/` and type part of a command's name. The
+  list shows where each command is in the menus and its shortcut. Press
+  `Enter` to run the highlighted command.
 
 ## Saving, exporting and preferences
 

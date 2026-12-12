@@ -86,6 +86,13 @@ Changes the pointer into the help pointer. Click anything on the screen to see a
 also: find help, search
 Opens the help search. Type a word, and then choose a topic from the list. In a box of help, pressing / does the same.
 
+== help.find
+also: command bar, command palette, run a command, find a command, find an action, quick actions, search commands, search menus
+Opens the command bar at the top of the screen. Type part of a command's name. The commands that match are listed below the field, best match first.
+Each row shows the command's menu route, its name as the menu shows it, and its shortcut. Press Up and Down to highlight a row. Press Enter or click a row to run the highlighted command. Press Tab to fill in the full name of the highlighted command. Press Esc to close the command bar.
+A gray command cannot run now. When a gray command is highlighted, the bottom line of the command bar says what the command needs. Press ? to explain the highlighted command.
+Pressing / opens the command bar too. While you type text, / types a slash instead. In a box of help, / searches help.
+
 == help.keys
 also: shortcut list, keys page
 Shows every keyboard shortcut, grouped by context.
@@ -689,7 +696,7 @@ Moves the current frame one position later in the animation.
 == frame.time
 gray: Select or edit one GIF to set a frame's duration.
 Sets how long the current frame is displayed, in milliseconds. Values are rounded to multiples of 10 ms, from 20 ms to 60000 ms (60 seconds), and the status readout updates as you type.
-While editing GIF frames, press / (located next to , and ., which step through frames) or click the clock icon on the frame bar to set the current frame's duration.
+While editing GIF frames, click the clock icon on the frame bar to set the current frame's duration.
 
 == frame.list
 gray: Select or edit one GIF to list its frames.
@@ -705,14 +712,14 @@ Sets the same display duration (in milliseconds) for every frame of the GIF.
 == gif.editing
 title: EDITING A GIF
 The GIF is paused on a single frame and displayed upright at 1:1 pixel size for editing with the Pencil and Floodfill tools. Drawing past an edge automatically expands the canvas across all frames (adding transparent pixels to the other frames), just as with a bitmap; when Tiled mode is enabled, strokes wrap around instead. To expand or crop the canvas across all frames without stretching pixels, drag any edge with the Pencil tool.
-Use the frame bar below to step between frames, set the current frame's duration (click the clock icon or press /), preview playback, or duplicate the current frame. Open Object > Image > Frames for all frame commands. Press Ctrl+Z to undo strokes or frame edits one step at a time.
+Use the frame bar below to step between frames, set the current frame's duration with the clock icon, preview playback, or duplicate the current frame. Open Object > Image > Frames for all frame commands. Press Ctrl+Z to undo strokes or frame edits one step at a time.
 Press Esc to finish editing and restore the GIF's slide size and rotation. The GIF remains selected with the Select tool so you can move, resize, or rotate it, and pressing Enter returns to frame editing with your previous tool. Pressing another shortcut (such as PgDn or S) also exits frame editing and runs that command.
-keys: ,.:frame | /:time | Space:preview | Click:draw | Ctrl+Z:undo | Esc:done
+keys: ,.:frame | Space:preview | Click:draw | Ctrl+Z:undo | Esc:done
 
 == region.gif_note
 title: EDITING GIF
 Frame editing is active for this GIF. Every stroke and frame edit is applied immediately with no separate confirm step; press Ctrl+Z to undo changes one at a time, and press Esc when finished.
-keys: Esc:done | ,.:frame | /:time | Space:preview
+keys: Esc:done | ,.:frame | Space:preview
 
 # ---------------------------------------------------------------- Kinds
 == kind.line
@@ -1020,6 +1027,7 @@ also: hotkeys, hot keys, keyboard shortcuts, shortcuts, keys, keyboard, key bind
 All keyboard shortcuts, grouped by context. Shortcuts without Ctrl apply to the slide and are inactive while typing text or when a box is open. For details on any command, highlight it in a menu and press ?, or search help. Wherever the arrow keys move through a set of items, such as menu entries, the rows of a box, list rows, swatches, or dither patterns, Home and End go to the first and last item.
 ANYWHERE
 - ?: help for what you click next
+- /: find a command
 - / (in help): search help
 - Alt: show or hide the menu bar
 - Alt+F, Alt+E, Alt+V, Alt+S, Alt+T, Alt+O, Alt+H: open a menu
@@ -1127,7 +1135,6 @@ TYPING TEXT
 - Esc: finish
 GIF FRAMES (while editing)
 - , .: previous, next frame
-- /: set current frame duration
 - K: onion skin
 - Space (hold): preview animation on the slide
 - Esc: done

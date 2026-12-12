@@ -17,6 +17,14 @@ messages have the details.
   alone. GIFs that start on a click wait, and Right or a click starts
   them. The window does not switch to fullscreen.
 - View > Preview ends with Esc.
+- The new Help > Find command function finds a command by name. Press `/`
+  and type part of the command's name. The list shows each command's
+  menu route, label and shortcut. Press Enter to run the highlighted
+  command.
+- Frame time no longer has the `/` key. The frame bar's clock and the
+  Frames submenu still open Frame time.
+- In Search help, a name that begins with the query ranks above an
+  everyday word that equals the query.
 
 ## 0.7.0 (December 10, 2026)
 

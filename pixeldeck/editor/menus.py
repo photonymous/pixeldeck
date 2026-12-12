@@ -62,7 +62,7 @@ BAR = {
               "slide.next", "slide.previous", "slide.list"],
     "Tools": [f"tool.{t.name}" for t in TOOLS] + [SEP, "draw.new_qr", "draw.tip", "draw.mirror", "draw.tiled",
                                                   SEP, "draw.colors", "draw.swap"],
-    "Help": ["help.explain", "help.search", "help.keys", "help.examples", SEP, "file.about"],
+    "Help": ["help.explain", "help.search", "help.find", "help.keys", "help.examples", SEP, "file.about"],
 }
 
 # What can be done to an object: what any object can have done to it, then

@@ -239,14 +239,14 @@ class HalfView:
 
     def key(self, ev: Key) -> bool:
         """A key in the 50% view: False if it has been dealt with here.
-        `?` and the menu bar are as ever. Esc goes back to 1x, after it has
+        `?`, `/` and the menu bar are as ever. Esc goes back to 1x, after it has
         deselected what was selected here. While nothing has been done
         here yet (`engage`), a key of nothing does nothing; a key of a tool
         or of the editing in place, Enter, and every key while a text is
         typed go back to 1x, to what was going on, and do there what they
         do; an arranging key (the arrows, Del, the clipboard's, undo,
         another slide) is something done here."""
-        if ev.key in ("?", "Alt") or ev.alt:
+        if ev.key in ("?", "/", "Alt") or ev.alt:
             return True
         if ev.key == "Esc" and not ev.mods:
             if self.resume is not None and self.ed.session.selection:

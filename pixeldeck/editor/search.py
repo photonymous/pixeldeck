@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from ..ui.widgets import parse_hot
 from . import menus
@@ -93,9 +93,11 @@ def _word_match(token: str, text: str) -> bool:
 
 # What a match is worth. The whole query against a name or an everyday word
 # (the same, its start, a word in it) ranks ahead of the query's words found
-# one by one, each by where it is found.
+# one by one, each by where it is found. A name that starts with the query
+# ranks ahead of an everyday word that equals the query: "keyboard" finds
+# Keyboard shortcuts first, and Shortcut keys after it.
 PHRASE_IN_NAME = (1000, 800, 600)
-PHRASE_IN_ALSO = (900, 700, 500)
+PHRASE_IN_ALSO = (750, 700, 500)
 WORD_IN_NAME, WORD_IN_ALSO, WORD_IN_ROUTE, WORD_IN_TEXT = 60, 50, 30, 5
 
 
@@ -136,9 +138,15 @@ def score(e: Entry, query: str) -> int:
     return max(best, total)
 
 
-def search(entries: List[Entry], query: str) -> List[Entry]:
-    """The entries that match, best first; with no query, all of them by name."""
+def by_name(e: Entry) -> str:
+    return e.name.lower()
+
+
+def search(entries: List[Entry], query: str, order: Callable[[Entry], object] = by_name) -> List[Entry]:
+    """The entries that match, best first. Entries that score the same are
+    listed in `order`, by name unless another order is given. With no
+    query, every entry is listed in that order."""
     if not words(query):
-        return sorted(entries, key=lambda e: e.name.lower())
+        return sorted(entries, key=order)
     scored = [(score(e, query), e) for e in entries]
-    return [e for s, e in sorted((p for p in scored if p[0] > 0), key=lambda p: (-p[0], p[1].name.lower()))]
+    return [e for s, e in sorted((p for p in scored if p[0] > 0), key=lambda p: (-p[0], order(p[1])))]

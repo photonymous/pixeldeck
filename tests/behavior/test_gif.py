@@ -475,8 +475,7 @@ def test_s3_see_it_move_the_bar_and_the_menu_play_it_with_every_frame_where_the_
     d.at(GIF_TIME + 800 * 2)                                   # slime2 is eight times slower: 800 ms a frame
     shown = ge(d).shown_frame()
     d.move(160, 20)                                            # off the bar, whose buttons have hints of their own
-    assert d.app.editor.status.hint() == [(",.", "frame"), ("/", "time"), ("Space", "preview"), ("Esc", "done"),
-                                   ("?", "help")]
+    assert d.app.editor.status.hint() == [(",.", "frame"), ("Space", "preview"), ("Esc", "done"), ("?", "help")]
     bar_click(d, "play")
     assert not ge(d).playing and ge(d).working.frame == shown
     d.key("Alt+o", "i", "e")
@@ -640,8 +639,8 @@ def test_s3_the_hint_line_names_the_key_of_a_part_of_the_bar_and_never_says_clic
     _box, parts = ge(d).bar()
     for part, says in (("previous", [(",", "previous frame"), ("?", "help")]),
                        ("next", [(".", "next frame"), ("?", "help")]),
-                       ("time", [("/", "frame time"), ("?", "help")]),
-                       ("count", KEYS_HINT), ("play", KEYS_HINT), ("add", KEYS_HINT)):   # no key: the keys
+                       ("time", KEYS_HINT), ("count", KEYS_HINT), ("play", KEYS_HINT),
+                       ("add", KEYS_HINT)):                                            # no key: the keys
         x, y, w, h = parts[part]
         d.move(x + w // 2, y + h // 2)
         assert d.app.editor.status.hint() == says, part
