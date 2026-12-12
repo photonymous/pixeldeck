@@ -134,10 +134,19 @@ def menu_window(items: Sequence[Optional[Item]], first: int, room: int) -> Tuple
     return first, stop
 
 
-def rows_room(max_h: int, title: Optional[str]) -> int:
+def head_h(title: Optional[str], grip: bool = True) -> int:
+    """The height of a menu's heading band, with the keyline under it: 0
+    for a menu without a title. The deck's filename, in a heading band
+    without a grip, has one more row of pixels under it."""
+    if not title:
+        return 0
+    return T.TITLE_H + (0 if grip else 1)
+
+
+def rows_room(max_h: int, title: Optional[str], grip: bool = True) -> int:
     """The height a menu `max_h` high has for its rows: less its border
     and its heading band, if it has a title."""
-    return max_h - 4 - (T.TITLE_H if title else 0)
+    return max_h - 4 - head_h(title, grip)
 
 
 def menu_size(items: Sequence[Optional[Item]], title: Optional[str] = None,
@@ -150,12 +159,12 @@ def menu_size(items: Sequence[Optional[Item]], title: Optional[str] = None,
     right_w = max([text_w(i.key) for i in rows] + [i.sample_w for i in rows]
                   + [(T.CHAR_W + (text_w(i.key) + 4 if i.key else 0)) if i.sub else 0 for i in rows])
     w = 10 + labels_w + (10 + right_w if right_w else 0) + 5
-    head = T.TITLE_H if title else 0
+    head = head_h(title, grip)
     if title:
         w = max(w, text_w(title) + (13 + HEAD_RIGHT + hints_w([HELP]) if grip else 10))
     h = rows_h(items) + 4 + head
     if max_h is not None and h > max_h:
-        a, b = menu_window(items, first, rows_room(max_h, title))
+        a, b = menu_window(items, first, rows_room(max_h, title, grip))
         h = (rows_h(items[a:b]) + 4 + head
              + (T.ROW_H if a > 0 else 0) + (T.ROW_H if b < len(items) else 0))
     return w, h
@@ -184,8 +193,8 @@ def menu_layout(x: int, y: int, items: Sequence[Optional[Item]], title: Optional
     w, h = menu_size(items, title, max_h, first, grip)
     a, b = 0, len(items)
     if max_h is not None:
-        a, b = menu_window(items, first, rows_room(max_h, title))
-    cy = y + 2 + (T.TITLE_H if title else 0)
+        a, b = menu_window(items, first, rows_room(max_h, title, grip))
+    cy = y + 2 + head_h(title, grip)
     up = down = None
     if a > 0:
         up = (x, cy, w, T.ROW_H)
@@ -215,12 +224,13 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
     x, y, w, h = layout.box
     panel(c, x, y, w, h)
     if title:
-        c.fill_rect(x + 1, y + 1, w - 2, T.TITLE_H - 1, T.TITLE_BG)
+        band = head_h(title, grip)
+        c.fill_rect(x + 1, y + 1, w - 2, band - 1, T.TITLE_BG)
         c.text(x + 5, y + 2, title, font, T.TITLE_TEXT)
         if grip:
             hints(c, x + w - HEAD_RIGHT - hints_w([HELP]), y + 2, [HELP])
             draw_grip(c, x, y, w)
-        c.hline(x + 1, y + T.TITLE_H, w - 2, T.EDGE)
+        c.hline(x + 1, y + band, w - 2, T.EDGE)
 
     def more(box, arrow: str, hidden) -> None:
         cy = box[1]
@@ -232,7 +242,7 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
 
     if layout.up is not None:
         more(layout.up, "▴", items[:layout.first])
-    cy = y + 2 + (T.TITLE_H if title else 0) + (T.ROW_H if layout.up is not None else 0)
+    cy = y + 2 + head_h(title, grip) + (T.ROW_H if layout.up is not None else 0)
     for n in range(layout.first, layout.stop):
         item = items[n]
         if item is None:
@@ -373,7 +383,7 @@ class MenuLevel:
         self.first = clamp(self.first + delta, 0, last)
 
     def window_for(self, first: int):
-        return menu_window(self.items, first, rows_room(self.max_h, self.title))
+        return menu_window(self.items, first, rows_room(self.max_h, self.title, self.grip))
 
     def show(self, n: int) -> None:
         """Scroll as little as possible so that row n is in view."""

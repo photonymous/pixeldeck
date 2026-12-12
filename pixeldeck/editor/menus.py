@@ -23,7 +23,7 @@ from ..pixels.events import MouseDown, MouseMove
 from ..pixels.geom import clamp
 from ..pixels.surface import H, W
 from ..ui import theme as T
-from ..ui.menu import SUB_MAX_H, Cell, Item, MenuChain, MenuLevel, menu_size
+from ..ui.menu import SUB_MAX_H, Cell, Item, MenuChain, MenuLevel, head_h, menu_size
 from ..ui.widgets import hot_letter, menu_bar_layout, parse_hot
 from .actions import ACTIONS
 from .actions.registry import never
@@ -400,7 +400,7 @@ class BarMenu(MenuChain):
         if level.title is None:
             return super().regions()
         x, y, w, _h = level.box()
-        return [((x, y, w, T.TITLE_H), "region.deck_name")] + super().regions()
+        return [((x, y, w, head_h(level.title, level.grip)), "region.deck_name")] + super().regions()
 
 
 def clear_of(ed) -> list:
