@@ -31,6 +31,7 @@ messages have the details.
 - During a presentation of a deck with unsaved changes, the window's
   close button now ends the presentation and asks whether to save the
   changes.
+- Shortened the help text. Fewer help boxes scroll.
 
 ## 0.7.0 (December 10, 2026)
 
