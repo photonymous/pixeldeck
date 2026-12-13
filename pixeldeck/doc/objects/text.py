@@ -304,6 +304,10 @@ class Text(RotatesAboutMiddle, Obj):
     def describe(self, frame: int = 0) -> str:
         return f"TEXT {fonts.info(self.font).label} {scale_label(self.sx)}x{scale_label(self.sy)}"
 
+    def named(self, frame: int = 0) -> str:
+        """TEXT alone: the status readout does not name the font or the scale."""
+        return self.KIND
+
     def colors(self):
         return [self.style.ink] if self.style.ink is not None else []
 

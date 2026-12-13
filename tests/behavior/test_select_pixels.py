@@ -437,7 +437,7 @@ def test_the_readout_is_about_the_selected_pixels_while_there_are_some():
     d.click(x, y).key("u").click(x, y)
     assert d.app.editor.status.text() == "COLOR 135x17"             # not BITMAP 135x17
     d.key("Esc")
-    assert d.app.editor.status.text().startswith("BITMAP")
+    assert d.app.editor.status.text().startswith("EDITING BITMAP")
 
 
 def test_in_hand_with_nothing_chosen_the_hint_says_what_shift_and_ctrl_do():

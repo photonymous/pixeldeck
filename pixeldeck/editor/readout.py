@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ..pixels.surface import H
+from ..pixels.surface import H, W
 from ..ui import theme as T
 from ..ui.widgets import HELP, corner_note_box, hint_line_box, status_box
 from . import help as helpmod
@@ -116,10 +116,27 @@ class Readout:
     def says_something(self) -> bool:
         """While something is dragged, resized, rotated or drawn (it gives the
         size as it changes); for a moment after the tool, the slide or the
-        zoom changes; with the menu bar (Alt); and for as long as the editor
-        is in a mode of its own, which the note above it names."""
+        zoom changes; with the menu bar (Alt); for as long as the editor
+        is in a mode of its own, which the note above it names; and for as
+        long as a zoomed view hides the entire selection
+        (`selection_out_of_view`)."""
         return (self.ed.tool.busy or self.ed.app.overlay or self.note() is not None or self.ed.view.half
-                or self.ed.app.now < self.status_until)
+                or self.ed.app.now < self.status_until or self.selection_out_of_view())
+
+    def selection_out_of_view(self) -> bool:
+        """Is the view zoomed in, with objects selected and no part of any
+        selected object on the screen? The readout then names the
+        selection until part of the selection comes into view or the view
+        returns to 1x."""
+        v = self.ed.view
+        objs = self.ed.session.selected()
+        if not v.zoomed or v.half or not objs:
+            return False
+        for obj in objs:
+            x, y, w, h = v.box(obj.box())
+            if x < W and y < H and x + w > 0 and y + h > 0:
+                return False
+        return True
 
     def watch(self) -> None:
         """After every event: a change of the tool, the slide or the zoom
@@ -234,9 +251,10 @@ class Readout:
             self.status_at = status_at
 
     def parts(self) -> tuple:
-        """What the readout says, part by part: the tool or the selected
-        object, the zoom when it is not 1x, and the slide number and count
-        (`SELECT | 5/8`, `CIRCLE 48x48 | 4x | 5/8`)."""
+        """What the readout says, part by part: the tool, or the selected
+        object or the object edited in place, the zoom when it is not 1x,
+        and the slide number and count (`SELECT | 5/8`,
+        `CIRCLE 48x48 SELECTED | 4x | 5/8`, `EDITING BITMAP 8x8 | 1/1`)."""
         s = self.ed.session
         zoom = ("50%",) if self.ed.view.half else (f"{self.ed.view.k}x",) if self.ed.view.zoomed else ()
         return (self.text(), *zoom, f"{s.slide_no + 1}/{len(s.deck.slides)}")
@@ -249,12 +267,26 @@ class Readout:
         if now is not None:
             return now
         said = self.ed.editing.readout() if self.ed.editing is not None else None
-        if said is not None:
-            return said
         objs = s.selected()
-        if objs:
-            return self.ed.described(objs)
-        return self.ed.tool.status(self.ed)
+        if said is None and objs:
+            said = self.named(objs)
+        if said is None:
+            return self.ed.tool.status(self.ed)
+        return f"EDITING {said}" if self.edits_in_place() else f"{said} SELECTED"
+
+    def named(self, objs) -> str:
+        """The selected objects in the readout's words: one names itself
+        (`named`: a text object is just TEXT), several are counted."""
+        if len(objs) == 1:
+            return objs[0].named(objs[0].frame_at(self.ed.elapsed()))
+        return self.ed.described(objs)
+
+    def edits_in_place(self) -> bool:
+        """Is an object edited in place: a text object being typed, a
+        bitmap being drawn in, a GIF's frames being edited, or a polygon in
+        point editing? The readout then starts with EDITING. Else, with
+        objects selected, it ends with SELECTED."""
+        return self.ed.editing is not None or self.ed.tool.editing_points(self.ed) is not None
 
     def around(self) -> str:
         """The readout in the 50% view: the object the pointer rests on, or

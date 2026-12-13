@@ -156,7 +156,7 @@ def test_distort_from_the_menu_through_every_drag_to_esc_and_the_other_ways_it_e
     while d.app.stack.top is not ed:
         d.key("Esc")
     d.key("Esc")
-    assert ed.status.text().startswith("BITMAP") and d.session.selection == {7} and ed.status.hint() is None
+    assert ed.status.text().startswith("BITMAP") and ed.status.text().endswith(" SELECTED") and d.session.selection == {7} and ed.status.hint() is None
     assert ed.enter_mark() is not None and sel(d).quad is not None
 
     # Another tool, another selection and the 50% view also end Distort, and the picture stays selected.
@@ -178,12 +178,12 @@ def test_a_distorted_picture_is_resized_rotated_mirrored_and_untransformed():
     d = distorted(bitmap(interp="linear"), Rect(10, 10, 30, 20, Style(), 3))
     ed = d.app.editor
     quad = sel(d).quad
-    assert ed.status.text() == "BITMAP 71x49" and ed.pointer(135, 60) == "wall_n"
+    assert ed.status.text() == "BITMAP 71x49 SELECTED" and ed.pointer(135, 60) == "wall_n"
 
     # Its walls resize it freely, within a pixel of the pointer, and the opposite wall stays.
     d.drag((170, 85), (183, 85))
     x, y, w, h = sel(d).box()
-    assert (x, y, h) == (100, 60, 49) and abs(w - 84) <= 1 and sel(d).quad == quad and ed.status.text() == f"BITMAP {w}x49"
+    assert (x, y, h) == (100, 60, 49) and abs(w - 84) <= 1 and sel(d).quad == quad and ed.status.text() == f"BITMAP {w}x49 SELECTED"
     d.drag((x + w - 1, 85), (60, 85))                             # past the left wall: mirrored
     x, _y, w, _h = sel(d).box()
     assert sel(d).flip and sel(d).quad == quad and x + w == 100

@@ -224,7 +224,8 @@ def test_a10_the_readout_names_the_tool_without_alt_and_is_gone_under_dialogs_an
 def test_a10_the_readout_shows_only_while_it_says_something():
     """While something is dragged, resized, rotated or
     drawn; for 1.5 seconds after the tool, the slide or the zoom changes;
-    with the menu bar; and while the editor is in a mode of its own."""
+    with the menu bar; while the editor is in a mode of its own; and while
+    a zoomed view hides the entire selection."""
     d = Driver().open_sample(4).move(100, 60)
     ed = d.app.editor
     assert not ed.status.shown()                              # nothing to say
@@ -254,6 +255,15 @@ def test_a10_the_readout_shows_only_while_it_says_something():
     assert ed.status.shown()                                  # a tap leaves the bar visible
     d.key("Esc")
     assert not ed.status.shown()
+    # Zoomed in away from the entire selection: the readout stays and names
+    # the selection until part of the selection shows.
+    d.at(6000).key("PgUp").click(290, 60)                    # the star, at the right
+    d.at(8000).wheel(20, 170, -1).wheel(20, 170, -1)
+    d.at(20000)
+    star = d.session.selected()[0]
+    assert ed.status.shown() and ed.status.parts()[0] == ed.described([star]) + " SELECTED"
+    d.key("Shift+Right", times=20).key("Shift+Up", times=20).at(30000)
+    assert ed.view.zoomed and not ed.status.shown()          # part of the star is on the screen
 
 
 def test_a10_the_readout_leaves_its_corner_at_8_px_and_comes_home_at_24():
@@ -1190,7 +1200,7 @@ def test_d6_a_shape_rotated_by_the_round_handle_keeps_its_kind_and_is_every_pixe
     inside, edge = pixels_inside(before, angle)      # worked out from the shape itself, never rounded twice
     drawn = rotated.raster().pixels()
     assert set(drawn) == (inside if before.style.fill is not None else edge)
-    assert d.app.editor.status.text() == before.describe()        # still RECT 64x44, its own size
+    assert d.app.editor.status.text() == before.describe() + " SELECTED"      # still RECT 64x44, its own size
     d.key("Ctrl+z")
     assert d.obj(tag) == before
 

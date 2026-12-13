@@ -525,7 +525,7 @@ def test_a_polygon_just_drawn_is_resized_by_its_walls_and_gone_into_for_its_poin
     d.drag((160, 45), (160, 41))                                   # the top side, outward
     moved = d.session.slide.objects[0]
     assert len(d.session.slide.objects) == 1 and moved.points[2] == poly.points[2]
-    assert moved.points[:2] != poly.points[:2] and ed.status.parts()[0].startswith("POLYGON")
+    assert moved.points[:2] != poly.points[:2] and ed.status.parts()[0].startswith("EDITING POLYGON")
     d.key("Ctrl+z")
     assert d.session.slide.objects[0].points == poly.points
     d.click(160, 45)                                               # a click there without moving: nothing

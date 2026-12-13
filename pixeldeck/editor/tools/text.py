@@ -255,7 +255,7 @@ class Typing(TextEdit, Editing):
 
     # -- what the editor asks of what is edited in place -------------------------------------------
     def readout(self):
-        return self.obj.describe() if self.obj is not None else None
+        return self.obj.named() if self.obj is not None else None
 
     def slide_marks(self, c) -> None:
         """The block cursor, blinking; or, while characters are selected,

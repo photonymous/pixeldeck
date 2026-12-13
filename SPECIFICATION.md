@@ -244,7 +244,7 @@ bottom.
   rotation handle, tags, menus and the pointer stay one canvas pixel thin.
   Drawing, selecting and dragging work in slide pixels at any zoom. The
   status readout shows the zoom when it is not 1x
-  (`CIRCLE 48x48  4x  5/8`). Over a menu or a list, the wheel scrolls it
+  (`CIRCLE 48x48 SELECTED  4x  5/8`). Over a menu or a list, the wheel scrolls it
   instead. While a box is open, the wheel over the slide, outside the
   box, still zooms, so that a change can be inspected up close (dashes
   under the twinkling outline, for example). Over the box, the wheel
@@ -603,8 +603,9 @@ assets, and so are a photo's.
 
 A **sketch** is a bitmap made with the Pencil. The word describes where a
 bitmap came from, as "an imported PNG" and "a paste" do; it is not a
-separate kind. A selected sketch reads `BITMAP 131x11` like any other
-bitmap, and everything said about bitmaps applies to it.
+separate kind. When a sketch is selected, the status readout reads
+`BITMAP 131x11 SELECTED`, as for any other bitmap. Everything said about
+bitmaps applies to a sketch.
 
 ### 5.2 Style
 
@@ -676,6 +677,16 @@ keys, in Object > Order, and in every object's right-click menu.
 | A bitmap, GIF or photo with Distort on (Object > Transform > **D**istort, section 5.5) | A corner handle on each of its four corners, drawn as a ring. A twinkling outline along the sides of the 4-sided polygon defined by the corner handles. Its rotation handle. The picture has no walls: its corner handles and sides can be dragged with the Select tool. | `distort` |
 | Any one object, with any other tool active | Only its twinkling outline, which cannot be dragged. With Line, Rectangle, Circle or Polygon active, a press always starts a new shape, even on the selected object. The Pencil's walls and the Select pixels rectangle are separate (sections 6, 6.2). | |
 | Several objects | Each object has its own twinkling outline. There is no rotation handle, and the outlines do not resize. | `select_several`, `context_several` |
+
+- **Selected and editing.** An object is either selected or being
+  edited. A selected object is worked on as a whole: it is moved,
+  resized, rotated and restyled. An object is being edited while its
+  contents are worked on in place. A text object is being edited while
+  it is being typed. A bitmap is being edited while it is being drawn
+  in. A GIF is being edited while its frames are being edited. A polygon
+  is being edited while it is in point editing. `Esc` ends the editing,
+  and the object stays selected. The status readout says `SELECTED` or
+  `EDITING` (section 11.1).
 
 - **What can be clicked is exactly what is drawn.** A handle, an outline,
   a line or any other mark is grabbed on its own drawn pixels and nowhere
@@ -2041,7 +2052,7 @@ stroke without doubled corners described above.)
   MODE`; `Ctrl` removes the snapping and allows any scale. A Soft text
   object takes any scale without `Ctrl`, as a Linear bitmap does. A scale
   that is not a whole number is shown as a fraction (`1/2x`) or a decimal
-  (`1.37x`), and in the status readout as `TEXT LCD 5x7 4x1/2`.
+  (`1.37x`).
 - **Pixels: Soft or Hard** determines how a text object is drawn at a
   scale that is not a whole number, and when it is rotated. A new text
   object is Hard. This is set in the Text style box (section 7.3).
@@ -3239,8 +3250,9 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     `auto` can be chosen later). For a photo without a palette picture
     (its file had no palette), the palette is searched for in the averaged
     picture instead.
-- **A photo** is what Import makes of a JPEG: an object of its own kind
-  (`PHOTO 200x120` in the status readout). It keeps the picture as it
+- **A photo** is what Import makes of a JPEG: an object of its own kind.
+  The status readout shows a selected photo as, for example,
+  `PHOTO 200x120 SELECTED`. A photo keeps the picture as it
   was imported, along with its palette, and applies the palette whenever
   it is drawn, so its dithering always fits the size at which it is
   shown. (Dithering done once, at import, would break whenever the
@@ -3672,7 +3684,7 @@ in place, on the slide; there is no separate screen for them.
   separate `►` from the clock, the clock from `▶`, `▶` from `+` and `+`
   from the onion skin. Screens: `gif_editing`, `gif_frame_time`,
   `gif_onion_skin`.
-- **The status readout** reads `GIF 16x16 FRAME 2/4 100ms`: the frame's
+- **The status readout** reads `EDITING GIF 16x16 FRAME 2/4 100ms`: the frame's
   own size, the frame showing and its time.
 - **Object > Image > Add frame** is the way into animation. With a single
   GIF or bitmap selected, even while the Pencil is drawing in a bitmap,
@@ -4223,21 +4235,39 @@ the Outline box; no command leaves the menu bar to make room.
 - The **status readout** shows the current tool or the selected object and
   its size, then the slide number and slide count. Each part is separated
   from the next by a one-pixel rule in the panel's edge color, with
-  padding on both sides (written `|` here): `SELECT | 1/8`,
-  `LINE 74x21 | 5/8`, `TEXT Arcade 7x7 3x3 | 1/8`,
-  `GIF 32x32 FRAME 2/4 | 7/8`, `PENCIL 5x5 | 5/8`, and
-  `GIF 16x16 FRAME 2/4 100ms | 7/8` while a GIF's frames are being
+  padding on both sides. Here, `|` stands for that rule: `SELECT | 1/8`,
+  `LINE 74x21 SELECTED | 5/8`, `TEXT SELECTED | 1/8`,
+  `GIF 32x32 FRAME 2/4 SELECTED | 7/8`, `PENCIL 5x5 | 5/8`, and
+  `EDITING GIF 16x16 FRAME 2/4 100ms | 7/8` while a GIF's frames are being
   edited. The zoom appears as a separate part when it is not 1x
-  (`CIRCLE 48x48 | 4x | 5/8`). The separators keep the slide number from
+  (`CIRCLE 48x48 SELECTED | 4x | 5/8`). The separators keep the slide number from
   reading as part of the text before it.
-  - The readout appears only when it has something to report: while
-    something is being dragged, resized, rotated or drawn; for 1.5
-    seconds after the tool, the slide or the zoom changes; while the menu
-    bar is visible (`Alt` held or tapped, and while a bar menu is open);
-    and for as long as the editor is in a special mode (a GIF's frames
-    being edited, `EDITING 1:1`), together with that mode's note.
-    Otherwise it is hidden. It is also hidden under right-click menus,
-    pickers, dialogs and the title menu, and present mode has no readout.
+  - When the readout names an object, it says whether the object is
+    selected or being edited (section 5.4). `EDITING` comes before the
+    object and `SELECTED` after the object, as English puts them:
+    `EDITING BITMAP 8x8` and `BITMAP 8x8 SELECTED`. A text object is
+    named `TEXT` alone, without its font and scale: `EDITING TEXT` and
+    `TEXT SELECTED`. A tool's own readout has no such
+    word: `SELECT`, `PENCIL 5x5`, `DISTORT`, the selected pixels
+    of Select pixels and `INTEGER SCALING MODE`. The 50% view names the
+    object under the pointer without `SELECTED` or `EDITING`, because that object need
+    not be selected.
+  - The readout appears only when it has something to report. It
+    appears while something is being dragged, resized, rotated or drawn.
+    It appears for 1.5 seconds after the tool, the slide or the zoom
+    changes. It appears while the menu bar is visible. The menu bar is
+    visible while `Alt` is held, after `Alt` is tapped, and while a bar
+    menu is open. The readout also appears for as long as the editor is
+    in a special mode, together with that mode's note. Editing a GIF's
+    frames is a special mode, and so is `EDITING 1:1`. The readout also
+    appears for as long as a zoomed view shows no part of any selected
+    object. Otherwise it is hidden. It is also hidden under right-click
+    menus, pickers, dialogs and the title menu, and present mode has no
+    readout.
+  - While a zoomed view hides the entire selection, the readout names
+    the selection (`POLYGON 49x46 SELECTED | 3x | 5/8`). The readout is hidden
+    when part of the selection comes into view, or when the view returns
+    to 1x.
   - Its default position is the bottom-right corner, and it moves out of
     the way by the rule in section 12.1. Its other positions, in order of
     preference, are the bottom-left corner, the top-right corner (below

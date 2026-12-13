@@ -160,6 +160,11 @@ class Obj:
         _x, _y, w, h = self.box()
         return f"{self.KIND} {w}x{h}"
 
+    def named(self, frame: int = 0) -> str:
+        """The object in the status readout's words: as it describes itself,
+        unless its kind says less there."""
+        return self.describe(frame)
+
     def colors(self) -> List[tuple]:
         """The colors this object contributes to the color chooser's memory."""
         s = self.style

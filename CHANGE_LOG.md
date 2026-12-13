@@ -11,6 +11,11 @@ messages have the details.
 - Menus, boxes, the hint line, the status readout and the other panels
   over the slide now have the same blurred, semi-transparent background
   as the command bar.
+- The status readout says whether an object is selected or being edited:
+  `POLYGON 49x46 SELECTED` or `EDITING POLYGON 49x46`. A text object is
+  named `TEXT` alone, without its font and scale.
+- While a zoomed view hides the entire selection, the status readout
+  stays on the screen and names the selection.
 
 ## 0.8.0 (December 12, 2026)
 

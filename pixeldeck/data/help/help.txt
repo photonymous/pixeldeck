@@ -834,7 +834,7 @@ The small Enter icon beside a selected text object, GIF, or bitmap indicates tha
 == region.status
 also: zoom, readout
 title: STATUS READOUT
-Shows the active tool (or the selected object and its dimensions) along with the current slide number and total slide count. It appears only when relevant: while dragging, resizing, rotating, or drawing; briefly after changing the tool, slide, or zoom; while the menu bar is open (Alt); while editing GIF frames or a bitmap at 1:1; and continuously in the 50% view, where it also displays the coordinates of the object under the pointer (for example, POLYGON 49x46 AT 340,35).
+Shows the active tool (or the selected object and its dimensions) along with the current slide number and total slide count. When the status readout names an object, it says whether the object is selected or being edited: BITMAP 8x8 SELECTED, or EDITING BITMAP 8x8 while you draw in the bitmap. The readout also says EDITING while text is being typed, or while a polygon's points or a GIF's frames are being edited. It appears only when relevant: while dragging, resizing, rotating, or drawing; briefly after changing the tool, slide, or zoom; while the menu bar is open (Alt); while editing GIF frames or a bitmap at 1:1; and continuously in the 50% view, where it also displays the coordinates of the object under the pointer (for example, POLYGON 49x46 AT 340,35).
 It moves to another corner if the pointer approaches or if it would cover your work. Hint lines behave the same way.
 
 == region.slide

@@ -230,7 +230,7 @@ def test_the_text_style_box_sets_soft_or_hard_as_one_step_and_the_next_text_foll
 def test_ctrl_shift_arrows_take_a_text_below_1_and_back():
     d = Driver().open_sample(3).click_on("wide")                                    # WIDE, 4x1
     d.key("Ctrl+Shift+Down")
-    assert d.obj("wide").sy == 0.5 and d.app.editor.status.text().endswith("4x1/2")
+    assert d.obj("wide").sy == 0.5 and d.app.editor.status.text() == "TEXT SELECTED"     # no scale in the readout
     d.key("Ctrl+Shift+Up")
     assert d.obj("wide").sy == 1
 

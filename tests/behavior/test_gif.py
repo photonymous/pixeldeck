@@ -412,11 +412,11 @@ def test_s3_change_a_gif_its_right_click_menu_the_object_menu_and_its_help_say_h
 def test_s3_know_they_are_editing_the_gif_stops_and_the_screen_says_so():
     d = editing()
     ed = d.app.editor
-    assert ed.status.text() == "GIF 16x16 FRAME 2/4 100ms"
+    assert ed.status.text() == "EDITING GIF 16x16 FRAME 2/4 100ms"
     assert ed.status.note() == "EDITING GIF" and ed.status.note_keys() == [("Esc", "done")]
     before = d.frame()
     d.at(GIF_TIME + 5000)
-    assert ed.status.text() == "GIF 16x16 FRAME 2/4 100ms"        # stopped
+    assert ed.status.text() == "EDITING GIF 16x16 FRAME 2/4 100ms"        # stopped
     assert ("Esc", "done") in ed.status.hint()
 
 
@@ -585,7 +585,7 @@ def test_s3_change_the_speed_of_one_frame_from_the_menu_and_the_readout_follows(
     d = editing()
     d.key("Alt+o", "i", "e", "t", "Backspace", "Backspace", "Backspace")
     d.type("250x")                                             # only digits are typed
-    assert d.app.editor.status.text() == "GIF 16x16 FRAME 2/4 250ms"
+    assert d.app.editor.status.text() == "EDITING GIF 16x16 FRAME 2/4 250ms"
     d.key("Enter")
     assert kept(d).times() == [100, 250, 100, 100] and ge(d) is not None
 
@@ -782,7 +782,7 @@ def test_enter_on_a_bitmap_draws_in_it_as_a_double_click_does_and_it_stays_a_bit
 def test_s5_a_bitmap_is_edited_as_a_gif_of_one_frame_and_a_second_frame_makes_it_a_gif():
     d, pic = animating()
     d.key("Alt+o", "i", "e", "m")                                    # Edit frames, from the menu
-    assert ge(d) is not None and d.app.editor.status.text() == "GIF 131x11 FRAME 1/1 100ms"
+    assert ge(d) is not None and d.app.editor.status.text() == "EDITING GIF 131x11 FRAME 1/1 100ms"
     assert ge(d).frame_bar.count_text() == "1/1"
     d.key("Esc")
     assert d.session.deck.slides[4].find(pic.id) == pic and not d.session.history.undo_stack
