@@ -5,13 +5,17 @@ import pytest
 
 from pixeldeck.editor import menus, search
 from pixeldeck.editor.actions import ACTIONS
-from pixeldeck.editor.commands import FindCommand, commands
+from pixeldeck.editor.commands import FindCommand, commands, short_route
 from pixeldeck.editor.help import HelpBox, topic
+from pixeldeck.pixels import blur
+from pixeldeck.ui import theme as T
+from pixeldeck.ui.widgets import text_w, wrap
 
 from devtools.driver import Driver
 from tests.behavior.test_select_pixels import with_picture
 
 pytestmark = pytest.mark.commit
+real_blur = blur.blurred_mix
 
 
 def bar(d) -> FindCommand:
@@ -34,7 +38,8 @@ def slime_edited():
 # -- the list of commands ---------------------------------------------------------------
 def test_the_list_holds_every_command_that_the_menu_bar_reaches_once_and_nothing_else():
     """Computed from the menus themselves: when a command moves in the
-    menus, the list follows."""
+    menus, the list follows. An entry that opens a submenu is not listed,
+    and the pan row lists its four targets."""
     reach, todo = set(), [n for menu, names in menus.BAR.items() if menu != menus.UNSAVED for n in names]
     while todo:
         n = todo.pop()
@@ -50,17 +55,13 @@ def test_the_list_holds_every_command_that_the_menu_bar_reaches_once_and_nothing
     names = listed(Driver())
     assert len(names) == len(set(names))
     assert set(names) == reach
-
-
-def test_entries_that_open_a_submenu_are_not_listed_and_the_pan_row_lists_its_four_targets():
-    names = listed(Driver())
     for n in ("file.recent", "help.examples", "file.export_menu", "obj.image", "obj.frames", "view.pan"):
         assert n not in names, n
     for n in ("view.pan_left", "view.pan_up", "view.pan_right", "view.pan_down"):
         assert n in names, n
 
 
-def test_the_list_is_in_menu_bar_order_and_each_route_is_the_route_that_help_gives():
+def test_the_list_is_in_menu_bar_order_and_a_route_too_long_for_its_row_loses_its_middle_steps():
     cs = commands(Driver().app.editor)
     assert [c.action for c in cs[:3]] == ["file.new", "file.open", "file.save"]
     assert cs[-1].action == "file.about"
@@ -71,6 +72,18 @@ def test_the_list_is_in_menu_bar_order_and_each_route_is_the_route_that_help_giv
     assert (pan.where, pan.label, pan.shortcut) == ("View > ", "Pan left", "Shift+←")
     time = next(c for c in cs if c.action == "frame.time")
     assert (time.where, time.label, time.shortcut) == ("Object > Image > Frames > ", "Frame time...", "")
+    # A route too long for its row loses its middle steps, and the
+    # highlighted row reveals the full route.
+    route = time.where
+    assert short_route(route, 999) == route
+    assert short_route(route, text_w("Object > ... > Frames > ")) == "Object > ... > Frames > "
+    assert short_route(route, text_w("Object > ... > ")) == "Object > ... > "
+    d = Driver().key("/").type("frame time")
+    b = bar(d)
+    b.chosen().label = "Frame time of every single frame"     # the label stays whole; the route gives way
+    d.frame()
+    assert b.reveal[1] == text_w(route) - text_w("Object > ... > ")
+    assert b.next_wake(d.app.now) <= 1000
 
 
 def test_a_label_that_follows_the_selection_is_listed_as_the_menu_shows_it_now():
@@ -92,12 +105,19 @@ def test_slash_opens_the_command_bar_and_esc_closes_it_changing_nothing():
     d = Driver().open_sample(1)
     d.click_on(next(iter(d.tags[1])))
     selection, tool = set(d.session.selection), d.session.tool
-    d.key("/")
-    b = bar(d)
-    assert b.box[:2] == (1, 1) and b.box[2] == 318
-    d.key("Esc")
-    assert not isinstance(d.app.stack.top, FindCommand)
-    assert set(d.session.selection) == selection and d.session.tool == tool
+    for close in ("Esc", "/"):                  # a second `/` closes it, as Alt closes the menu bar
+        d.key("/")
+        b = bar(d)
+        widths = set()
+        for query in ("a", "color", "crop to selection"):
+            b.retype(query, d.app.now)
+            d.frame()
+            widths.add(b.box[2])
+            assert b.box[:2] == (0, 0) and len(b.rows) <= FindCommand.ROWS
+        assert widths == {320}
+        d.key(close)
+        assert not isinstance(d.app.stack.top, FindCommand)
+        assert set(d.session.selection) == selection and d.session.tool == tool
 
 
 def test_help_find_command_opens_the_command_bar_and_names_its_key():
@@ -132,10 +152,20 @@ def test_tab_completes_the_name_of_the_highlighted_command_and_keeps_it_highligh
     assert b.query == "Floodfill" and b.chosen().action == "tool.fill"
 
 
-def test_a_gray_command_says_what_it_needs_and_enter_does_not_run_it():
-    d = Driver().key("/").type("frame time")
+def test_the_hint_line_says_how_the_menus_reach_a_command_and_a_gray_command_says_what_it_needs():
+    d = Driver().key("/").type("color")
     b = bar(d)
-    assert b.chosen().action == "frame.time" and b.chosen().gray
+    assert d.app.editor.status.hint() is None                  # the editor's own hint line gives way
+    d.frame()
+    assert b.foot[1:] == (170, b.foot[2], T.BAR_H)              # the hint line, one line high
+    assert b.chosen().by_menu == "Alt+S B C"
+    b.retype("crop to selection", d.app.now)
+    d.frame()
+    assert b.chosen().action == "pixels.crop" and b.chosen().gray
+    lines = wrap(b.chosen().why, (320 - 6) // T.CHAR_W)
+    assert " ".join(lines).split() == b.chosen().why.split()    # every word of the reason, wrapped
+    _x, y, w, h = b.foot
+    assert len(lines) > 1 and (w, h, y + h) == (320, len(lines) * T.ROW_H + 1, 180)
     d.key("Enter")
     assert d.app.stack.top is b
 
@@ -163,7 +193,16 @@ def test_hovering_highlights_a_row_a_click_runs_it_and_a_click_outside_closes_th
     assert not isinstance(d.app.stack.top, FindCommand)
     assert d.app.editor.view.k != k or d.app.editor.view.half
     d.key("/").frame()
-    d.click(160, 170)
+    b = bar(d)
+    assert b.up is None and b.down is not None and len(b.rows) == FindCommand.ROWS
+    d.click(160, b.down[1] + 4)                                 # the band `▾ N more` scrolls by one command
+    d.frame()
+    assert b.bar.first == 1 and b.up is not None and b.down is not None
+    d.click(160, b.up[1] + 4)
+    assert b.bar.first == 0
+    d.click(60, 175)                                            # the hint line is the command bar's own
+    assert d.app.stack.top is b
+    d.click(160, 120)
     assert not isinstance(d.app.stack.top, FindCommand)
 
 
@@ -172,8 +211,19 @@ def test_slash_types_a_slash_in_a_text_object():
     assert d.app.editor.typing.obj.text == "a/b"
 
 
-def test_slash_keeps_the_editing_of_a_gifs_frames_which_runs_frame_time_from_the_bar():
-    d = slime_edited()
+def test_the_blur_runs_again_only_when_a_gif_beneath_shows_its_next_frame_and_slash_keeps_frame_editing(
+        monkeypatch):
+    blurs = []
+    monkeypatch.setattr(blur, "blurred_mix", lambda *a: blurs.append(a) or real_blur(*a))
+    d = Driver().open_sample(6).drag((150, 100), (150, 40)).key("Esc")    # a GIF up under the drop-down
+    d.key("/")
+    for t in (0, 0, 100, 300):
+        d.at(t).frame()
+    assert len(blurs) == 1
+    d.at(400).frame()                                           # the GIF's next frame
+    assert len(blurs) == 2
+    d.key("Esc")
+    d = slime_edited()                                          # `/` keeps the editing of the frames
     ge = d.app.editor.gif_editing
     d.key(",", "/")
     bar(d)

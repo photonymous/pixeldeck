@@ -19,16 +19,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
 
+from ..pixels import blur
+from ..pixels.blur import beneath
 from ..pixels.events import LEFT, Key, MouseDown, MouseMove, MouseUp
 from ..pixels.geom import inside
-from ..pixels.surface import W
+from ..pixels.surface import H, W
 from ..ui import theme as T
-from ..ui.boxtext import (BODY, CHAR_W, FIELD_H, HELP_W, LIST_H, PAD, ROW_H, TEXT_DY, box_foot, box_panel,
-                          font, foot_h, hints, shortened, text_field, text_w, wrap)
+from ..ui.boxtext import HELP_W, shortened
 from ..ui.layers import Layer, caret_on
 from ..ui.listview import ListView
-from ..ui.menu import RING, RING_IN
-from ..ui.widgets import parse_hot
+from ..ui.menu import RING, RING_IN, draw_band, draw_reveal, reveal_wait
+from ..ui.widgets import hint_line, parse_hot, spelled, text_w, wrap
 from . import menus, search
 from .actions import ACTIONS
 from .actions.registry import never
@@ -121,24 +122,53 @@ def menu_order(c: Command) -> int:
     return c.order
 
 
-KEYS = [("↑↓", "choose"), ("Tab", "complete"), ("Enter", "run"), ("?", "help"), ("Esc", "close")]
+KEYS = [("Tab", "complete"), ("Esc", "close")]
+
+
+def short_route(where: str, room: int) -> str:
+    """The route before a label, in at most `room` pixels: whole if it
+    fits; else without its middle steps, from the second step on, which
+    `...` replaces: "Tools > ... > ". The top menu stays."""
+    if text_w(where) <= room:
+        return where
+    steps = where.split(" > ")[:-1]
+    for drop in range(1, len(steps)):
+        shown = " > ".join([steps[0], "..."] + steps[1 + drop:]) + " > "
+        if text_w(shown) <= room:
+            return shown
+    return shortened(where, room, "start", T.uifont())
+
+
+def ink(c, x: int, y: int, text: str, color) -> None:
+    """Text in the menu font, with the font's own ellipsis for `...`."""
+    f = T.uifont()
+    c.text(x, y, spelled(text, f), f, color)
+
+
+PANEL_Y = T.UNDER_BAR + 1        # the drop-down's top edge, below the rule under the field's row
 
 
 class FindCommand(Layer):
-    """The command bar: a field, and the commands that match what is typed
-    in it. It is as wide as the screen, and its top edge is at the top of
-    the screen, where the menu bar is. It does not move.
+    """The command bar: a field in the place of the menu bar, and a menu of
+    the commands that match what is typed in the field. The menu drops
+    down below the field, as a menu drops down from the menu bar. It is as
+    wide as the screen and does not move. Its background is
+    semi-transparent, over a blurred copy of what is beneath it
+    (`pixels/blur.py`).
 
     Typing updates the list. `↑` `↓`, `PgUp` `PgDn`, `Home` and `End`
-    highlight a row, and so does hovering over a row. `Tab` fills the field
-    with the name of the highlighted command. `Enter` or a click runs the
-    highlighted command, as its menu entry does. A gray command cannot run:
-    the foot of the bar says what the command needs. `?` explains the
-    highlighted command in a box of help. `Esc`, or a click outside the
-    bar, closes the bar and changes nothing."""
+    highlight a row, and so does hovering over a row. The menu shows
+    `ROWS` commands. A band above or below the rows says how many more
+    commands match. A click on a band, or the wheel, scrolls the list.
+    `Tab` fills the field with the name of the highlighted command. `Enter`
+    or a click runs the highlighted command, as its menu entry does. A gray
+    command cannot run: a box at the bottom of the screen says what the
+    command needs. `?` explains the highlighted command in a box of help.
+    `Esc`, a second `/`, or a click outside the command bar closes the
+    command bar and changes nothing."""
 
     help_name = "help.find"
-    ROWS = 11
+    ROWS = 6
 
     def __init__(self, ed, now: int):
         super().__init__()
@@ -149,17 +179,19 @@ class FindCommand(Layer):
         self.list = ListView(lambda: len(self.found), show_least=True, shown=self.ROWS, buttons=None,
                              centered=False)
         self.blink_from = now
-        self.box = (1, 1, W - 2, self.height())
+        self.box = (0, 0, W, PANEL_Y)    # the field's row and the drop-down, as drawn last
+        self.up: Optional[tuple] = None   # the bands, where they were drawn last
+        self.down: Optional[tuple] = None
+        self.foot: Optional[tuple] = None  # the hint line, or the box of the gray reason
+        self.lit: tuple = (None, 0)       # (the highlighted command, when the highlight landed)
+        self.reveal: Optional[tuple] = None   # (that time, how far the route moves), while it moves
+        self.frosted: Optional[tuple] = None  # (the background's box, color, the pixels beneath, the result)
 
     selected = property(lambda self: self.list.chosen, lambda self, n: setattr(self.list, "chosen", n),
                         doc="The row highlighted.")
     rows = property(lambda self: self.list.rows, lambda self, rows: setattr(self.list, "rows", rows),
                     doc="{row: its box}, where they were drawn.")
-    bar = property(lambda self: self.list.bar, doc="Its scroll bar.")
-
-    @classmethod
-    def height(cls) -> int:
-        return BODY + FIELD_H + 1 + cls.ROWS * LIST_H + 1 + foot_h([(), ()])
+    bar = property(lambda self: self.list.bar, doc="Which row shows first.")
 
     def chosen(self) -> Optional[Command]:
         return self.found[self.selected] if self.found else None
@@ -204,14 +236,14 @@ class FindCommand(Layer):
         t = topic(ACTIONS[c.action].topic)
         text = f"{c.why}\n{t['text']}" if c.gray and c.why else t["text"]
         x, y, w, _h = self.rows.get(self.selected, self.box)
-        self.ed.help.open_box(x + w - HELP_W - 8, y + LIST_H + 2, t["title"] or action_title(c.action), text,
+        self.ed.help.open_box(x + w - HELP_W - 8, y + T.ROW_H + 2, t["title"] or action_title(c.action), text,
                               action_keys(c.action), under=self)
 
     def handle(self, ev) -> bool:
         now = self.ed.app.now
         if isinstance(ev, Key):
             k = ev.key
-            if k == "Esc":
+            if k in ("Esc", "/"):
                 self.close()
             elif k == "Enter":
                 if self.found and not self.bar.reveals(self.selected):
@@ -227,7 +259,7 @@ class FindCommand(Layer):
             elif ev.char:
                 self.retype(self.query + ev.char, now)
             return True
-        if self.bar.mouse(ev):                   # the wheel, or the bar dragged
+        if self.bar.mouse(ev):                   # the wheel
             return True
         if isinstance(ev, MouseMove):
             n = self.list.row_at(ev.x, ev.y)
@@ -235,6 +267,12 @@ class FindCommand(Layer):
                 self.selected = n                # hovering over a row highlights it, as in a menu
             return True
         if isinstance(ev, MouseDown):
+            for band, step in ((self.up, -1), (self.down, 1)):
+                if band is not None and inside(band, ev.x, ev.y):
+                    self.bar.scroll(step)
+                    return True
+            if self.foot is not None and inside(self.foot, ev.x, ev.y):
+                return True
             if not inside(self.box, ev.x, ev.y):
                 self.close()
                 return True
@@ -246,84 +284,138 @@ class FindCommand(Layer):
             return True
         return isinstance(ev, MouseUp)
 
+    def next_wake(self, now: int) -> Optional[int]:
+        """The cursor blinks, and a shortened route on the highlighted row
+        moves to reveal the full route."""
+        wake = super().next_wake(now)
+        if self.reveal is not None:
+            at, distance = self.reveal
+            moves = reveal_wait(now - at, distance)
+            if moves is not None:
+                wake = moves if wake is None else min(wake, moves)
+        return wake
+
+    # -- drawing ------------------------------------------------------------------------
     def draw(self, c, ctx=None) -> None:
         now = ctx.now if ctx is not None else 0
-        x, y, w, h = self.box
-        f = font()
-        box_panel(c, x, y, w, h, "FIND COMMAND", mark="/", has_grip=False)
-        cy = y + BODY
-        room = (w - 2 * PAD - 4 - 4) // CHAR_W
-        shown = self.query[-room:] if len(self.query) > room else self.query
-        text_field(c, x + PAD, cy, w - 2 * PAD, shown, caret=caret_on(self.blink_from, now))
-        cy += FIELD_H + 1
-        top = cy
-        self.rows = {}
-        if not self.found:
-            lines = wrap(f"No commands match '{self.query.strip()}'. Try other words, "
-                         "or press Backspace to edit the search.", (w - 2 * PAD) // CHAR_W)
-            for line in lines[:self.ROWS]:
-                c.text(x + PAD, cy + TEXT_DY, line, f, T.DIM)
-                cy += LIST_H
-        first = self.bar.fit(self.ROWS, len(self.found))
-        for n in range(first, min(len(self.found), first + self.ROWS)):
-            self.draw_row(c, self.found[n], (x + 1, cy, w - 2, LIST_H), n == self.selected)
-            self.rows[n] = (x + 1, cy, w - 2, LIST_H)
-            cy += LIST_H
-        self.bar.draw(c, x + w - 5, top, self.ROWS * LIST_H)
-        self.draw_foot(c, box_foot(c, x, y, w, h, [(), ()]) + 2)
-
-    def draw_foot(self, c, top: int) -> None:
-        """The foot's two lines: how the menu bar reaches the highlighted
-        command, then the keys. For a gray command, what the command needs
-        takes the first line, or both lines when it is long."""
-        x, _y, w, _h = self.box
-        f = font()
         e = self.chosen()
-        keys = [k for k in KEYS if not (e is not None and e.gray and k[0] == "Enter")]
-        if e is not None and e.gray and e.why:
-            lines = wrap(e.why, (w - 2 * PAD) // CHAR_W)
-            if len(lines) > 1:
-                keys = None
-            for n, line in enumerate(lines[:2]):
-                c.text(x + PAD, top + n * ROW_H, shortened(line, w - 2 * PAD) if n == 0 else
-                       shortened(" ".join(lines[1:]), w - 2 * PAD), f, T.TEXT)
-        elif e is not None and e.by_menu:
-            hints(c, x + PAD, top, [(e.by_menu, "by menu")])
-        if keys is not None:
-            hints(c, x + PAD, top + ROW_H, keys)
+        if self.lit[0] is not e:
+            self.lit = (e, now)
+        x, w = 1, W - 2
+        empty = [] if self.found else wrap(f"No commands match '{self.query.strip()}'. Try other words, "
+                                           "or press Backspace to edit the search.", (w - 15) // T.CHAR_W)
+        first = self.bar.fit(self.ROWS, len(self.found))
+        stop = min(len(self.found), first + self.ROWS)
+        lines = len(empty) + (stop - first) + (first > 0) + (stop < len(self.found))
+        h = 4 + lines * T.ROW_H
+        self.box = (0, 0, W, PANEL_Y + h + 1)
+        self.frost(c, self.box)
+        self.draw_field(c, now)
+        c.frame(x - 1, PANEL_Y - 1, w + 2, h + 2, T.BACK)
+        c.frame(x, PANEL_Y, w, h, T.EDGE)
+        cy = PANEL_Y + 2
+        for line in empty:
+            ink(c, x + 10, cy + 1, line, T.DIM)
+            cy += T.ROW_H
+        self.up = self.down = None
+        if first > 0:
+            self.up = (x, cy, w, T.ROW_H)
+            draw_band(c, x, cy, w, "▴", first)
+            cy += T.ROW_H
+        self.rows = {}
+        self.reveal = None
+        for n in range(first, stop):
+            self.rows[n] = (x, cy, w, T.ROW_H)
+            self.draw_row(c, self.found[n], self.rows[n], now - self.lit[1] if n == self.selected else None)
+            cy += T.ROW_H
+        if stop < len(self.found):
+            self.down = (x, cy, w, T.ROW_H)
+            draw_band(c, x, cy, w, "▾", len(self.found) - stop)
+        self.draw_foot(c, e)
 
-    def draw_row(self, c, e: Command, row, lit: bool) -> None:
+    def frost(self, c, box) -> None:
+        """The background: what is beneath `box`, blurred and mixed into the
+        panel color. The blur runs again only when the pixels beneath
+        change, such as when a GIF beneath shows its next frame."""
+        under = beneath(c, box)
+        kept = self.frosted
+        if kept is None or kept[:3] != (box, T.BG, under):
+            kept = self.frosted = (box, T.BG, under, blur.blurred_mix(c, box, T.BG))
+        c.blit_surface(kept[3], box[0], box[1])
+
+    def draw_field(self, c, now: int) -> None:
+        """The field's row, in the menu bar's place: the mark `/`, then the
+        field with its cursor. A query too long for the row shows its end."""
+        f = T.uifont()
+        c.hline(0, T.BAR_H, W, T.EDGE)
+        c.hline(0, T.UNDER_BAR, W, T.BACK)
+        ink(c, 4, 1, "/", T.HOT)
+        tx = 4 + T.CHAR_W + 4
+        room = (W - tx - 4) // T.CHAR_W - 1
+        shown = self.query[-room:] if len(self.query) > room else self.query
+        ink(c, tx, 1, shown, T.TEXT)
+        if caret_on(self.blink_from, now):
+            c.fill_rect(tx + text_w(shown), 1, T.CHAR_W - 1, f.line_h, T.TEXT)
+
+    def draw_foot(self, c, e: Optional[Command]) -> None:
+        """The hint line at the bottom-left of the screen: how the menu bar
+        reaches the highlighted command, then the keys. While a gray command
+        is highlighted, a box as wide as the screen says what the command
+        needs instead, on as many lines as the reason needs."""
+        if e is not None and e.gray and e.why:
+            lines = wrap(e.why, (W - 6) // T.CHAR_W)
+            h = len(lines) * T.ROW_H + 1          # one line: as high as the hint line (T.BAR_H)
+            y = H - h
+            c.frame(-1, y - 1, W + 2, h + 2, T.BACK)
+            c.fill_rect(0, y, W, h, T.BG)
+            c.hline(0, y, W, T.EDGE)
+            for n, line in enumerate(lines):
+                ink(c, 3, y + 2 + n * T.ROW_H, line, T.TEXT)
+            self.foot = (0, y, W, h)
+            return
+        pairs = ([(e.by_menu, "by menu")] if e is not None and e.by_menu else []) + KEYS
+        self.foot = hint_line(c, pairs)
+
+    def draw_row(self, c, e: Command, row, t: Optional[int]) -> None:
         """A row: the mark of an entry that has one, the menu route in a dim
         color, the label, and the shortcut at the right. A gray command is
-        gray throughout."""
+        gray throughout. `t` is the time since the highlight landed on the
+        row, or None for a row that is not highlighted. A highlighted row
+        whose route is shortened reveals the full route."""
         x, y, w, _h = row
-        f = font()
+        f = T.uifont()
+        lit = t is not None
         if lit:
-            c.fill_rect(x, y, w - 5, LIST_H, T.SEL)
+            c.fill_rect(x + 1, y, w - 2, T.ROW_H, T.SEL)
         if e.gray:
             dim = text = T.SEL_GRAYED if lit else T.DIM
         else:
             dim, text = (T.SEL_DIM, T.SEL_TEXT) if lit else (T.DIM, T.TEXT)
-        ty = y + TEXT_DY
-        mx = x + PAD - 1
+        ty = y + 1
+        mx = x + 2
         if e.mark == "radio":
             for px, py in RING:
-                c.put(mx + px, ty + py, dim if e.gray else T.HOT)
+                c.put(mx + px, ty + 1 + py, dim if e.gray else T.HOT)
             if e.on:
                 for px, py in RING_IN:
-                    c.put(mx + px, ty + py, dim if e.gray else T.FRONT)
+                    c.put(mx + px, ty + 1 + py, dim if e.gray else T.FRONT)
         elif e.mark == "check" and e.on:
             c.text(mx, ty, "✓", f, dim if e.gray else T.HOT)
-        tx = mx + 7
-        right = x + w - 2 * PAD - 2
-        end = right
+        tx = x + 10
+        end = right = x + w - 5
         if e.shortcut:
-            end = right - text_w(e.shortcut) - 2 * CHAR_W
-            c.text(right - text_w(e.shortcut), ty, e.shortcut, f, dim)
-        label = shortened(e.label, end - tx)
-        where = shortened(e.where, end - tx - text_w(label), "start") if e.where else ""
-        c.text(tx, ty, where, f, dim)
-        c.text(tx + text_w(where), ty, label, f, text)
+            end = right - text_w(e.shortcut) - 2 * T.CHAR_W
+            ink(c, right - text_w(e.shortcut), ty, e.shortcut, dim)
+        label = e.label if text_w(e.label) <= end - tx else shortened(e.label, end - tx, f=f)
+        where = short_route(e.where, end - tx - text_w(label)) if e.where else ""
+        if lit and where != e.where:
+            room = text_w(where)
+            draw_reveal(c, (tx, y, tx + room, y + T.ROW_H), tx + room, ty, spelled(where, f),
+                        spelled(e.where, f), t, dim)
+            self.reveal = (self.lit[1], text_w(e.where) - room)
+        else:
+            ink(c, tx, ty, where, dim)
+        ink(c, tx + text_w(where), ty, label, text)
 
     def regions(self):
-        return [(self.box, self.help_name)]
+        return [(self.box, self.help_name)] + ([(self.foot, self.help_name)] if self.foot else [])

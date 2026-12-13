@@ -3,6 +3,12 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- The command bar now drops down from the menu bar's place as a menu. It
+  shows 6 commands over a blurred, semi-transparent background. Press `/`
+  again to close the command bar.
+
 ## 0.8.0 (December 12, 2026)
 
 - Selected pixels have a marching outline. Its pattern moves along the

@@ -375,10 +375,28 @@ def _():
     return Driver().open_sample(4, modified=True).key("/").type("color").leave()
 
 
+@golden("find_command_scrolled")
+def _():
+    # The list scrolled down: the bands above and below the 6 rows.
+    return Driver().open_sample(4, modified=True).key("/").type("a").key("Down", times=8).leave()
+
+
 @golden("find_command_gray")
 def _():
-    # A gray command highlighted: the foot of the bar says what it needs.
+    # A gray command highlighted: a box at the bottom says what it needs.
     return Driver().open_sample(4, modified=True).key("/").type("frame time").leave()
+
+
+@golden("find_command_long_reason")
+def _():
+    # The longest statement of what a gray command needs, on several lines.
+    return Driver().open_sample(4, modified=True).key("/").type("crop to slide").leave()
+
+
+@golden("find_command_busy_slide")
+def _():
+    # The command bar over the title slide: the blurred background.
+    return Driver().open_sample(0, modified=True).key("/").type("zoom").leave()
 
 
 @golden("help_selected_object")

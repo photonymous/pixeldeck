@@ -5,6 +5,7 @@ import random
 import pytest
 
 from pixeldeck.pixels import font, gif, png, scale
+from pixeldeck.pixels.blur import blurred_mix
 from pixeldeck.pixels.patterns import PATTERNS, Paint
 from pixeldeck.pixels.resample import LINEAR, resample
 from pixeldeck.pixels.surface import Image, Raster, Surface, nearest_indices
@@ -317,3 +318,34 @@ def test_nearest_is_the_plain_resize_and_linear_taps_always_add_up_to_one():
     for src, dst in ((7, 3), (3, 7), (5, 5), (13, 4), (1, 9), (9, 1)):
         for tap in taps(src, dst, LINEAR):
             assert abs(sum(w for _k, w in tap) - 1) < 1e-9 and all(0 <= k < src for k, _w in tap)
+
+
+def blurred_mix_by_hand(s, box, color):
+    """`blurred_mix` the slow way: each channel of each pixel, the screen's
+    edge pixels repeated."""
+    x, y, w, h = box
+    taps = [(i, j, (2 - abs(i)) * (2 - abs(j))) for j in (-1, 0, 1) for i in (-1, 0, 1)]
+    rows = []
+    for py in range(y, y + h):
+        row = bytearray()
+        for px in range(x, x + w):
+            near = [(s.get(min(max(px + i, 0), s.w - 1), min(max(py + j, 0), s.h - 1)), k) for i, j, k in taps]
+            row += bytes((48 * color[ch] + sum(p[ch] * k for p, k in near) + 32) >> 6 for ch in range(3))
+        rows.append(bytes(row))
+    return rows
+
+
+def test_the_blurred_background_matches_the_kernel_at_every_edge_and_never_overflows():
+    """The command bar's background (pixels/blur.py): the kernel
+    [1 2 1; 2 4 2; 1 2 1] / 16, then 1/4 of the result mixed into 3/4 of
+    the panel color."""
+    s = Surface()
+    rng = random.Random(7)
+    s.put_row(0, bytes(rng.randrange(256) for _ in range(3 * s.w * s.h)))
+    for box in [(0, 0, 320, 89), (0, 60, 12, 30), (300, 100, 20, 20), (40, 170, 50, 10), (5, 5, 1, 1)]:
+        out = blurred_mix(s, box, (14, 14, 20))
+        assert [out.row(n) for n in range(box[3])] == blurred_mix_by_hand(s, box, (14, 14, 20)), box
+    flat = Surface(color=(200, 40, 0))
+    assert blurred_mix(flat, (0, 0, 320, 180), (0, 100, 255)).to_bytes() == bytes((50, 85, 191)) * (320 * 180)
+    white = Surface(color=(255, 255, 255))
+    assert blurred_mix(white, (0, 170, 320, 10), (255, 255, 255)).to_bytes() == b"\xff" * (3 * 320 * 10)

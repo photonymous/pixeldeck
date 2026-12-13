@@ -88,10 +88,10 @@ Opens the help search. Type a word, and then choose a topic from the list. In a 
 
 == help.find
 also: command bar, command palette, run a command, find a command, find an action, quick actions, search commands, search menus
-Opens the command bar at the top of the screen. Type part of a command's name. The commands that match are listed below the field, best match first.
+Opens the command bar in the place of the menu bar. Type part of a command's name. The commands that match drop down below the field as a menu, best match first.
 Each row shows the command's menu route, its name as the menu shows it, and its shortcut. Press Up and Down to highlight a row. Press Enter or click a row to run the highlighted command. Press Tab to fill in the full name of the highlighted command.
-A gray command cannot run now. When a gray command is highlighted, the bottom line of the command bar says what the command needs. Press ? to explain the highlighted command.
-Pressing / opens the command bar too. While you type text, / types a slash instead. In a box of help, / searches help.
+A gray command cannot run now. When a gray command is highlighted, a box at the bottom of the screen says what the command needs. Press ? to explain the highlighted command.
+Pressing / opens the command bar too. Pressing / again or Esc closes the command bar. While you type text, / types a slash instead. In a box of help, / searches help.
 
 == help.keys
 also: shortcut list, keys page

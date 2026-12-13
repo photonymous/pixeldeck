@@ -329,12 +329,7 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
         c.hline(x + 1, y + band, w - 2, T.EDGE)
 
     def more(box, arrow: str, hidden) -> None:
-        cy = box[1]
-        text = f"{arrow} {sum(1 for i in hidden if i is not None)} more"
-        c.fill_rect(x + 1, cy, w - 2, T.ROW_H, T.TITLE_BG)
-        tx = x + (w - text_w(text)) // 2
-        c.text(tx, cy + 1, text, font, T.TITLE_TEXT)
-        c.text(tx, cy + 1, arrow, font, T.HOT)
+        draw_band(c, x, box[1], w, arrow, sum(1 for i in hidden if i is not None))
 
     if layout.up is not None:
         more(layout.up, "▴", items[:layout.first])
@@ -386,6 +381,16 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
         cy += T.ROW_H
     if layout.down is not None:
         more(layout.down, "▾", items[layout.stop:])
+
+
+def draw_band(c: Surface, x: int, y: int, w: int, arrow: str, count: int) -> None:
+    """The band that says how many entries are above (`▴`) or below (`▾`)
+    the entries shown, in the row at `y` of a menu panel at `x`, `w` wide."""
+    text = f"{arrow} {count} more"
+    c.fill_rect(x + 1, y, w - 2, T.ROW_H, T.TITLE_BG)
+    tx = x + (w - text_w(text)) // 2
+    c.text(tx, y + 1, text, T.uifont(), T.TITLE_TEXT)
+    c.text(tx, y + 1, arrow, T.uifont(), T.HOT)
 
 
 def draw_cells(c: Surface, row, item: Item, cell: Optional[int]) -> None:

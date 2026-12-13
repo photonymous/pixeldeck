@@ -13,6 +13,7 @@ from ..ui.widgets import HELP, corner_note_box, hint_line_box, status_box
 from . import help as helpmod
 from .actions import ACTIONS
 from . import placing
+from .commands import FindCommand
 from .gifedit import NOTE_KEYS as GIF_NOTE_KEYS
 from .halfview import HALF_HINT
 
@@ -36,12 +37,15 @@ class Readout:
         self.pencil_hint_until = -1      # the Pencil's right-button hint shows until then
 
     def hint(self):
-        """The hint line, if there is one now: the Mirror keys while `M` is
+        """The hint line, if there is one now: none while the command bar
+        is open, which draws its own; the Mirror keys while `M` is
         held, the help pointer's while it is out, a GIF's keys while its
         frames are edited, the tool's while it has several steps to go, or
         the way in on an empty slide; and failing those, a key that changes
         the gesture under way (`gesture_hint`)."""
         stack = self.ed.app.stack
+        if stack.find(FindCommand) is not None:
+            return None                  # the command bar draws a hint line of its own
         if self.ed.app.bar.visible:
             return BAR_HINT
         if stack.front is self.ed and self.ed.m_held() and self.ed.mirror_target() is not None:

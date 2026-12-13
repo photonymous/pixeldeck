@@ -4534,6 +4534,8 @@ A menu taller than the screen scrolls. A row at the cut-off end says how
 many entries are hidden: `▾ 11 more` at the bottom, `▴ 11 more` at the
 top. Open recent is the example (no bar menu scrolls). Pressing an
 entry's letter, or using the arrow keys, scrolls that entry into view.
+The drop-down of the command bar has the same bands, but its bands are
+added to its rows (section 14.2).
 Screens: `menu_file_recent`, `menu_file_recent_scrolled`.
 
 ### 11.4 Right-click menus
@@ -5415,10 +5417,24 @@ and runs the command as the command's menu entry does.
   runs follows its own rules, as it does when its menu entry runs it. In
   the 50% view, a command that is not for the 50% view first returns to
   1x and runs there, as the command's key does.
-- The command bar is as wide as the screen. Its top edge is at the top of
-  the screen, where the menu bar is. Unlike a box, it does not move. Its
-  heading reads `/ FIND COMMAND`. The query field has keyboard focus from
-  the start.
+- The command bar has two parts. The field's row takes the place and the
+  height of the menu bar, with the rule below the row. The row starts
+  with the mark `/` in the color of keys, and the field follows the mark,
+  with a block cursor. The query field has keyboard focus from the start.
+  Below the field's row, the matches drop down as a menu: a panel with
+  the rows of a bar menu, in the menu font. The drop-down is always as
+  wide as the screen, and its width never changes while the user types.
+  Unlike a box, the command bar does not move.
+- The drop-down shows 6 commands. When more commands match, the bands
+  `▴ N more` and `▾ N more` show above and below the 6 rows, as in a menu
+  that scrolls (section 11.3). The bands are added to the 6 rows. They
+  never take the place of a command.
+- The background of the field's row and the drop-down is semi-transparent.
+  The pixels beneath are blurred by the kernel `[1 2 1; 2 4 2; 1 2 1] / 16`,
+  and 1/4 of the blurred pixels is mixed into 3/4 of the panel color. The
+  text, the highlighted row, the bands, the rules and the edges are
+  opaque. The blur runs again whenever the pixels beneath change, so a
+  GIF beneath the drop-down keeps playing (`pixels/blur.py`).
 - What it lists: every command that the menu bar holds, once. The list
   is read from the menus each time the command bar opens, so a command
   that moves in the menus moves in the list too. An entry that opens a
@@ -5434,11 +5450,17 @@ and runs the command as the command's menu entry does.
   for a selected group. An on/off entry shows its check mark while it is
   on, and a choice shows its radio ring, as in the menu. The label has no
   hot letter, because typing a letter enters that letter in the field.
-- A command that the menu bar shows gray is listed in gray. When a gray
-  command is highlighted, the first line of the command bar's foot states what
-  the command requires. This statement is the `gray:` text of the
-  command's help topic, and a long statement takes both lines of the
-  foot. `Enter` and a click do nothing on a gray command.
+- The label and the shortcut are never shortened. When a row is too long,
+  the route loses its middle steps first and keeps the top menu:
+  `Object > ... > Frame time...`. The highlighted row reveals its full
+  route by scrolling, as a highlighted entry of Open recent reveals its
+  full path (section 11.2).
+- A command that the menu bar shows gray is listed in gray. While a gray
+  command is highlighted, a box as wide as the screen replaces the hint
+  line at the bottom of the screen. The box states what the command
+  requires: the `gray:` text of the command's help topic, wrapped, in the
+  menu font. The box is as tall as the statement needs. `Enter` and a
+  click do nothing on a gray command.
 - Ranking: the ranking of Search help (section 14.1). The command's label
   is its name, and the `also:` words of its help topic are its everyday
   words. Commands that rank the same are listed in menu-bar order. An
@@ -5451,17 +5473,21 @@ and runs the command as the command's menu entry does.
   highlighted command's name and keeps that command highlighted. `Enter`
   closes the command bar and runs the highlighted command. `?` explains
   the highlighted command in a help box below its row, and `Esc` in the
-  help box returns to the command bar. `Esc` closes the command bar and
-  changes nothing.
+  help box returns to the command bar. `Esc` or a second `/` closes the
+  command bar and changes nothing, as `Alt` closes the menu bar.
 - Hovering over a row highlights the row. A click on a row runs the
-  command. The wheel scrolls the list, and the scroll bar can be dragged.
-  A click outside the command bar closes the command bar.
-- The first line of the foot gives the highlighted command's keys
-  through the menu bar (`Alt+O I E T:by menu`). The second line reads
-  `↑↓:choose  Tab:complete  Enter:run  ?:help  Esc:close`. On a gray
-  command, the second line leaves out `Enter:run`.
+  command. A click on a band scrolls the list by one command, and the
+  wheel scrolls the list. A click on the hint line or on the box of a
+  gray command's statement does nothing. A click anywhere else outside
+  the command bar closes the command bar.
+- The command bar draws its own hint line at the bottom-left of the
+  screen, and the editor's hint line does not show. For a command that
+  can run, the hint line reads `Alt+S B C:by menu  Tab:complete
+  Esc:close`: the highlighted command's keys through the menu bar, then
+  the keys of the command bar.
 - A query that finds nothing says so and remains editable.
-- Screens: `find_command`, `find_command_gray`.
+- Screens: `find_command`, `find_command_scrolled`, `find_command_gray`,
+  `find_command_long_reason`, `find_command_busy_slide`.
 
 ## 15. Mouse pointers
 

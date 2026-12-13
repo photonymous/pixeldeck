@@ -74,7 +74,10 @@ export_pdf
 help_scrolled
 help_search
 find_command
+find_command_scrolled
 find_command_gray
+find_command_long_reason
+find_command_busy_slide
 export_gif
 gif_editing
 gif_frames_menu
