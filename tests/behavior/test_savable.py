@@ -5,6 +5,8 @@ Save applies the reader's rules before it replaces a file, so a refused
 save keeps the file's bytes and the unsaved mark. A deck that Open refuses
 leaves the open deck unchanged."""
 
+import io
+import zipfile
 from dataclasses import replace
 
 import pytest
@@ -156,6 +158,35 @@ def test_quitting_through_a_save_that_is_refused_does_not_quit():
     box(d, "CANNOT SAVE")
     assert not d.platform.quit_requested and s.modified
     assert d.platform.files[PITCH] == sample_bytes()
+
+
+@pytest.mark.parametrize("limit", ["UNPACKED_LIMIT", "JSON_LIMIT"])
+def test_a_save_of_a_deck_too_large_to_open_keeps_the_file_and_the_unsaved_mark_and_says_what_to_do(
+        monkeypatch, limit):
+    """The test lowers the limit to one byte less than the deck needs,
+    because the real limits would need decks of 32 MB and 512 MB."""
+    d = saved_sample()
+    s = d.session
+    s.commit_slide(s.current.add(Rect(0, 0, 5, 5, INK, s.new_id())))
+    infos = zipfile.ZipFile(io.BytesIO(pdeck.dumps(s.deck, checked=False))).infolist()
+    size = sum(i.file_size for i in infos if limit == "UNPACKED_LIMIT" or i.filename == "deck.json")
+    monkeypatch.setattr(pdeck, limit, size - 1)
+    megabytes = getattr(pdeck, limit) >> 20
+    d.key("Ctrl+s")
+    if limit == "UNPACKED_LIMIT":
+        why = (f"A deck can take at most {megabytes} MB, and most of that size is its pictures and GIFs. Make "
+               "some pictures or GIFs smaller or delete them, or move some slides to another deck.")
+    else:
+        why = (f"The objects of a deck, apart from their pictures, can take at most {megabytes} MB. Delete some "
+               "text objects or polygons, or move some slides to another deck.")
+    assert box(d, "CANNOT SAVE").text == (f"pitch.pdeck was not saved. The deck is too large to save. {why} "
+                                          "Then save again. Your deck is still open.")
+    assert d.platform.files[PITCH] == sample_bytes() and s.modified
+    assert not d.platform.errors                       # not a fault of the program: nothing logged
+    d.key("Enter")
+    monkeypatch.undo()
+    d.key("Ctrl+s")
+    assert not s.modified and pdeck.loads(d.platform.files[PITCH]) == s.deck
 
 
 # -- a deck that Open refuses ----------------------------------------------------------------------

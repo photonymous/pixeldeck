@@ -124,11 +124,14 @@ class TooLarge(DeckError):
 
 
 class Refused(DeckError):
-    """The deck holds an object that `loads` would refuse (`check`), so the
-    deck is not written. `slide` is the slide's number, counted from 1,
-    and `obj` is the object. `why` gives the reason: "large" if the object
-    is too large, "id" if another object has the same id, and "value" for
-    any other reason."""
+    """`loads` would refuse the deck (`check`, `dumps`), so the deck is not
+    written. `slide` is the slide's number, counted from 1, and `obj` is
+    the object. `why` gives the reason: "large" if the object is too
+    large, "id" if another object has the same id, and "value" for any
+    other reason. Two reasons concern the entire deck, and for them
+    `slide` is 0 and `obj` is None: "json" if deck.json would be larger
+    than JSON_LIMIT, and "total" if all entries together would be larger
+    than UNPACKED_LIMIT."""
 
     def __init__(self, message: str, slide: int, obj, why: str):
         super().__init__(message)
@@ -354,18 +357,27 @@ def savable(obj) -> bool:
 
 def dumps(deck: Deck, folder: Optional[str] = None, checked: bool = True) -> bytes:
     """Return the deck as the bytes of its file. A deck that `loads` would
-    refuse is not written: `Refused` is raised instead (`check`). When
-    `checked` is false, the deck is written without that check. Two
-    callers pass false. The copy that is saved when the screen cannot be
-    drawn is better unchecked than not saved. Objects on the clipboard
-    are checked when they are read."""
+    refuse is not written: `Refused` is raised instead. `check` tests each
+    object. The sizes of deck.json and of all entries together are tested
+    against JSON_LIMIT and UNPACKED_LIMIT before the zip is built, as
+    `_Entries` counts them when the deck is read. When `checked` is false,
+    the deck is written without these checks. Two callers pass false. The
+    copy that is saved when the screen cannot be drawn is better unchecked
+    than not saved. Objects on the clipboard are checked when they are
+    read."""
     if checked:
         check(deck)
+    text = font.mended(json.dumps(to_json(deck, folder), indent=1, ensure_ascii=False)).encode("utf-8", "replace")
+    assets = sorted(deck.assets().values(), key=lambda a: a.id)
+    if checked:
+        if len(text) > JSON_LIMIT:
+            raise Refused("deck.json is too large", 0, None, "json")
+        if len(text) + sum(len(a.data) for a in assets) > UNPACKED_LIMIT:
+            raise Refused("the entries are too large together", 0, None, "total")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        text = font.mended(json.dumps(to_json(deck, folder), indent=1, ensure_ascii=False))
-        z.writestr(_entry("deck.json"), text.encode("utf-8", "replace"))
-        for asset in sorted(deck.assets().values(), key=lambda a: a.id):
+        z.writestr(_entry("deck.json"), text)
+        for asset in assets:
             z.writestr(_entry("assets/" + asset.filename), asset.data, zipfile.ZIP_STORED)
     return buf.getvalue()
 

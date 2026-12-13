@@ -233,15 +233,16 @@ class FileOps:
     def write(self, path: str) -> bool:
         """Save the deck to `path`. The result is True if the deck was
         written. A deck that could not be opened again is not written
-        (`pdeck.check`). In that case the file already at `path` keeps its
-        bytes, the deck keeps its unsaved mark, and the message names the
-        slide and the object to change. Two objects with the same id are
-        repaired first (`unique_ids`)."""
+        (`pdeck.dumps`). In that case the file already at `path` keeps its
+        bytes, the deck keeps its unsaved mark, and the message says what
+        to change. Two objects with the same id are repaired first
+        (`unique_ids`)."""
         try:
             self.unique_ids()
             self.fs.write(path, pdeck.dumps(self.session.deck, posixpath.dirname(path)))
         except pdeck.Refused as e:
-            self.fs.log_error(traceback.format_exc())      # a fault: the editor should not make such a deck
+            if e.obj is not None:          # a fault: the editor should not make such an object
+                self.fs.log_error(traceback.format_exc())
             self.fail("CANNOT SAVE", f"{self.base(path)} was not saved. {self.refusal(e)} "
                                      "Your deck is still open.")
             return False
@@ -277,6 +278,14 @@ class FileOps:
     def refusal(e: pdeck.Refused) -> str:
         """The sentences that say why the deck was not saved and what the
         author can do."""
+        if e.why == "total":
+            return (f"The deck is too large to save. A deck can take at most {pdeck.UNPACKED_LIMIT >> 20} MB, "
+                    "and most of that size is its pictures and GIFs. Make some pictures or GIFs smaller or "
+                    "delete them, or move some slides to another deck. Then save again.")
+        if e.why == "json":
+            return (f"The deck is too large to save. The objects of a deck, apart from their pictures, can take "
+                    f"at most {pdeck.JSON_LIMIT >> 20} MB. Delete some text objects or polygons, or move some "
+                    "slides to another deck. Then save again.")
         thing = OBJECT_NAMES.get(e.obj.TYPE, "An object")
         if e.why == "large":
             return (f"{thing} on slide {e.slide} is too large to save. Make that object smaller or delete it, "

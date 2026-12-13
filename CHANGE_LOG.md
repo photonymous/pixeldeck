@@ -16,6 +16,9 @@ messages have the details.
   named `TEXT` alone, without its font and scale.
 - While a zoomed view hides the entire selection, the status readout
   stays on the screen and names the selection.
+- Save refuses a deck that is too large to open again, with a CANNOT
+  SAVE box. Before, such a deck was saved, and Open then reported that
+  the file was damaged.
 
 ## 0.8.0 (December 12, 2026)
 

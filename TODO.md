@@ -19,13 +19,6 @@ specification if the decision is made not to build it.
 These bugs were found in the bug hunt of 2026-12-09. Each bug is rare or
 small, so the fix waits.
 
-- **A deck larger than 512 MB saves but cannot be opened.** Reading a
-  deck limits the total unpacked size of all entries to 512 MB
-  (`UNPACKED_LIMIT` in `doc/pdeck.py`), and the size of `deck.json` to
-  `JSON_LIMIT`. Saving checks each object alone and never checks either
-  total. A deck with several large GIFs at full size therefore saves
-  without a message, and Open then reports that the file is damaged.
-  Save should refuse such a deck with CANNOT SAVE.
 - **The file list shows the unrotated size of a rotated JPEG.** A phone
   photo in portrait orientation stores its pixels sideways, with an EXIF
   orientation tag. The import applies the tag, but the size in the file

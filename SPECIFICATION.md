@@ -539,7 +539,12 @@ makes:
 limits before it replaces a file (`pdeck.check`). A deck that breaks a
 limit is not written: the file on the disk keeps its bytes, the deck
 keeps its unsaved mark, and a CANNOT SAVE box names the slide and the
-kind of object and says what to change (section 11.5). There is one
+kind of object and says what to change (section 11.5). Save also applies
+the limits that reading applies to the entire deck: deck.json is at most
+32 MB, and all entries together are at most 512 MB unpacked
+(`pdeck.dumps`). Save counts the sizes as reading counts them. A deck
+over either limit is not written, and a CANNOT SAVE box says that the
+deck is too large and what to change. There is one
 exception. The author can neither see nor change an `id`, so when two
 objects have the same `id`, Save gives the second object a new id as one
 undo step, writes the fault to the error log, and saves
@@ -4771,6 +4776,17 @@ right-click menu.
   cause that fault. Save repairs the two objects without a message,
   because the author cannot act on an id: the second object takes a new
   id, the fault is written to the error log, and the deck is saved.
+- **Save refuses a deck that is too large to open again** (section 5).
+  The `CANNOT SAVE` box says what to change. For a deck over 512 MB, the
+  box says: "pitch.pdeck was not saved. The deck is too large to save. A
+  deck can take at most 512 MB, and most of that size is its pictures and
+  GIFs. Make some pictures or GIFs smaller or delete them, or move some
+  slides to another deck. Then save again. Your deck is still open." For
+  a deck.json over 32 MB, the box says that the objects of a deck, apart
+  from their pictures, can take at most 32 MB, and suggests deleting some
+  text objects or polygons. The file on the disk keeps its bytes and the
+  deck keeps its unsaved mark. Nothing is written to the error log,
+  because the author made the deck this large.
 - **Paste of text that is too long for one text object** (section 5) is
   refused with a plain box titled `CANNOT PASTE`: "The text on the
   clipboard is too long for one text object. Nothing was pasted." The same

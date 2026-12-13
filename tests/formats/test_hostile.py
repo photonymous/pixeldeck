@@ -290,6 +290,35 @@ def test_a_deck_whose_entries_unpack_to_too_much_is_refused(monkeypatch):
         pdeck.loads(out.getvalue())
 
 
+def entry_sizes(data: bytes) -> tuple:
+    """The unpacked size of deck.json, and of all entries together."""
+    infos = zipfile.ZipFile(io.BytesIO(data)).infolist()
+    return next(i.file_size for i in infos if i.filename == "deck.json"), sum(i.file_size for i in infos)
+
+
+@pytest.mark.parametrize("limit, why", [("JSON_LIMIT", "json"), ("UNPACKED_LIMIT", "total")])
+def test_the_writer_refuses_a_deck_exactly_when_the_reader_would_find_it_too_large(monkeypatch, limit, why):
+    """The writer counts deck.json and the entries as the reader counts
+    them. A deck at the limit is written and opens again. A deck one byte
+    larger is refused, and the reader refuses the same deck written
+    unchecked. The test lowers the limits, because the real limits would
+    need decks of 32 MB and 512 MB."""
+    deck = pdeck.loads(sample_bytes())
+    assert deck.assets()                                 # the total counts pictures and GIFs too
+    unchecked = pdeck.dumps(deck, checked=False)
+    json_size, total = entry_sizes(unchecked)
+    size = json_size if why == "json" else total
+    monkeypatch.setattr(pdeck, limit, size)
+    assert pdeck.dumps(deck) == unchecked and pdeck.loads(unchecked) == deck
+    monkeypatch.setattr(pdeck, limit, size - 1)
+    with pytest.raises(pdeck.Refused) as refused:
+        pdeck.dumps(deck)
+    assert (refused.value.why, refused.value.slide, refused.value.obj) == (why, 0, None)
+    with pytest.raises(pdeck.DeckError, match="too large"):
+        pdeck.loads(unchecked)
+    assert pdeck.dumps(deck, checked=False) == unchecked          # the recovery copy is still written
+
+
 def test_a_png_header_of_the_wrong_length_is_an_image_error():
     with pytest.raises(ImageError):
         png.read(png_of(1, 1, zlib.compress(b"\0" * 5), header_len=12))
