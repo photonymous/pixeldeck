@@ -5,6 +5,8 @@ messages have the details.
 
 ## Unreleased
 
+- The Select pixels help topic now says that Rotate and Flip lift the
+  selected pixels.
 - The command bar now drops down from the menu bar's place as a menu. It
   shows 6 commands over a blurred, semi-transparent background. Press `/`
   again to close the command bar.
