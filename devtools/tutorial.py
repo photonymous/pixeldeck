@@ -1044,7 +1044,7 @@ def keys_worth_knowing() -> Page:
         p.say(x + kw + 6, 41, does)
     p.line(8, 68, W - 9, 68, PLUM)
     left = (("Esc", "go back"), ("Right-click", "its menu"), ("Ctrl+Z", "undo"),
-            ("Wheel", "zoom"), ("? /", "search help"))
+            ("Wheel", "zoom"), ("? /", "search help"), ("/", "find a command"))
     right = (("S Q L R I", "tools"), ("G P F T", "more tools"), ("Tab", "slides"),
              ("F5", "present"), ("Ctrl+S", "save"))
     p.keys(8, 78, left, 74, 17)

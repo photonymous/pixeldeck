@@ -83,12 +83,22 @@ RECENT = (T.CORAL, T.GOLD, T.SKY, T.ICE, T.ROSE, T.PLUM, GREEN, T.PEACH, T.CREAM
 CUSTOM = (T.INK, T.NAVY, T.TEAL, T.VIOLET, T.GRAY, T.WHITE)
 
 
-def capture(page: Page, act, find_kind=None, test=lambda o: True):
-    """Open the slide, as built so far, in the program. When `find_kind` is
-    given, select the slide's first object of that kind that passes `test`.
+def capture(page: Page, act, find_kind=None, test=lambda o: True, at=None):
+    """Open the slide in the program with no objects on it, or with only
+    the slide's first object of the kind `find_kind` that passes `test`,
+    and select that object. `at` moves the object to that pixel first.
     Then run `act` on the driver. Return the program's frame and the box
-    of the menu or box that is open."""
-    d = Driver().open(Deck((page.slide(),), RECENT, CUSTOM), 0, path=PATH)
+    of the menu or box that is open.
+
+    A menu or box blurs the pixels beneath it. Each capture is placed
+    somewhere else on the slide, so the slide's other objects stay out of
+    the capture. Use `at` to move the selected object out from under the
+    menu or box."""
+    kept = tuple(o for o in page.objects if isinstance(o, find_kind) and test(o))[:1] if find_kind else ()
+    if at is not None:
+        kept = tuple(replace(o, x=at[0], y=at[1]) for o in kept)
+    slide = replace(page.slide(), objects=kept, title_id=None)
+    d = Driver().open(Deck((slide,), RECENT, CUSTOM), 0, path=PATH)
     if find_kind is not None:
         d.click(*pixel_of(d, find(d, find_kind, test)))
     act(d)
@@ -133,7 +143,7 @@ def shapes_slide() -> Page:
     p.line(196, 98, 238, 98, T.ROSE, 1, start=True, end=True)
     p.bitmap(scribble(), 250, 64)
     # the Tools menu and the Dither box, captured from the program, each 2 pixels above the bottom
-    img, box = capture(p, lambda d: d.move(160, 90).key("Alt+t"), Bitmap)
+    img, box = capture(p, lambda d: d.move(160, 90).key("Alt+t"), Bitmap, at=(8, 100))     # clear of the Tools menu
     p.piece(cut(img, box), 6, H - 2 - box[3], shadow=False)
     img, box = capture(p, lambda d: d.move(160, 90).key("Alt+o", "n", "d"), Rect)
     p.piece(cut(img, box), W - 6 - box[2], H - 2 - box[3], shadow=False)

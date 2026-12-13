@@ -294,10 +294,10 @@ It's a staircase.
 Down. To a basement.
 
 == chart.flip
-# On screen: S, the Select tool; a box dragged round the three bars and
-# not their labels (the readout says 3 OBJECTS); Ctrl+G makes them a
-# group. (Next, a right-click on it, Rotate, Flip horizontal, without a
-# word: the bars rise, over the same labels.)
+# On screen: S, the Select tool; a box dragged around the three bars and
+# not their labels (the readout says 3 OBJECTS SELECTED); Ctrl+G makes
+# them a group. (Next, a right-click on it, Transform, Flip horizontal,
+# without a word: the bars rise, over the same labels.)
 Select the bars. *Only*
 the bars. Ctrl+G.
 Flip horizontal...
@@ -426,8 +426,9 @@ a focus group I made up.
 # it gets a second frame. (A pause: no words.)
 
 == robot.frame
-# On screen: Object > Image > Add frame: the readout says GIF 16x15 FRAME
-# 2/2, a frame bar hangs under the robot, and a note says EDITING GIF.
+# On screen: Object > Image > Add frame: the readout says EDITING GIF
+# 16x15 FRAME 2/2, a frame bar hangs under the robot, and a note says
+# EDITING GIF.
 # This thought and the next are TWO long lines, under the frame bar.
 Add frame. He's not a drawing now.
 He's a *GIF*. That's a promotion.
