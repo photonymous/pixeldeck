@@ -17,6 +17,7 @@ from ...pixels.events import LEFT, RIGHT, Key, MouseDown
 from ...pixels.geom import Box, clamp
 from ...pixels.surface import H, W
 from ...ui import theme as T
+from ...ui.frost import fill
 from ...ui.layers import Layer
 from ...ui.widgets import HELP, fit, hint_line, hint_line_box, swatch, text_w
 from .. import placing
@@ -57,7 +58,7 @@ def color_tag(c, x, y, color) -> None:
     text = tag_text(color)
     w = tag_w(color)
     c.frame(x - 1, y - 1, w + 2, 13, T.BACK)
-    c.fill_rect(x, y, w, 11, T.BG)
+    fill(c, x, y, w, 11, T.BG, frosted=True)
     swatch(c, x + 2, y + 2, color, 7)
     c.text(x + 13, y + 2, text, T.uifont(), T.FRONT)
 
@@ -146,7 +147,7 @@ class PickFromScreen(Layer):
                           self.ed.app.bars_color(), into=c)
         else:                                  # over every box and mark below
             c.blit_surface(self.ed.view.apply(frame))
-        hint_line(c, HINTS, HINT_GAP, self.hint_at)
+        hint_line(c, HINTS, HINT_GAP, self.hint_at, frosted=True)
         tag = self.tag_box()
         if tag is not None:
             mx, my = self.ed.app.pointer_pos

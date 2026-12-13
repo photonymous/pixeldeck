@@ -102,7 +102,7 @@ class CharMap(Picker):
         """The rows of characters it is scrolled to, the highlighted one blue."""
         face, chars, cw, ch_h, cols, at = self.face, self.chars, self.cw, self.ch_h, self.cols, self.n
         first = self.bar.fit(ROWS, -(-len(chars) // cols))
-        box_panel(c, x, y, w, h, "CHARACTERS", right="U+%04X  %d/%d" % (ord(chars[at]), at + 1, len(chars)))
+        box_panel(c, x, y, w, h, "CHARACTERS", right="U+%04X  %d/%d" % (ord(chars[at]), at + 1, len(chars)), frosted=True)
         self.list.rows = {}
         for n in range(first * cols, min(len(chars), (first + ROWS) * cols)):
             cx = x + PAD + (n % cols) * cw

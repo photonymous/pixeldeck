@@ -69,7 +69,7 @@ class MessageBox(Dialog):
         once it has been moved."""
         w, h = self.size()
         x, y = self.corner(c, w, h)
-        box_panel(c, x, y, w, h, self.title, mark=self.mark, mark_color=self.frame, frame=self.frame)
+        box_panel(c, x, y, w, h, self.title, mark=self.mark, mark_color=self.frame, frame=self.frame, frosted=True)
         f = font()
         cy = y + BODY
         for line in self.lines():

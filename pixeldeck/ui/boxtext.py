@@ -94,7 +94,7 @@ def grip(c: Surface, x: int, y: int, w: int) -> None:
 
 def box_panel(c: Surface, x: int, y: int, w: int, h: int, title: str = "", right: str = "",
               head: Sequence[Hint] = (), mark: str = "", mark_color=None, frame=None,
-              has_grip: bool = True, asleep: bool = False) -> None:
+              has_grip: bool = True, asleep: bool = False, *, frosted: bool) -> None:
     """Every box, drawn one way: the flat panel (its outer keyline in
     `frame`, if given: yellow for help, red for an error), and its heading.
     The heading is a band HEAD_H high with a row above its capitals and a
@@ -103,8 +103,9 @@ def box_panel(c: Surface, x: int, y: int, w: int, h: int, title: str = "", right
     clear of the grip of 3 by 3 dots; and under the band, always, a rule
     (KEYLINE). What is under the heading starts at BODY. `asleep`: the keys
     are not the box's (a chooser kept open while the slide has them): its
-    heading has no band, and its title is dim."""
-    panel(c, x, y, w, h)
+    heading has no band, and its title is dim. A `frosted` box's background
+    is blurred over what is beneath it (ui/frost.py)."""
+    panel(c, x, y, w, h, frosted=frosted)
     if frame is not None:
         c.frame(x - 1, y - 1, w + 2, h + 2, frame)
     if not asleep:
@@ -343,7 +344,7 @@ def help_scroll_track(box: Box, shown: int) -> Box:
 
 def help_box(c: Surface, x: int, y: int, title: str, text: str,
              keys: Sequence[Hint] = (), w: int = HELP_W, first: int = 0, close: Hint = CLOSE,
-             movable: bool = False, moved: bool = False) -> Box:
+             movable: bool = False, moved: bool = False, *, frosted: bool) -> Box:
     """What ? shows: the name of the thing, what it is, and its keys.
     `first` is the first line of text shown, when there is more than fits.
     A `movable` box (the editor's, which its heading drags) has a box's
@@ -353,7 +354,7 @@ def help_box(c: Surface, x: int, y: int, title: str, text: str,
     first = clamp(first, 0, len(lines) - shown)
     x, y = fit_moved(x, y, w, h, HEAD_H) if moved else fit(x, y, w, h)
     f = font()
-    box_panel(c, x, y, w, h, title, head=head, mark="?", frame=T.HOT, has_grip=movable)
+    box_panel(c, x, y, w, h, title, head=head, mark="?", frame=T.HOT, has_grip=movable, frosted=frosted)
     cy = y + BODY
     scrollbar(c, x + w - 6, cy - 1, shown * ROW_H, first, shown, len(lines))
     for line in lines[first:first + shown]:

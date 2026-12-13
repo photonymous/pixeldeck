@@ -1,6 +1,8 @@
 """Help > Find command (`/`): the command bar, which finds a command by its
 name and runs it (editor/commands.py)."""
 
+from collections import OrderedDict
+
 import pytest
 
 from pixeldeck.editor import menus, search
@@ -8,6 +10,7 @@ from pixeldeck.editor.actions import ACTIONS
 from pixeldeck.editor.commands import FindCommand, commands, short_route
 from pixeldeck.editor.help import HelpBox, topic
 from pixeldeck.pixels import blur
+from pixeldeck.ui import frost
 from pixeldeck.ui import theme as T
 from pixeldeck.ui.widgets import text_w, wrap
 
@@ -213,15 +216,19 @@ def test_slash_types_a_slash_in_a_text_object():
 
 def test_the_blur_runs_again_only_when_a_gif_beneath_shows_its_next_frame_and_slash_keeps_frame_editing(
         monkeypatch):
+    """Every panel's blur goes through one cache (ui/frost.py). The hint
+    line's blur is counted apart: nothing beneath the hint line changes."""
     blurs = []
-    monkeypatch.setattr(blur, "blurred_mix", lambda *a: blurs.append(a) or real_blur(*a))
+    monkeypatch.setattr(frost, "_kept", OrderedDict())
+    monkeypatch.setattr(blur, "blurred_mix", lambda *a: blurs.append(a[1]) or real_blur(*a))
     d = Driver().open_sample(6).drag((150, 100), (150, 40)).key("Esc")    # a GIF up under the drop-down
     d.key("/")
     for t in (0, 0, 100, 300):
         d.at(t).frame()
-    assert len(blurs) == 1
+    drop_down = bar(d).box
+    assert blurs.count(drop_down) == 1 and len(blurs) == 2
     d.at(400).frame()                                           # the GIF's next frame
-    assert len(blurs) == 2
+    assert blurs.count(drop_down) == 2 and len(blurs) == 3
     d.key("Esc")
     d = slime_edited()                                          # `/` keeps the editing of the frames
     ge = d.app.editor.gif_editing

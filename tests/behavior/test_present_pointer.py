@@ -41,7 +41,7 @@ def test_changing_slides_keeps_the_pointer_and_the_card_is_under_it():
     assert d.app.pointer_visible
     d.key("?")
     out = d.app.player.frame(d.app.now)
-    present_card(out)
+    present_card(out, frosted=True)
     pointers.draw(out, 250, 120, "arrow")
     assert d.frame() == out.to_bytes()
 

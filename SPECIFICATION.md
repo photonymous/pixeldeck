@@ -5429,12 +5429,8 @@ and runs the command as the command's menu entry does.
   `▴ N more` and `▾ N more` show above and below the 6 rows, as in a menu
   that scrolls (section 11.3). The bands are added to the 6 rows. They
   never take the place of a command.
-- The background of the field's row and the drop-down is semi-transparent.
-  The pixels beneath are blurred by the kernel `[1 2 1; 2 4 2; 1 2 1] / 16`,
-  and 1/4 of the blurred pixels is mixed into 3/4 of the panel color. The
-  text, the highlighted row, the bands, the rules and the edges are
-  opaque. The blur runs again whenever the pixels beneath change, so a
-  GIF beneath the drop-down keeps playing (`pixels/blur.py`).
+- The background of the field's row and the drop-down is blurred and
+  semi-transparent, as every panel's background is (section 16).
 - What it lists: every command that the menu bar holds, once. The list
   is read from the menus each time the command bar opens, so a command
   that moves in the menus moves in the list too. An entry that opens a
@@ -5539,6 +5535,24 @@ Brightness is 0.299 R + 0.587 G + 0.114 B.
 
 - Minimal. Flat panels with a one-pixel border; a dedicated color for
   keys and hot letters, and another for the highlighted row.
+- **Blurred panels.** The background of every panel that covers the
+  slide is semi-transparent: menus, the menu bar, boxes, help boxes, the
+  command bar, the hint line, the status readout, notes and tags. The
+  pixels beneath a panel are blurred by the kernel
+  `[1 2 1; 2 4 2; 1 2 1] / 16`, and 1/4 of the blurred pixels is mixed
+  into 3/4 of the panel color (`BG`). In Dark mode, the slide therefore
+  looks darker behind a panel. In Light mode, the slide looks lighter
+  behind a panel. Only the panel color is semi-transparent. The heading bands,
+  the highlighted rows, the fields, the scroll tracks, the swatches, the
+  bands of a menu, the rules, the edges, the keylines and the text are
+  opaque. The blur runs again whenever the pixels beneath a panel change,
+  so a GIF beneath a panel keeps playing. Each call that draws a panel
+  states whether the panel's background is blurred
+  (`frosted`, `ui/frost.py`).
+  - Three panels are opaque. The card of the keys and the opening hint on
+    an exported web page are opaque, because the browser shows them over
+    a moving slide (section 10). The screen that reports a failure to draw
+    the screen is opaque, so that the screen does not depend on the blur.
 - Two text sizes: menus, the hint line and the readout use Calculator
   5x7; everything inside a box uses the smaller Nano 3x5 (section 7.1).
 - **The ellipsis.** Where the interface writes three periods in
@@ -5585,10 +5599,16 @@ Brightness is 0.299 R + 0.587 G + 0.114 B.
   | `PAPER` | A new deck's slide | 0, 0, 0 | 255, 255, 255 |
   | `INK` | A new deck's drawing color | 255, 255, 255 | 0, 0, 0 |
 
-  In every mode, text keeps a minimum contrast ratio with its background
-  (text and headings 7, the hot letter and highlighted text 4.5,
-  secondary text 4, the hot letter on a highlighted row 3), and a test
-  enforces it.
+  In every mode, text keeps a minimum contrast ratio with the color roles
+  that it is drawn on. The minimum ratio is 7 for text and headings. It
+  is 4.5 for the hot letter and for highlighted text. It is 4 for
+  secondary text. It is 3 for the hot letter on a highlighted row. A test
+  enforces these minimum ratios. The ratios apply to the colors of the
+  roles themselves, not to a blurred panel background (Blurred panels,
+  above). The contrast on a blurred panel depends on the slide beneath
+  the panel, and no minimum applies to it. A large white area beneath a
+  panel in Dark mode, or a large black area in Light mode, gives the
+  least contrast. The owner reviewed that case and accepted it.
 - **What never changes with the mode:** the decks themselves; presenting
   and exporting, which belong to the deck (the bars are black while
   presenting, and Fade passes through black); and the marks that lie over

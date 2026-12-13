@@ -621,7 +621,7 @@ class ColorPicker(KeepOpen, Picker):
         lit = focus.name if self.lit(focus) else None
         ink = T.DIM if self.asleep else T.TEXT
         color = self.color
-        box_panel(c, x, y, w, h, self.title, asleep=self.asleep)
+        box_panel(c, x, y, w, h, self.title, asleep=self.asleep, frosted=True)
         fx, fy, fw, fh = hex_field(x, y, w)
         if self.typed is not None:           # a field, blue, with a block cursor after what is typed
             c.fill_rect(fx, fy, fw, fh, T.SEL)

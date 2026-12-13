@@ -203,7 +203,7 @@ class HelpBox(Movable, Layer):
 
     def draw(self, c, ctx=None) -> None:
         x, y = self.spot or (self.x, self.y)
-        self.box = help_box(c, x, y, self.title, self.text, self.keys, self.w, self.first, movable=True,
+        self.box = help_box(c, x, y, self.title, self.text, self.keys, self.w, self.first, movable=True, frosted=True,
                             moved=self.spot is not None)
         self.bar.track = help_scroll_track(self.box, self.shown) if self.last else None
 
@@ -495,7 +495,7 @@ class HelpSearch(Movable, Layer):
         now = ctx.now if ctx is not None else 0
         x, y, w, h = self.box
         f = font()
-        box_panel(c, x, y, w, h, "SEARCH HELP", head=[("Esc", "back")], mark="?", frame=T.HOT)
+        box_panel(c, x, y, w, h, "SEARCH HELP", head=[("Esc", "back")], mark="?", frame=T.HOT, frosted=True)
         cy = y + BODY
         room = (w - 2 * PAD - 4 - 4) // CHAR_W               # characters that fit beside the cursor
         shown = self.query[-room:] if len(self.query) > room else self.query

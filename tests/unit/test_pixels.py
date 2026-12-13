@@ -9,7 +9,7 @@ from pixeldeck.pixels.blur import blurred_mix
 from pixeldeck.pixels.patterns import PATTERNS, Paint
 from pixeldeck.pixels.resample import LINEAR, resample
 from pixeldeck.pixels.surface import Image, Raster, Surface, nearest_indices
-from pixeldeck.ui import pointers
+from pixeldeck.ui import frost, pointers
 
 
 def test_alpha_blends_to_the_nearest_whole_value_and_never_softens_edges():
@@ -336,7 +336,7 @@ def blurred_mix_by_hand(s, box, color):
 
 
 def test_the_blurred_background_matches_the_kernel_at_every_edge_and_never_overflows():
-    """The command bar's background (pixels/blur.py): the kernel
+    """The background of a panel (pixels/blur.py): the kernel
     [1 2 1; 2 4 2; 1 2 1] / 16, then 1/4 of the result mixed into 3/4 of
     the panel color."""
     s = Surface()
@@ -349,3 +349,14 @@ def test_the_blurred_background_matches_the_kernel_at_every_edge_and_never_overf
     assert blurred_mix(flat, (0, 0, 320, 180), (0, 100, 255)).to_bytes() == bytes((50, 85, 191)) * (320 * 180)
     white = Surface(color=(255, 255, 255))
     assert blurred_mix(white, (0, 170, 320, 10), (255, 255, 255)).to_bytes() == b"\xff" * (3 * 320 * 10)
+    # A panel's background (ui/frost.py): only the part of the box inside
+    # the clip and the screen changes, and it is the blur of that part.
+    c = Surface()
+    c.put_row(0, s.to_bytes())
+    c.clip = (10, 20, 300, 170)
+    frost.frost(c, (-30, 150, 100, 60), (14, 14, 20))
+    inside = blurred_mix(s, (10, 150, 60, 20), (14, 14, 20))
+    for y in range(180):
+        for x in range(320):
+            want = inside.get(x - 10, y - 150) if 10 <= x < 70 and 150 <= y < 170 else s.get(x, y)
+            assert c.get(x, y) == want, (x, y)

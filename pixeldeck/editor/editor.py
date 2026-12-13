@@ -741,13 +741,14 @@ class Editor(Layer):
             self.draw_bar(c)
         hint = self.status.hint()
         if hint:
-            hint_line(c, hint, 8, *self.status.hint_corner())
+            hint_line(c, hint, 8, *self.status.hint_corner(), frosted=True)
         if self.status.shown():
             self.status.place()
             corner, top = self.status.corner()
-            status(c, self.status.parts(), corner, top)
+            status(c, self.status.parts(), corner, top, frosted=True)
             if self.status.note() is not None:
-                corner_note(c, self.status.note(), self.status.note_keys(), corner, top, lift=T.UNDER_BAR)
+                corner_note(c, self.status.note(), self.status.note_keys(), corner, top, lift=T.UNDER_BAR,
+                            frosted=True)
 
     def draw_around(self, c: Surface, ctx=None) -> None:
         """The 50% view: the slide at half size and everything around it
@@ -867,7 +868,7 @@ class Editor(Layer):
         elif self.app.bar.shown:
             active = self.app.bar.pick
         unsaved = (menus.UNSAVED, menus.UNSAVED_LABEL) if self.session.modified else None
-        menu_bar(c, menus.MENU_BAR, active, menus.BAR_AFTER, unsaved)
+        menu_bar(c, menus.MENU_BAR, active, menus.BAR_AFTER, unsaved, frosted=True)
 
     # -- the Enter mark ----------------------------------------------------------------------
     def enter_target(self):

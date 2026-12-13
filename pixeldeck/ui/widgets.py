@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 from ..pixels.geom import Box, clamp
 from ..pixels.surface import H, W, Surface
 from . import theme as T
+from .frost import fill
 
 Hint = Tuple[str, str]        # (key, what it does)
 HELP: Hint = ("?", "help")
@@ -74,11 +75,12 @@ def label(c: Surface, x: int, y: int, text: str, color=None, hot=None, font=None
     return font.line_width(plain)
 
 
-def panel(c: Surface, x: int, y: int, w: int, h: int) -> None:
+def panel(c: Surface, x: int, y: int, w: int, h: int, *, frosted: bool) -> None:
     """A flat panel: a keyline of the color behind everything outside, then
-    a 1 px border."""
+    a 1 px border. A `frosted` panel's background is blurred over what is
+    beneath it (ui/frost.py)."""
     c.frame(x - 1, y - 1, w + 2, h + 2, T.BACK)
-    c.fill_rect(x, y, w, h, T.BG)
+    fill(c, x, y, w, h, T.BG, frosted)
     c.frame(x, y, w, h, T.EDGE)
 
 
@@ -187,12 +189,13 @@ def hint_line_box(pairs: Sequence[Hint], gap: int = 8, corner: str = "sw", top: 
     return (0, top if corner == "nw" else H - T.BAR_H, hints_w(pairs, gap) + 7, T.BAR_H)
 
 
-def hint_line(c: Surface, pairs: Sequence[Hint], gap: int = 8, corner: str = "sw", top: int = 0) -> Box:
+def hint_line(c: Surface, pairs: Sequence[Hint], gap: int = 8, corner: str = "sw", top: int = 0, *,
+              frosted: bool) -> Box:
     """A one-line prompt for multi-step tools: at home in the bottom-left
     corner, or in the top-left when that would be in the way."""
     x, y, w, h = hint_line_box(pairs, gap, corner, top)
     c.frame(-1, y - 1, w + 2, h + 2, T.BACK)
-    c.fill_rect(0, y, w, h, T.BG)
+    fill(c, 0, y, w, h, T.BG, frosted)
     c.hline(0, y + h - 1 if corner == "nw" else y, w, T.EDGE)
     c.vline(w - 1, y, h, T.EDGE)
     hints(c, 3, y + (1 if corner == "nw" else 2), pairs, gap)
@@ -209,12 +212,12 @@ def corner_box(w: int, h: int, corner: str = "se", top: int = 0, lift: int = 0) 
     return (x, y, w, h)
 
 
-def corner_panel(c: Surface, box: Box, corner: str) -> None:
+def corner_panel(c: Surface, box: Box, corner: str, *, frosted: bool) -> None:
     """The flat panel of a box in a corner: a light edge on the two sides
     that face the canvas, a keyline beyond it."""
     x, y, w, h = box
     c.frame(x - 1, y - 1, w + 2, h + 2, T.BACK)
-    c.fill_rect(x, y, w, h, T.BG)
+    fill(c, x, y, w, h, T.BG, frosted)
     c.hline(x, y + h - 1 if corner == "ne" else y, w, T.EDGE)
     c.vline(x + w - 1 if corner == "sw" else x, y, h, T.EDGE)
 
@@ -226,12 +229,12 @@ def corner_note_box(title: str, pairs: Sequence[Hint], corner: str = "se", top: 
 
 
 def corner_note(c: Surface, title: str, pairs: Sequence[Hint], corner: str = "se", top: int = 0,
-                lift: int = 0) -> Box:
+                lift: int = 0, *, frosted: bool) -> Box:
     """A small box saying what mode the editor is in and its keys. It sits
     with the status readout, `lift` pixels beyond it, in whichever corner
     the readout is."""
     box = x, y, w, h = corner_note_box(title, pairs, corner, top, lift)
-    corner_panel(c, box, corner)
+    corner_panel(c, box, corner, frosted=frosted)
     tx = x + (3 if corner == "sw" else 4)
     ty = y + (1 if corner == "ne" else 2)
     c.text(tx, ty, title, T.uifont(), T.TEXT)
@@ -259,12 +262,12 @@ def scrolled_to(y: int, top: int, h: int, shown: int, total: int) -> int:
     return (at * (total - shown) + travel // 2) // travel
 
 
-def tooltip(c: Surface, x: int, y: int, text: str) -> Box:
+def tooltip(c: Surface, x: int, y: int, text: str, *, frosted: bool) -> Box:
     """The tag that follows the mouse while dragging (e.g. '44x96')."""
     w = text_w(text) + 4
     x, y = fit(x, y, w, 9)
     c.frame(x - 1, y - 1, w + 2, 11, T.BACK)
-    c.fill_rect(x, y, w, 9, T.BG)
+    fill(c, x, y, w, 9, T.BG, frosted)
     c.text(x + 2, y + 1, text, T.uifont(), T.HOT)
     return (x, y, w, 9)
 
@@ -301,14 +304,14 @@ def status_box(parts: Sequence[str], corner: str = "se", top: int = 0) -> Box:
     return corner_box(status_w(parts), T.BAR_H, corner, top)
 
 
-def status(c: Surface, parts: Sequence[str], corner: str = "se", top: int = 0) -> Box:
+def status(c: Surface, parts: Sequence[str], corner: str = "se", top: int = 0, *, frosted: bool) -> Box:
     """The small readout that says what tool or object is current, and on
     which slide: its parts (`SELECT`, `5/8`) side by side, a wall between
     each two so that they read apart. Its home is the bottom-right corner
     ("se"); the editor moves it to another corner when the pointer comes
     near."""
     box = x, y, _w, h = status_box(parts, corner, top)
-    corner_panel(c, box, corner)
+    corner_panel(c, box, corner, frosted=frosted)
     tx, ty = x + (3 if corner == "sw" else 4), y + (1 if corner == "ne" else 2)
     for n, part in enumerate(parts):
         if n:
@@ -385,11 +388,12 @@ def menu_bar_layout(items: Sequence[str], after: Optional[Dict[str, str]] = None
 
 
 def menu_bar(c: Surface, items: Sequence[str], active: Optional[str] = None,
-             after: Optional[Dict[str, str]] = None, right: Optional[Tuple[str, str]] = None) -> None:
+             after: Optional[Dict[str, str]] = None, right: Optional[Tuple[str, str]] = None, *,
+             frosted: bool) -> None:
     """The top menu bar, laid out by `menu_bar_layout`. The deck's filename
     is the File menu's heading (editor/menus.py)."""
     xs = menu_bar_layout(items, after, right)
-    c.fill_rect(0, 0, c.w, T.BAR_H, T.BG)
+    fill(c, 0, 0, c.w, T.BAR_H, T.BG, frosted)
     c.hline(0, T.BAR_H, c.w, T.EDGE)
     c.hline(0, T.UNDER_BAR, c.w, T.BACK)
     labels = [(parse_hot(item)[0], item) for item in items] + ([right] if right is not None else [])

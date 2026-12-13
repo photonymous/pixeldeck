@@ -202,7 +202,7 @@ class QrBox(TextEdit, Picker):
 
     def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         """The text area, the bytes used, the level and the keys."""
-        box_panel(c, x, y, w, h, self.title)
+        box_panel(c, x, y, w, h, self.title, frosted=True)
         self.paint_area(c, x + PAD, y + BODY)
         n = len(self.text.encode("utf-8"))
         status = f"{n} of {qr.capacity(self.level)} bytes, version {qr.version_for(n, self.level)}"

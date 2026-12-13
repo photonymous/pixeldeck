@@ -153,7 +153,7 @@ class FontPicker(Picker):
         after it, from the first the list is scrolled to."""
         current, sx, sy, bar = self.font, self.sx, self.sy, self.bar
         first = bar.first = min(bar.first, font_pages()[-1])     # never past where the last page starts
-        box_panel(c, x, y, w, h, "FONT", head=[("Ctrl+Shift+arrows", f"scale {scale_label(sx)}x{scale_label(sy)}")])
+        box_panel(c, x, y, w, h, "FONT", head=[("Ctrl+Shift+arrows", f"scale {scale_label(sx)}x{scale_label(sy)}")], frosted=True)
         list_top, list_bottom = y + LIST_TOP, y + LIST_BOTTOM
         keys = fonts.keys()
         saved = c.clip

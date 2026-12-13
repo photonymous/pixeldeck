@@ -16,6 +16,7 @@ from ..pixels.geom import Box, clamp, corners, gap, union
 from ..pixels.patterns import luma_int
 from ..pixels.surface import H, W, Image, Raster, Surface
 from ..ui import theme as T
+from ..ui.frost import fill
 from ..ui.widgets import text_w, tooltip
 
 ANTS_STEP_MS = 100       # the ants march one pixel every 100 ms
@@ -643,7 +644,7 @@ def beyond_corner(px: int, py: int, w: int, h: int, right: bool, down: bool) -> 
 
 def corner_tag(c: Surface, px: int, py: int, text: str, right: bool, down: bool) -> Box:
     """A size tag just beyond the corner being dragged, on its outside."""
-    return tooltip(c, *beyond_corner(px, py, text_w(text) + 4, TAG_H, right, down), text)
+    return tooltip(c, *beyond_corner(px, py, text_w(text) + 4, TAG_H, right, down), text, frosted=True)
 
 
 TAG_H = 9                         # a tag's height (widgets.tooltip)
@@ -668,7 +669,7 @@ def scale_tag(c: Surface, px: int, py: int, text: str, right: bool, down: bool) 
 
 def box_tag(c: Surface, box: Box, text: str) -> Box:
     """A position tag just beyond the bottom-right corner of what is moved."""
-    return tooltip(c, box[0] + box[2] + 4, box[1] + box[3] + 2, text)
+    return tooltip(c, box[0] + box[2] + 4, box[1] + box[3] + 2, text, frosted=True)
 
 
 def start_tag(c: Surface, box: Box, number: int, lit: bool) -> Box:
@@ -682,7 +683,7 @@ def start_tag(c: Surface, box: Box, number: int, lit: bool) -> Box:
     w, h = font.line_width(text) + 4, font.line_h + 3
     x, y = clamp(box[0], 1, c.w - w - 1), clamp(box[1], 1, c.h - h - 1)
     c.frame(x - 1, y - 1, w + 2, h + 2, T.BACK)
-    c.fill_rect(x, y, w, h, T.SEL if lit else T.BG)
+    fill(c, x, y, w, h, T.SEL if lit else T.BG, frosted=not lit)
     c.text(x + 2, y + 2, text, font, T.SEL_TEXT if lit else T.TEXT)
     return (x, y, w, h)
 

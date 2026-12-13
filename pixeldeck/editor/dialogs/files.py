@@ -496,7 +496,7 @@ class FileDialog(HoldsParts, Dialog):
         f = font()
         w, h = self.size()
         x, y = self.corner(c, w, h, down=4)
-        box_panel(c, x, y, w, h, self.title, right=self.display_path())
+        box_panel(c, x, y, w, h, self.title, right=self.display_path(), frosted=True)
         foot = 0 if name is None else FOOT
         bottom = h - foot_h([()])                # the rule above the hint line
         entries = self.entries

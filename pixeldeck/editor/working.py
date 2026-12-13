@@ -121,7 +121,7 @@ class Working(Picker):
         super().draw(c, ctx)
 
     def paint(self, c, x: int, y: int, w: int, h: int) -> None:
-        box_panel(c, x, y, w, h, self.title)
+        box_panel(c, x, y, w, h, self.title, frosted=True)
         f = font()
         c.text(x + PAD, y + BODY + 1, shortened(self.text, w - 2 * PAD), f, T.DIM)
         by = y + BODY + ROW_H + 3

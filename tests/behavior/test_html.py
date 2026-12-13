@@ -257,12 +257,15 @@ def test_s4_the_card_says_f_for_full_screen_where_present_mode_says_esc():
 
 @pytest.mark.commit
 def test_s4_the_card_and_the_hint_are_the_programs_own_drawing():
-    card = app.drawn_alone(lambda c: app.present_card(c, web.CARD_KEYS))
+    card = app.drawn_alone(lambda c: app.present_card(c, web.CARD_KEYS, frosted=False))
+    solid = [(n % 320, n // 320) for n in range(320 * 180) if card.data[4 * n + 3] == 255]
+    xs, ys = [x for x, _y in solid], [y for _x, y in solid]
+    assert len(solid) == (max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1)   # the page's card is opaque
     on_slide = render_slide(sample_deck()[0].slides[2])
     over = on_slide.copy()
     over.blit(card, 0, 0)
     drawn = on_slide.copy()
-    app.present_card(drawn, web.CARD_KEYS)
+    app.present_card(drawn, web.CARD_KEYS, frosted=False)
     assert over.buf == drawn.buf
     hint = app.drawn_alone(app.web_hint)
     rows = [y for y in range(180) if hint.data[4 * 320 * y + 3::4][:320].count(255)]

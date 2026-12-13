@@ -8,6 +8,9 @@ messages have the details.
 - The command bar now drops down from the menu bar's place as a menu. It
   shows 6 commands over a blurred, semi-transparent background. Press `/`
   again to close the command bar.
+- Menus, boxes, the hint line, the status readout and the other panels
+  over the slide now have the same blurred, semi-transparent background
+  as the command bar.
 
 ## 0.8.0 (December 12, 2026)
 

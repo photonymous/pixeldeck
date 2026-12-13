@@ -73,7 +73,7 @@ class Prompt(HoldsParts, Picker):
         """The title, the line, the checkbox if there is one, and the keys of
         whichever part has them."""
         field_y = BODY
-        box_panel(c, x, y, w, h, self.title)
+        box_panel(c, x, y, w, h, self.title, frosted=True)
         self.text.draw(c, x + PAD, y + field_y, w - 2 * PAD, self.parts.lit(self.text), self.ed.app.now)
         if self.checkbox:
             self.checkbox.draw(c, x + PAD, y + field_y + FIELD_H + 3, w - 2 * PAD, self.parts.lit(self.checkbox))

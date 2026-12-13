@@ -19,13 +19,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
 
-from ..pixels import blur
-from ..pixels.blur import beneath
 from ..pixels.events import LEFT, Key, MouseDown, MouseMove, MouseUp
 from ..pixels.geom import inside
 from ..pixels.surface import H, W
 from ..ui import theme as T
 from ..ui.boxtext import HELP_W, shortened
+from ..ui.frost import fill, frost
 from ..ui.layers import Layer, caret_on
 from ..ui.listview import ListView
 from ..ui.menu import RING, RING_IN, draw_band, draw_reveal, reveal_wait
@@ -185,7 +184,6 @@ class FindCommand(Layer):
         self.foot: Optional[tuple] = None  # the hint line, or the box of the gray reason
         self.lit: tuple = (None, 0)       # (the highlighted command, when the highlight landed)
         self.reveal: Optional[tuple] = None   # (that time, how far the route moves), while it moves
-        self.frosted: Optional[tuple] = None  # (the background's box, color, the pixels beneath, the result)
 
     selected = property(lambda self: self.list.chosen, lambda self, n: setattr(self.list, "chosen", n),
                         doc="The row highlighted.")
@@ -309,7 +307,7 @@ class FindCommand(Layer):
         lines = len(empty) + (stop - first) + (first > 0) + (stop < len(self.found))
         h = 4 + lines * T.ROW_H
         self.box = (0, 0, W, PANEL_Y + h + 1)
-        self.frost(c, self.box)
+        frost(c, self.box, T.BG)
         self.draw_field(c, now)
         c.frame(x - 1, PANEL_Y - 1, w + 2, h + 2, T.BACK)
         c.frame(x, PANEL_Y, w, h, T.EDGE)
@@ -332,16 +330,6 @@ class FindCommand(Layer):
             self.down = (x, cy, w, T.ROW_H)
             draw_band(c, x, cy, w, "▾", len(self.found) - stop)
         self.draw_foot(c, e)
-
-    def frost(self, c, box) -> None:
-        """The background: what is beneath `box`, blurred and mixed into the
-        panel color. The blur runs again only when the pixels beneath
-        change, such as when a GIF beneath shows its next frame."""
-        under = beneath(c, box)
-        kept = self.frosted
-        if kept is None or kept[:3] != (box, T.BG, under):
-            kept = self.frosted = (box, T.BG, under, blur.blurred_mix(c, box, T.BG))
-        c.blit_surface(kept[3], box[0], box[1])
 
     def draw_field(self, c, now: int) -> None:
         """The field's row, in the menu bar's place: the mark `/`, then the
@@ -367,14 +355,14 @@ class FindCommand(Layer):
             h = len(lines) * T.ROW_H + 1          # one line: as high as the hint line (T.BAR_H)
             y = H - h
             c.frame(-1, y - 1, W + 2, h + 2, T.BACK)
-            c.fill_rect(0, y, W, h, T.BG)
+            fill(c, 0, y, W, h, T.BG, frosted=True)
             c.hline(0, y, W, T.EDGE)
             for n, line in enumerate(lines):
                 ink(c, 3, y + 2 + n * T.ROW_H, line, T.TEXT)
             self.foot = (0, y, W, h)
             return
         pairs = ([(e.by_menu, "by menu")] if e is not None and e.by_menu else []) + KEYS
-        self.foot = hint_line(c, pairs)
+        self.foot = hint_line(c, pairs, frosted=True)
 
     def draw_row(self, c, e: Command, row, t: Optional[int]) -> None:
         """A row: the mark of an entry that has one, the menu route in a dim

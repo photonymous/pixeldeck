@@ -161,7 +161,7 @@ class PreferencesBox(Dialog):
         w, h = self.size()
         x, y = self.corner(c, w, h)
         self.box = (x, y, w, h)
-        box_panel(c, x, y, w, h, TITLE)
+        box_panel(c, x, y, w, h, TITLE, frosted=True)
         ry = y + BODY + 1                      # its blue row starts a row under the rule
         c.text(x + PAD, ry + 1, "Mode", f, T.TEXT)
         self.radios.draw(c, x + PAD + LABEL_W, ry, 0, self.parts.lit(self.radios))

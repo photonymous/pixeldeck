@@ -299,7 +299,7 @@ def menu_layout(x: int, y: int, items: Sequence[Optional[Item]], title: Optional
 def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
               selected: Optional[int] = None, title: Optional[str] = None, grip: bool = True,
               cell: int = 0, heading_lit: bool = False, title_path: str = "",
-              t: Optional[int] = None) -> None:
+              t: Optional[int] = None, *, frosted: bool) -> None:
     """Draw a menu panel laid out as `layout`. A menu with a title has it
     in a heading band. A right-click menu's heading band drags the menu,
     and has `?:help` and the grip of a box's heading at its right end
@@ -313,7 +313,7 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
     since the highlight landed."""
     font = T.uifont()
     x, y, w, h = layout.box
-    panel(c, x, y, w, h)
+    panel(c, x, y, w, h, frosted=frosted)
     if title:
         band = head_h(title, grip)
         c.fill_rect(x + 1, y + 1, w - 2, band - 1, T.SEL if heading_lit else T.TITLE_BG)
@@ -452,8 +452,9 @@ class MenuLevel:
     `selected` moves the highlight off the heading band."""
 
     def __init__(self, items, x: int, y: int, title: Optional[str] = None,
-                 max_h: Optional[int] = None, grip: bool = True):
+                 max_h: Optional[int] = None, grip: bool = True, frosted: bool = True):
         self.items = list(items)
+        self.frosted = frosted    # its background is blurred over what is beneath it (ui/frost.py)
         self.x, self.y = x, y
         self.title = title
         self.grip = grip          # its heading band has `?:help` and the grip (`draw_menu`)
@@ -610,7 +611,7 @@ class MenuLevel:
 
     def draw(self, c: Surface, now: Optional[int] = None) -> None:
         draw_menu(c, self.layout(), self.items, self.selected, self.title, self.grip, self.cell,
-                  self.heading_lit, self.title_path, self.clock(now))
+                  self.heading_lit, self.title_path, self.clock(now), frosted=self.frosted)
 
 
 class MenuChain(Layer):

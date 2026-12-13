@@ -274,7 +274,9 @@ def contrast(a, b) -> float:
     return (la + 0.05) / (lb + 0.05)
 
 
-# (ink role, surface role, the least contrast between them)
+# (ink role, surface role, the least contrast between them). The floors hold
+# for the roles' own colors. A blurred panel background (ui/frost.py) depends
+# on the slide beneath it and has no floor (SPECIFICATION.md, section 16).
 CONTRAST_FLOORS = [
     ("TEXT", "BG", 7), ("FRONT", "TITLE_BG", 7), ("FRONT", "BG", 7),
     ("HOT", "BG", 4.5), ("SEL_TEXT", "SEL", 4.5),

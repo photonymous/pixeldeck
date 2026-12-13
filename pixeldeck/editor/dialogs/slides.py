@@ -118,7 +118,7 @@ class NumberedList(Dialog):
         first = self.bar.fit(shown, len(rows))
         scrolls = len(rows) > shown
         x, y = self.corner(c, w, h)
-        box_panel(c, x, y, w, h, self.title, right=f"{self.current + 1}/{len(rows)}")
+        box_panel(c, x, y, w, h, self.title, right=f"{self.current + 1}/{len(rows)}", frosted=True)
         fy = h - foot_h([self.letters, SLIDE_KEYS])     # the rule above the letters and keys
         # The preview pane, to the right of the list.
         pw, ph = PREVIEW

@@ -315,7 +315,7 @@ class App:
         with T.using("dark"):
             h = help_box_size(WRONG, self.broken, (), present.CARD_W, close=("Esc", "quit"))[0]
             help_box(c, (W - present.CARD_W) // 2, (H - h) // 2, WRONG, self.broken, (), present.CARD_W,
-                     close=("Esc", "quit"))
+                     close=("Esc", "quit"), frosted=False)    # the screen of last resort draws nothing it need not
         return c
 
     # -- the pointer at rest ---------------------------------------------------------------
@@ -345,7 +345,7 @@ class App:
         if self.mode == "present":
             out = self.player.frame(self.now)
             if self.player.card:
-                present_card(out)
+                present_card(out, frosted=True)
             if self.pointer_shows():               # the arrow alone: nothing else is aimed at there
                 pointers.draw(out, *self.pointer_pos, "arrow")
             return out
@@ -608,21 +608,23 @@ class App:
         self.slide_changed()
 
 
-def present_card(c: Surface, keys=present.CARD_KEYS) -> None:
+def present_card(c: Surface, keys=present.CARD_KEYS, *, frosted: bool) -> None:
     """The card of present mode's keys (`?` while presenting), in the middle
     of the screen, over the slide. Presenting is the same in every mode, so
-    the card is always in Dark's colors."""
+    the card is always in Dark's colors. The exported page draws the card
+    opaque (`deck_page`)."""
     w, close = present.CARD_W, present.CARD_CLOSE
     with T.using("dark"):
         h = help_box_size(present.CARD_TITLE, present.CARD_TEXT, keys, w, close=close)[0]
-        help_box(c, (W - w) // 2, (H - h) // 2, present.CARD_TITLE, present.CARD_TEXT, keys, w, close=close)
+        help_box(c, (W - w) // 2, (H - h) // 2, present.CARD_TITLE, present.CARD_TEXT, keys, w, close=close,
+                 frosted=frosted)
 
 
 def web_hint(c: Surface) -> None:
     """The line at the foot of an exported page for its first seconds,
     telling a first-time viewer the keys; in Dark's colors, as the card."""
     with T.using("dark"):
-        hint_line(c, web.HINT_KEYS)
+        hint_line(c, web.HINT_KEYS, frosted=False)    # drawn alone for the page: opaque (`drawn_alone`)
 
 
 def drawn_alone(draw) -> Image:
@@ -646,5 +648,5 @@ def deck_page(deck: Deck, title: str) -> str:
     """The deck as one web page that plays it (File > Export > Deck as
     HTML): present mode in a browser, with its card of the keys and the
     opening hint drawn here, by the program, in the interface font."""
-    card = drawn_alone(lambda c: present_card(c, web.CARD_KEYS))
+    card = drawn_alone(lambda c: present_card(c, web.CARD_KEYS, frosted=False))
     return web.page(deck, title, {"card": card, "hint": drawn_alone(web_hint)})

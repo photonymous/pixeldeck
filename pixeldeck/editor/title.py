@@ -62,7 +62,7 @@ def draw_title_menu(c, entries, selected, scale_note):
     for dx, col_l, col_p in ((2, shadow, shadow), (0, gold, cream)):
         c.text(52 + dx, 12 + dx, "PIXEL", arcade, col_l, 3, 3)
         c.text(172 + dx, 12 + dx, "DECK", arcade, col_p, 3, 3)
-    panel(c, *PANEL)
+    panel(c, *PANEL, frosted=True)
     c.vline(RULE_X, PANEL_Y + 1, PANEL_H - 2, T.EDGE)
     boxes = []
     for n, (text, enabled) in enumerate(entries):

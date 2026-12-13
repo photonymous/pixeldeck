@@ -132,7 +132,7 @@ class DitherPicker(Picker):
     def paint(self, c, x: int, y: int, w: int, h: int) -> None:
         f = font()
         a, b, current = self.a, self.b, self.pattern
-        box_panel(c, x, y, w, h, "DITHER")
+        box_panel(c, x, y, w, h, "DITHER", frosted=True)
         for n, (key, col) in enumerate((("G", a), ("H", b))):
             kx = key_box(x, y, n)[0]
             if self.focus == n + 1:              # the color that has the keys: blue, as a row that has them

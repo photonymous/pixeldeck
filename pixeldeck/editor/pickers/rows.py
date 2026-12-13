@@ -180,7 +180,7 @@ class RowsBox(Picker):
         self.cells[(row, HEX)] = (cx + 11, ry, 1 + text_w(text), CELL_H)
 
     def paint(self, c, x: int, y: int, w: int, h: int) -> None:
-        box_panel(c, x, y, w, h, self.title)
+        box_panel(c, x, y, w, h, self.title, frosted=True)
         self.cells = {}
         for i, row in enumerate(self.rows):
             ry = y + self.row_y(i)

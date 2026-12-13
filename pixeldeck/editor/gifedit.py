@@ -33,6 +33,7 @@ from ..pixels.events import LEFT, RIGHT
 from ..pixels.geom import Box, clamp, inside
 from ..pixels.surface import H, W, Image, Raster, Surface
 from ..ui import theme as T
+from ..ui.frost import fill
 from ..ui.widgets import HELP, text_w
 from .actions import ACTIONS
 from .aim import Aim
@@ -419,7 +420,7 @@ class FrameBar:
         x, y, w, h = box
         lit = self.part_at(*pointer) if pointer is not None else None
         c.frame(x - 1, y - 1, w + 2, h + 2, T.BACK)
-        c.fill_rect(x, y, w, h, T.BG)
+        fill(c, x, y, w, h, T.BG, frosted=True)
         c.frame(x, y, w, h, T.EDGE)
         for name, (px, py, pw, ph) in parts.items():
             if name == lit:

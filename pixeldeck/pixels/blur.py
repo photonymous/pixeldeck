@@ -21,6 +21,10 @@ from .surface import Surface
 Box = Tuple[int, int, int, int]
 
 PIXEL_BITS = 48          # 3 channels of 16 bits each
+# The panel color's part of the mix, in 64ths: 48 / 64 = 75%. The blurred
+# pixels make up the other 16 / 64, the sum of the kernel's weights. A
+# change here also changes the largest sum in a field (`blurred_mix`).
+PANEL_SHARE = 48
 
 
 def beneath(s: Surface, box: Box) -> bytes:
@@ -43,9 +47,9 @@ def masks(w: int) -> Tuple[int, int]:
 @lru_cache(maxsize=8)
 def share(color: Color, w: int) -> int:
     """The color's part of the mix, in each field of a row of `w` pixels:
-    48 / 64 of the color, plus 32 so that the division by 64 rounds to the
-    nearest value."""
-    fields = b"".join((48 * v + 32).to_bytes(2, "big") for v in rgb_bytes(color))
+    PANEL_SHARE / 64 of the color, plus 32 so that the division by 64
+    rounds to the nearest value."""
+    fields = b"".join((PANEL_SHARE * v + 32).to_bytes(2, "big") for v in rgb_bytes(color))
     return int.from_bytes(fields * w, "big")
 
 
