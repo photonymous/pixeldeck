@@ -17,11 +17,12 @@ from .commands import FindCommand
 from .gifedit import NOTE_KEYS as GIF_NOTE_KEYS
 from .halfview import HALF_HINT
 
-EMPTY_HINT = [("Alt", "menu bar"), HELP]      # on an empty black slide
+EMPTY_HINT = [("Alt", "menu bar"), ("/", "find command"), HELP]   # on an empty slide
 BAR_HINT = [("←→", "menu"), ("↓", "open"), ("Esc", "close")]   # while a tapped Alt keeps the bar visible
 MIRROR_HINT = [("M+H", "horizontal"), ("M+V", "vertical"), HELP]  # while M is held, where Mirror works,
 MIRROR_CENTER_HINT = [("M+H", "horizontal"), ("M+V", "vertical"), ("M+C", "center"), HELP]  # and a fold was moved
 STATUS_FLASH_MS = 1500   # the readout shows this long after the tool, the slide or the zoom changes
+SAVED_MS = 1500          # the readout says SAVED this long after a save, unless a key or a click comes first
 PENCIL_HINT_MS = 2000    # what the Pencil's right button draws shows this long (Tool.gesture_hints)
 NOT_GIVEN = object()
 
@@ -35,6 +36,18 @@ class Readout:
         self.status_until = -1           # the readout shows until then (`shown`)
         self.pencil_seen = (False, None)  # (the Pencil is the tool, its background color) after the last event
         self.pencil_hint_until = -1      # the Pencil's right-button hint shows until then
+        self.saved_until = -1            # the readout says SAVED until then (`saved`)
+
+    def saved(self) -> None:
+        """A save succeeded: the readout says SAVED for a moment."""
+        self.saved_until = self.ed.app.now + SAVED_MS
+        self.status_until = max(self.status_until, self.saved_until)
+
+    def end_saved(self) -> None:
+        """A key or a click ends SAVED, and the readout is hidden again
+        unless the event gives the readout something else to say."""
+        if self.ed.app.now < self.saved_until:
+            self.saved_until = self.status_until = -1
 
     def hint(self):
         """The hint line, if there is one now: none while the command bar
@@ -146,6 +159,7 @@ class Readout:
         seen = (s.tool, s.slide_no, len(s.deck.slides), self.ed.view.k, self.ed.view.half)
         if self.status_seen is not None and seen != self.status_seen:
             self.status_until = self.ed.app.now + STATUS_FLASH_MS
+            self.saved_until = -1            # the readout says what changed instead
         self.status_seen = seen
         pencil = (s.tool == "pencil", tuple(s.bg_ink))
         if pencil[0] and pencil != self.pencil_seen:
@@ -266,6 +280,8 @@ class Readout:
         now = self.ed.tool.readout_now(self.ed)
         if now is not None:
             return now
+        if self.ed.app.now < self.saved_until:
+            return "SAVED"
         said = self.ed.editing.readout() if self.ed.editing is not None else None
         objs = s.selected()
         if said is None and objs:

@@ -138,10 +138,12 @@ class FileOps:
         changes. The result is the UNSAVED CHANGES box, or None when
         nothing was asked. Everything in progress on the slide is finished first, so that
         the deck holds every change before it is compared with the saved
-        deck: a drag is canceled, lifted pixels are placed, and a text
-        object or a picture being edited is finished. Lifted pixels are
-        only a preview until they are placed, so the window's close button
-        would otherwise quit without asking and lose those pixels."""
+        deck: a drag is canceled, lifted pixels are placed, a polygon in
+        progress is finished as an open polygon, and a text object or a
+        picture being edited is finished. Lifted pixels and the points of
+        a polygon in progress are not yet in the deck, so the window's
+        close button would otherwise quit without asking and lose them."""
+        self.ed.tool.interrupt(self.ed)
         self.ed.cancel_gestures()
         if not self.session.modified:
             then()
@@ -255,6 +257,7 @@ class FileOps:
             return False
         self.session.mark_saved(path)
         self.fs.add_recent(path)
+        self.ed.status.saved()
         return True
 
     def unique_ids(self) -> None:
@@ -656,13 +659,25 @@ class FileOps:
         return [p for p in paths if self.exists(p)]
 
     def export(self, folder: str, scale: int) -> bool:
+        """Write one file a slide. If a file cannot be written, the export
+        stops, and the message names that file and says how many of the
+        files were written before it."""
+        paths = self.export_paths(folder)
+        written = 0
         try:
-            for path, rgb in zip(self.export_paths(folder), self.slide_pictures(scale)):
+            for path, rgb in zip(paths, self.slide_pictures(scale)):
                 self.fs.write(path, png.write_rgb(W * scale, H * scale, rgb))
+                written += 1
         except OSError:
+            if written == 0:
+                done = "No pictures were written."
+            elif written == 1:
+                done = f"The first picture of {len(paths)} was written."
+            else:
+                done = f"The first {written} pictures of {len(paths)} were written."
             self.fail("CANNOT EXPORT",
-                            f"The pictures could not be written to {self.fs.display_path(folder)}. "
-                            "Your deck is unchanged.")
+                      f"{self.base(paths[written])} could not be written to "
+                      f"{self.fs.display_path(folder)}. {done} Your deck is unchanged.")
             return False
         return True
 

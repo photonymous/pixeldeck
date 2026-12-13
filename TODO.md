@@ -56,10 +56,6 @@ small, so the fix waits.
   (`block_scale` in `pixels/incoming.py`). A 160x90 picture with 14,400
   colors enlarged 3x is therefore offered only fit and 1/2, and not the
   lossless 1/3.
-- **Redo after an undo on another slide shows the wrong slide.** Ctrl+Z
-  correctly moves to the slide that the step changed. Ctrl+Y then moves to
-  the slide where Ctrl+Z was pressed, so the redone change is not shown
-  (`History._step` in `edit/history.py`).
 - **Scaling a long text object can make the text object too large to
   save.** Typing and pasting check `pdeck.fits`. Ctrl+Shift with the
   arrow keys, the Text style box and dragging the walls do not check

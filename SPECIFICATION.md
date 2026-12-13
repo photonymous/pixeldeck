@@ -93,9 +93,10 @@ bottom.
 | Present mode | The slide and nothing else. | `present` |
 
 - **First launch** shows an empty screen: an untitled deck with one empty
-  slide (black in Dark mode and white in Light mode, section 16), the
-  mouse pointer, and a hint line in the bottom-left corner that says
-  `Alt:menu bar  ?:help`. Screens: `launch`, `light_launch`.
+  slide, the mouse pointer, and a hint line in the bottom-left corner
+  that says `Alt:menu bar  /:find command  ?:help`. The slide is black in
+  Dark mode and white in Light mode (section 16). Screens: `launch`,
+  `light_launch`.
 - **That hint** shows whenever all of these are true: the current slide
   has no objects, its background is the plain background of a new deck's
   slide in either mode (black or white), the editor is in front, the menu
@@ -557,6 +558,12 @@ typing into a text object that is at the limit adds no more characters
 Undo keeps the last 200 steps. A step is a change to the deck. While
 Select pixels is active, a change to its selection is also a step
 (section 6, Undo and redo with Select pixels).
+
+**Undo and redo show the step.** Undo shows the slide that was shown
+before the step, with the objects that were selected then. Redo shows the
+slide that was shown after the step, with the objects that were selected
+then. Redo does this only when another slide is shown. On the same slide,
+redo keeps the current selection.
 
 **A run of arrow presses is one step.** An arrow key that moves the
 selection (section 4) joins the undo step of the previous press as long
@@ -1353,7 +1360,7 @@ all would reach it.
 | Line | `L` | Drag from one end to the other. | |
 | Rectangle | `R` | Drag from one corner to the opposite corner. | `drag_rectangle` |
 | Circle | `I` | Drag from one corner of its bounding box to the opposite corner. | |
-| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point's handle, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. A tool key, `PgDn`, `PgUp` and a right-click also finish a polygon of two points or more as an open polygon. Each of them then does what it always does. A polygon with a single point is discarded. `Ctrl+S` saves the deck without the unfinished polygon. The polygon stays unfinished, so more points can be placed. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
+| Polygon | `G` | Click to place each point; the next side follows the mouse and is drawn like the sides already placed. `Enter` closes the polygon, and so does a click on the first point's handle or a double-click, which adds no point. While the pointer is on the first point's handle, the display shows that a click will close the polygon: the side being placed runs to the first point instead of to the pointer, so the polygon is drawn closed, and the hint line starts with `Click:close`. `Shift+Enter` finishes the polygon open, as a line of several segments with no fill. A tool key, `PgDn`, `PgUp`, a right-click, New deck, Open and Quit also finish a polygon of two points or more as an open polygon. Each of them then does what it always does. A polygon with a single point is discarded. `Ctrl+S` saves the deck without the unfinished polygon. The polygon stays unfinished, so more points can be placed. Arrow ends are applied when the polygon is finished (section 5.2). Esc cancels it (`Esc:cancel`). Each point is its own undo step: `Ctrl+Z` (or Edit > Undo, or `Backspace`) removes the last point, and `Ctrl+Y` (`Ctrl+Shift+Z`) restores it, until a new point is placed; when no points are left, `Ctrl+Z` undoes in the deck as usual. The finished polygon is one undo step, and the Select tool then becomes active (below). Hint line: `Enter:close  Shift+Enter:open  Esc:cancel  ?:help`. In a polygon in point editing (section 5.4), this tool drags the points and sides; the hint line is `Drag:move point or side  Esc:done  ?:help`, over a point it is `Drag:move point  Del:remove point  Esc:done  ?:help`, and over a side it is `Drag:move side  +:add point  Esc:done  ?:help`. | `polygon_points` |
 | Pencil | `P` | Draws freehand into a bitmap (below), and can also drag that bitmap's walls. While Select pixels has pixels selected, the Pencil draws only in those pixels (section 6, Drawing only in the selected pixels). It has a square tip of 1x1, 2x2, 3x3, 5x5, 7x7 or 9x9 px; `+` and `-` change the tip size, and the readout shows it, for example `PENCIL 5x5`. With the 1x1 tip, a stroke has no doubled corners (below). The 2x2 tip has no center pixel, so it covers the pixel under the pointer and the pixels above and to the left of it. `Ctrl`+click picks up a color (below). The pointer shows the tip itself, in the left button's color, inside a ring (section 15). | `pencil_stroke`, `menu_draw_pencil_tip`, `drawing_aids` |
 | Floodfill | `F` | Click in a bitmap to flood it with the drawing color (below); if Select pixels has pixels selected, the flood stays within them (section 6). It works only in bitmaps, and it is gray unless a bitmap or GIF is selected. The pointer shows four pixels around the pixel a click would fill (section 15). | `fill_flooded` |
 | Text | `T` | Click, and a block cursor blinks; then type. Click an existing text object to type in it, with the cursor placed on the character clicked. | `typing_text` |
@@ -4260,7 +4267,11 @@ the Outline box; no command leaves the menu bar to make room.
   - The readout appears only when it has something to report. It
     appears while something is being dragged, resized, rotated or drawn.
     It appears for 1.5 seconds after the tool, the slide or the zoom
-    changes. It appears while the menu bar is visible. The menu bar is
+    changes. After a save succeeds, the readout says `SAVED` for 1.5
+    seconds, as in `SAVED | 5/8`. The next key or click ends `SAVED`
+    earlier, and so does a change of the tool, the slide or the zoom.
+    While something is dragged or drawn, the readout gives its size
+    instead. It appears while the menu bar is visible. The menu bar is
     visible while `Alt` is held, after `Alt` is tapped, and while a bar
     menu is open. The readout also appears for as long as the editor is
     in a special mode, together with that mode's note. Editing a GIF's
@@ -4732,11 +4743,13 @@ right-click menu.
   with unsaved changes, the close button ends the presentation first.
   The question then shows over the editor. While the question for quitting is
   open, another click on the close button does nothing. Before the question, everything in
-  progress on the slide is finished, so that the question sees every
-  change: a drag is canceled, lifted pixels are placed, and a text object
-  or a picture being edited is finished. Lifted pixels are only a preview
-  until they are placed, so without this step the close button would quit
-  without asking and lose those pixels.
+  progress on the slide is finished, so that the question covers every
+  change: a drag is canceled, lifted pixels are placed, a polygon in
+  progress is finished as an open polygon, and a text object or a picture
+  being edited is finished. Lifted pixels and the points of a polygon in
+  progress are not yet in the deck. Without this step, the close button
+  would quit without asking and lose them. If the question is canceled,
+  the finished polygon stays on the slide.
 - **Save as with the name of an existing file** asks first:
   `pitch-1.pdeck already exists. Replace it?` with **R**eplace or
   **C**ancel. `Enter` chooses Cancel, which returns to the file list with
@@ -4761,8 +4774,12 @@ right-click menu.
   says so and where the details are, with `Esc` to quit. A Save that
   fails for any reason says `CANNOT SAVE`. A read-only file is never
   replaced on any system: Save says `CANNOT SAVE`, and an export says
-  `CANNOT EXPORT`. A failure during startup, when
-  there is no terminal to print to, is written to `pixeldeck-error.txt`
+  `CANNOT EXPORT`. If File > Export > All slides as PNGs... cannot write one
+  of its files, the export stops at that file. The `CANNOT EXPORT` box
+  names the file and says how many files were written before it:
+  "pitch-03.png could not be written to ~/decks. The first 2 pictures of
+  8 were written. Your deck is unchanged." When there is no terminal to
+  print to, a failure during startup is written to `pixeldeck-error.txt`
   in the home folder.
 - **Save refuses a deck that could not be opened again** (section 5),
   with a `CANNOT SAVE` box that names the slide and the kind of object

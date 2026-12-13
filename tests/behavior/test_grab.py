@@ -729,6 +729,27 @@ def test_an_unfinished_polygon_is_left_out_of_a_save_kept_open_when_the_tool_end
     assert d.session.deck is deck and d.session.tool == "pencil"
 
 
+def test_quitting_finishes_a_polygon_in_progress_so_the_question_about_unsaved_changes_sees_the_polygon():
+    from pixeldeck.pixels.events import CloseRequested
+    d = Driver(dirs=[DECKS]).open_sample(2)
+    n = len(d.session.slide.objects)
+    d.key("g").click(20, 120).click(60, 150).click(20, 160).key("Ctrl+s")
+    assert not d.session.modified
+    d.app.handle(CloseRequested())                                 # the deck had no other changes
+    assert not d.platform.quit_requested and d.top.title == "UNSAVED CHANGES"
+    d.key("c")                                                     # Cancel keeps the polygon
+    poly = d.session.slide.objects[n:]
+    assert len(poly) == 1 and not poly[0].closed and len(poly[0].points) == 3
+    assert d.top_name == "Editor" and d.session.tool == "select" and d.session.modified
+    d = Driver().open_sample(2)                                    # Ctrl+Q does the same
+    d.key("g").click(20, 120).click(60, 150).key("Ctrl+q")
+    assert not d.platform.quit_requested and d.top.title == "UNSAVED CHANGES"
+    d = Driver().open_sample(2)                                    # a single point is discarded
+    d.key("g").click(20, 120)
+    d.app.handle(CloseRequested())
+    assert d.platform.quit_requested
+
+
 def test_a_new_point_ends_redo_and_the_finished_polygon_is_one_step():
     d = Driver().key("g").click(130, 40).click(190, 50).click(170, 90)
     d.key("Ctrl+z").click(160, 95)                                 # a new point instead

@@ -24,6 +24,9 @@ class Entry(NamedTuple):
     # The slide that the step affected: its number before the step and its
     # number after the step. None when the step did not record a slide.
     affected: Optional[Tuple[int, int]] = None
+    # The slide shown and the selected objects at the other end of the
+    # step. None when the step did not record them.
+    other_view: Optional[Tuple[int, frozenset]] = None
 
 
 class History:
@@ -47,12 +50,25 @@ class History:
     @staticmethod
     def _step(taken: List[Entry], given: List[Entry], current: Entry) -> Optional[Entry]:
         """The state at the other end of the next step; `current` is kept
-        as the end of the same step to come back to."""
+        as the end of the same step to come back to. If another slide is
+        shown than the slide shown at that end when the step was made, the
+        kept end shows that slide and its selected objects again, so that
+        the step is undone or redone where the step can be seen."""
         if not taken:
             return None
         got = taken.pop()
-        given.append(current._replace(pixels_only=got.pixels_only, affected=got.affected))
+        back = current._replace(pixels_only=got.pixels_only, affected=got.affected,
+                                other_view=(got.slide_no, got.selection))
+        if got.other_view is not None and got.other_view[0] != current.slide_no:
+            back = back._replace(slide_no=got.other_view[0], selection=got.other_view[1])
+        given.append(back)
         return got
+
+    def record_after(self, slide_no: int, selection: frozenset) -> None:
+        """The step just made ends with this slide shown and these objects
+        selected."""
+        if self.undo_stack:
+            self.undo_stack[-1] = self.undo_stack[-1]._replace(other_view=(slide_no, selection))
 
     def forget_pixels(self) -> None:
         """Select pixels is put away: the steps that changed only what it

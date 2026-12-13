@@ -357,6 +357,7 @@ class Session:
         if selection is not None:
             self.selection = frozenset(selection)
         self._prune_selection()
+        self.history.record_after(self.slide_no, self.selection)
         return True
 
     # -- the selected pixels -------------------------------------------------------

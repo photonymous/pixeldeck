@@ -343,6 +343,26 @@ def test_undo_any_sequence_of_edits_then_as_many_undos_restores_an_equal_deck():
     assert not d.session.modified
 
 
+
+def test_undo_and_redo_show_the_slide_that_the_step_changed_after_a_move_to_another_slide():
+    d = Driver().open_sample(1)
+    n = len(d.session.deck.slides[1].objects)
+    d.key("r").drag((10, 10), (30, 30))                  # a rectangle on slide 2
+    rect = d.session.deck.slides[1].objects[-1].id
+    d.key("PgDn")
+    assert d.session.slide_no == 2
+    d.key("Ctrl+z")                                      # undo shows slide 2
+    assert d.session.slide_no == 1 and len(d.session.deck.slides[1].objects) == n
+    d.key("PgDn", "PgDn")
+    d.key("Ctrl+y")                                      # and so does redo, with the rectangle selected
+    assert d.session.slide_no == 1 and len(d.session.deck.slides[1].objects) == n + 1
+    assert d.session.selection == {rect}
+    d.key("PgDn")
+    d.key("Ctrl+z")                                      # undo after the redo still shows slide 2
+    assert d.session.slide_no == 1 and len(d.session.deck.slides[1].objects) == n
+    d.key("Ctrl+y")                                      # on the same slide, redo is unchanged
+    assert d.session.slide_no == 1 and len(d.session.deck.slides[1].objects) == n + 1
+
 # -- 7. Text ---------------------------------------------------------------------------
 def test_7_enter_starts_a_new_line_in_the_same_text_and_backspace_joins_it_again():
     d = Driver().open_sample(4)
@@ -795,6 +815,28 @@ def test_save_then_open_gives_the_same_deck_and_clears_the_star():
     assert d.platform.recent()[0] == DECKS + "/pitch.pdeck"
 
 
+
+def test_a_save_shows_saved_in_the_status_readout_until_a_key_a_click_or_a_moment_passes():
+    from pixeldeck.editor.readout import SAVED_MS
+    d = F.driver().open_sample(4).at(10000)
+    ed = d.app.editor
+    d.click_on("rect").key("Right", "Esc").at(20000)
+    assert not ed.status.shown()
+    d.key("Ctrl+s")
+    assert not d.session.modified and ed.status.shown() and ed.status.parts() == ("SAVED", "5/8")
+    d.at(20000 + SAVED_MS - 1)
+    assert ed.status.shown()
+    d.at(20000 + SAVED_MS)
+    assert not ed.status.shown()                                    # a moment passed
+    d.key("Ctrl+s")
+    d.key("Down")                                                   # a key ends it
+    assert not ed.status.shown()
+    d.key("Ctrl+s").click(5, 5)                                     # and so does a click
+    assert ed.status.parts()[0] != "SAVED"
+    d.platform.read_only.add(DECKS)                                 # a save that fails says CANNOT SAVE alone
+    d.click_on("rect").key("Right", "Ctrl+s")
+    assert d.top.title == "CANNOT SAVE" and ed.status.saved_until < 0
+
 def test_save_as_enter_saves_only_from_the_name_and_tab_moves_between_list_and_name():
     d = F.driver().open_sample(4)
     d.key("Alt+f", "a")
@@ -893,6 +935,20 @@ def test_export_pngs_writes_one_file_per_slide_at_the_chosen_scale():
     assert len(out) == 8
     assert png.size(out[DECKS + "/export/pitch-05.png"]) == (320 * 3, 180 * 3)
 
+
+
+@pytest.mark.commit
+def test_an_export_of_pngs_that_cannot_write_a_file_names_the_file_and_how_many_were_written():
+    d = F.driver(export=True).open_sample(4)
+    old = d.platform.files[DECKS + "/export/pitch-03.png"]
+    d.platform.read_only.add(DECKS + "/export/pitch-03.png")
+    d.key("Alt+f", "e", "p").type("e").key("Enter", "Tab", "Enter", "r")
+    box = d.app.stack.top
+    assert isinstance(box, MessageBox) and box.title == "CANNOT EXPORT"
+    assert box.text == ("pitch-03.png could not be written to ~/decks/export. "
+                        "The first 2 pictures of 8 were written. Your deck is unchanged.")
+    assert d.platform.files[DECKS + "/export/pitch-03.png"] == old
+    assert DECKS + "/export/pitch-04.png" not in d.platform.files
 
 # -- Zoom (mouse wheel) -----------------------------------------------------------------------
 def test_the_wheel_zooms_by_whole_numbers_about_the_pointer():

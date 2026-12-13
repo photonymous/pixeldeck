@@ -102,6 +102,8 @@ class App:
                 self.buttons.add(ev.button)
             elif isinstance(ev, MouseUp):
                 self.buttons.discard(ev.button)
+        if isinstance(ev, (Key, MouseDown)):
+            self.editor.status.end_saved()
         self.dispatch(ev)
         self.editor.watch_off_slide()          # the edge shadows blink from the moment of the event
         if isinstance(ev, (Key, MouseDown, Wheel)) and self.session.nudge_run() is nudge:

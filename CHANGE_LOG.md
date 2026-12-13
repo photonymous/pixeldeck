@@ -19,6 +19,16 @@ messages have the details.
 - Save refuses a deck that is too large to open again, with a CANNOT
   SAVE box. Before, such a deck was saved, and Open then reported that
   the file was damaged.
+- New deck, Open and Quit finish a polygon in progress as an open
+  polygon before they ask about unsaved changes. Before, quitting lost
+  the polygon without asking.
+- Redo shows the slide that the step changed. Before, Redo after a move
+  to another slide stayed on that other slide.
+- When File > Export > All slides as PNGs... cannot write a file, the
+  CANNOT EXPORT box names the file and says how many pictures were
+  written.
+- The hint on an empty slide shows `/:find command`.
+- After a save, the status readout says `SAVED` for a moment.
 
 ## 0.8.0 (December 12, 2026)
 

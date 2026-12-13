@@ -317,7 +317,7 @@ def hint_shown(d) -> bool:
 
 def test_d2_an_empty_black_slide_says_where_the_menu_bar_is_until_something_is_on_it():
     d = Driver().move(200, 60)
-    assert d.app.editor.status.hint() == [("Alt", "menu bar"), ("?", "help")] and hint_shown(d)
+    assert d.app.editor.status.hint() == [("Alt", "menu bar"), ("/", "find command"), ("?", "help")] and hint_shown(d)
     d.hold("Alt")
     assert not hint_shown(d)                         # the bar is showing: found
     d.release("Alt").key("r").down(50, 50).move(60, 60)
