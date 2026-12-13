@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.9.0 (December 13, 2026)
 
 - The Select pixels help topic now says that Rotate and Flip lift the
   selected pixels.
