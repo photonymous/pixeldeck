@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.10.0 (December 14, 2026)
 
 - In fullscreen, the pointer moves freely into the bars and on to another
   monitor. Before, Pixel Deck moved the pointer back to the edge of the
