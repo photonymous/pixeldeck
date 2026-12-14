@@ -39,6 +39,13 @@ from . import transitions
 NEXT_KEYS = {"PgDn", "Right", "Down", "Space", "Enter", " "}
 PREVIOUS_KEYS = {"PgUp", "Left", "Up", "Backspace"}
 
+# Every key that present mode uses. Any other key, apart from Shift and
+# Ctrl on their own, shows the PRESENTING hint (app/app.py).
+KEYS = NEXT_KEYS | PREVIOUS_KEYS | {"Home", "End", "Esc", "?", "F11"}
+# The hint that an editing key, a drag or the wheel shows while presenting.
+HINT_TITLE = "PRESENTING"
+HINT_KEYS = [("Esc", "edit"), ("?", "keys")]
+
 # The card `?` shows: every key and button of present mode (the app draws
 # it over the frame, as a help box).
 CARD_TITLE = "PRESENTING"

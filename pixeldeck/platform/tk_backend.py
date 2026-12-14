@@ -157,6 +157,13 @@ def window_icons(root) -> list:
 SETTLE_MS = 100            # the size is final once it has not changed for this long
 
 
+def window_size(width: int, height: int) -> Tuple[int, int]:
+    """The window's size while fullscreen is off, for a monitor of this
+    size: the canvas at half the monitor's scale factor."""
+    k = max(1, scaling.factor(width, height) // 2)
+    return W * k, H * k
+
+
 class TkPlatform(DiskFiles, Platform):
     def __init__(self, fullscreen: bool = True, hidden: bool = False):
         DiskFiles.__init__(self)
@@ -170,8 +177,10 @@ class TkPlatform(DiskFiles, Platform):
             self.root.withdraw()
         self.fullscreen = fullscreen
         self.screen = (self.root.winfo_screenwidth(), self.root.winfo_screenheight())
-        k = max(1, scaling.factor(*self.screen) // 2)
-        self.window = (W * k, H * k)
+        # Until the window has been fullscreen, the screen's size stands in
+        # for the monitor's. With several monitors, X11 reports them all
+        # together as the screen, and Windows reports the primary monitor.
+        self.window = window_size(*self.screen)
         self.size = self.screen if fullscreen else self.window
         self.small = tk.PhotoImage(width=W, height=H)
         self.big = tk.PhotoImage(width=self.size[0], height=self.size[1])
@@ -183,6 +192,12 @@ class TkPlatform(DiskFiles, Platform):
                               takefocus=0)
         self.picture = self.view.create_image(0, 0, image=self.big, anchor="nw",
                                               state="normal" if hidden else "hidden")
+        # Pixel Deck's arrow, over the bars beside the canvas (`place_arrow`).
+        self.arrow = self.view.create_image(0, 0, anchor="nw", state="hidden")
+        self.arrow_image: Optional[tk.PhotoImage] = None
+        self.arrow_made_for = None  # the pointer's colors and the scale that the image was made for
+        self.arrow_hot = (0, 0)     # the arrow's hot spot, in screen pixels from its top-left corner
+        self.arrow_at: Optional[Tuple[int, int]] = None   # where the pointer is over the bars, if it is there
         self.view.pack(fill="both", expand=True)
         self.monitor: Optional[Tuple[int, int, int, int]] = None   # the monitor's area, once fullscreen
         # The window's own size, and not the screen's: GNOME maximizes a
@@ -196,6 +211,7 @@ class TkPlatform(DiskFiles, Platform):
             self.root.attributes("-fullscreen", True)
         self.hidden = hidden
         self.backdrop = "black"     # the color of the bars, shown once the window has settled
+        self.bars_color = (0, 0, 0)  # the same color, as red, green and blue
         self.settled = hidden       # has the window's size stopped changing (`settle`)? A hidden window never shows
         self.settling = None        # the pending `settle`
         self.seen = self.size       # the window's size as the system last reported it
@@ -210,7 +226,7 @@ class TkPlatform(DiskFiles, Platform):
         self.wheel = 0              # what the wheel has turned short of a whole notch (`on_wheel`)
         self.fine = False           # Windows' 1 ms timer held, while animating (`time_finely`)
         self.frame: Optional[int] = None    # the outermost window, once shown, with its taskbar pin set
-        self.outside = False        # the pointer is in the bars of a window, and the system pointer shows
+        self.outside = False        # the pointer is past the window, and the system pointer shows
 
     # -- Platform ------------------------------------------------------------------------
     def display_size(self):
@@ -220,8 +236,6 @@ class TkPlatform(DiskFiles, Platform):
         """Switch fullscreen on or off. The window is black until the
         window manager has finished resizing it (`settle`)."""
         self.fullscreen = on
-        if on and self.outside:
-            self.show_system_pointer(False)
         self.unsettle()
         self.root.attributes("-fullscreen", on)
         if not on:
@@ -241,6 +255,7 @@ class TkPlatform(DiskFiles, Platform):
     def unsettle(self) -> None:
         """The window's size is changing: the window shows only black, and
         `settle` runs once the size has not changed for SETTLE_MS."""
+        self.place_arrow(None)
         if self.settled:
             self.settled = False
             self.view.itemconfigure(self.picture, state="hidden")
@@ -266,6 +281,7 @@ class TkPlatform(DiskFiles, Platform):
         self.want = None
         if self.fullscreen:
             self.monitor = (self.root.winfo_rootx(), self.root.winfo_rooty()) + self.seen
+            self.window = window_size(*self.seen)     # from the monitor that the window filled
         self.settled = True
         self.view.itemconfigure(self.picture, state="normal")
         self.root.configure(bg=self.backdrop)
@@ -278,7 +294,8 @@ class TkPlatform(DiskFiles, Platform):
     def set_backdrop(self, color) -> None:
         # The enlarged picture is a photo image the size of the window, with
         # nothing in it beside the picture: the canvas's color shows there.
-        self.backdrop = "#%02x%02x%02x" % tuple(color[:3])
+        self.bars_color = tuple(color[:3])
+        self.backdrop = "#%02x%02x%02x" % self.bars_color
         if self.settled:
             self.root.configure(bg=self.backdrop)
             self.view.configure(bg=self.backdrop)
@@ -348,7 +365,7 @@ class TkPlatform(DiskFiles, Platform):
         r.bind("<ButtonPress>", self.on_button)
         r.bind("<ButtonRelease>", self.on_release)
         r.bind("<MouseWheel>", self.on_wheel)
-        r.bind("<Leave>", lambda e: self.send(Leave()))
+        r.bind("<Leave>", self.on_leave)
         r.bind("<FocusOut>", self.on_focus_out)
         r.bind("<Configure>", self.on_configure)
         r.report_callback_exception = self.on_error
@@ -403,44 +420,70 @@ class TkPlatform(DiskFiles, Platform):
 
     def canvas_xy(self, e) -> Tuple[int, int]:
         """Where a mouse event is, in canvas pixels, never off the screen:
-        a position in the bars is held at the canvas's edge. While the
-        pointer is held at the edge (`holds_at_edge`), the hidden system
-        pointer is moved back there too, where the system allows it (X11
-        does; Wayland ignores it), so that moving back answers at once."""
-        x, y = scaling.to_canvas(e.x, e.y, *self.size)
-        cx, cy = scaling.onto_canvas(e.x, e.y, *self.size)
-        if (cx, cy) != (x, y) and e.type in (tk.EventType.Motion, tk.EventType.ButtonPress) \
-                and self.holds_at_edge(e):
-            self.warp_to(cx, cy, e.state)
-        return cx, cy
+        a position in the bars, or past the window during a drag, is the
+        nearest canvas pixel. The system pointer itself is never moved."""
+        return scaling.onto_canvas(e.x, e.y, *self.size)
 
     def in_bars(self, e) -> bool:
         """Is the mouse event outside the canvas, in the bars or past the window?"""
         return scaling.to_canvas(e.x, e.y, *self.size) != scaling.onto_canvas(e.x, e.y, *self.size)
 
-    def holds_at_edge(self, e) -> bool:
-        """Is the pointer held at the edge of the canvas when it moves into
-        the bars? Always in fullscreen, and in a window while a mouse button
-        is held down or pressed, so that a drag cannot end off the slide.
-        Otherwise the pointer leaves the window freely (`on_motion`)."""
-        return self.fullscreen or e.type == tk.EventType.ButtonPress or bool(e.state & BUTTON_MASK)
-
     def on_motion(self, e) -> None:
-        """The mouse moved. In a window with no mouse button held down, the
-        pointer crosses the bars freely: Pixel Deck's own pointer is hidden
-        there (`Leave`), and the system pointer shows instead."""
-        if self.in_bars(e) and not self.holds_at_edge(e):
-            if not self.outside:
-                self.show_system_pointer(True)
+        """The mouse moved. The pointer moves freely, in fullscreen and in a
+        window, and is never moved back. Over the canvas, Pixel Deck draws
+        the pointer of the moment into the canvas. Over the bars, Pixel
+        Deck's arrow shows (`place_arrow`). Past the window, during a drag,
+        the system pointer shows. During a drag, the drag continues at the
+        nearest canvas pixel. Otherwise, the pointer drawn into the canvas
+        is hidden (`Leave`). The arrow over the bars is placed after each
+        frame (`redraw`)."""
+        if self.in_bars(e):
+            past = not (0 <= e.x < self.size[0] and 0 <= e.y < self.size[1])
+            self.show_system_pointer(past)
+            self.arrow_at = None if past else (e.x, e.y)
+            if e.state & BUTTON_MASK:
+                self.send(MouseMove(*self.canvas_xy(e), mouse_mods(e.state)))
+            elif past:
                 self.send(Leave())
+            else:
+                self.send(Leave(bars=True))
             return
-        if self.outside:
-            self.show_system_pointer(False)
+        self.show_system_pointer(False)
+        self.arrow_at = None
         self.send(MouseMove(*self.canvas_xy(e), mouse_mods(e.state)))
 
+    def on_leave(self, e) -> None:
+        """The pointer left the window: the system draws the pointer there."""
+        self.arrow_at = None
+        self.send(Leave())
+
+    def place_arrow(self, at: Optional[Tuple[int, int]]) -> None:
+        """Show Pixel Deck's arrow with its hot spot at window position `at`,
+        over the bars, or hide the arrow when `at` is None. The arrow is the
+        size that it is on the canvas, in colors blended with the bars'
+        color, and it is drawn over the canvas where it reaches the canvas."""
+        if at is None or not self.settled or self.app is None:
+            self.view.itemconfigure(self.arrow, state="hidden")
+            return
+        k = scaling.factor(*self.size)
+        (hx, hy), grid = self.app.bars_pointer(self.bars_color)
+        if self.arrow_made_for != (grid, k):
+            image = tk.PhotoImage(width=len(grid[0]) * k, height=len(grid) * k)
+            for j, row in enumerate(grid):
+                for i, col in enumerate(row):
+                    if col is not None:
+                        image.put("#%02x%02x%02x" % col, to=(i * k, j * k, (i + 1) * k, (j + 1) * k))
+            self.arrow_image, self.arrow_made_for, self.arrow_hot = image, (grid, k), (hx * k, hy * k)
+            self.view.itemconfigure(self.arrow, image=image)
+        self.view.coords(self.arrow, at[0] - self.arrow_hot[0], at[1] - self.arrow_hot[1])
+        self.view.itemconfigure(self.arrow, state="normal")
+        self.view.tag_raise(self.arrow)
+
     def show_system_pointer(self, on: bool) -> None:
-        """Show the system pointer (in the bars of a window) or hide it (over
-        the canvas, where Pixel Deck draws its own pointer)."""
+        """Show the system pointer (past the window, during a drag) or hide
+        it (over the window, where Pixel Deck draws its own pointer)."""
+        if self.outside == on:
+            return
         self.outside = on
         cursor = "" if on else "none"
         self.root.configure(cursor=cursor)
@@ -527,8 +570,6 @@ class TkPlatform(DiskFiles, Platform):
         if e.num in (4, 5):
             self.send(Wheel(*self.canvas_xy(e), -1 if e.num == 4 else 1))
         elif e.num in (1, 3):
-            if self.outside:                   # a press in the bars of a window: held at the edge from now on
-                self.show_system_pointer(False)
             self.send(MouseDown(*self.canvas_xy(e), e.num, mouse_mods(e.state)))
 
     def on_release(self, e) -> None:
@@ -557,6 +598,7 @@ class TkPlatform(DiskFiles, Platform):
         frame = self.app.step(self.now())
         if self.settled:                     # while the window is black, nothing is drawn (`unsettle`)
             self.show(frame.to_bytes())
+        self.place_arrow(self.arrow_at if self.arrow_at is not None and self.app.bars_arrow_shows() else None)
         if self.pending is not None:
             self.root.after_cancel(self.pending)
             self.pending = None

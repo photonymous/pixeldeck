@@ -1432,9 +1432,16 @@ def _():
 
 @golden("present_pointer")
 def _():
-    # Present mode with the mouse just moved: the ordinary arrow, over the
+    # Present mode with the mouse just moved: the laser dot, over the
     # slide, whatever tool is active (the Pencil here).
     return Driver().open_sample(0).key("p", "F5").move(250, 120)
+
+
+@golden("present_hint")
+def _():
+    # Present mode after Z, which works only in the editor: the PRESENTING
+    # hint in the bottom-left corner, under the laser dot.
+    return Driver().open_sample(0).key("F5").move(60, 172).key("z")
 
 
 @golden("bitmap_animate")

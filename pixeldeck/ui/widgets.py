@@ -183,22 +183,29 @@ def hints(c: Surface, x: int, y: int, pairs: Sequence[Hint], gap: int = 8, color
     return x - gap - x0
 
 
-def hint_line_box(pairs: Sequence[Hint], gap: int = 8, corner: str = "sw", top: int = 0) -> Box:
+def hint_line_box(pairs: Sequence[Hint], gap: int = 8, corner: str = "sw", top: int = 0, lead: str = "") -> Box:
     """Where `hint_line` draws, for these hints: in the bottom-left corner
     ("sw") or the top-left ("nw", `top` pixels down)."""
-    return (0, top if corner == "nw" else H - T.BAR_H, hints_w(pairs, gap) + 7, T.BAR_H)
+    lead_w = text_w(lead, T.uifont()) + gap if lead else 0
+    return (0, top if corner == "nw" else H - T.BAR_H, lead_w + hints_w(pairs, gap) + 7, T.BAR_H)
 
 
 def hint_line(c: Surface, pairs: Sequence[Hint], gap: int = 8, corner: str = "sw", top: int = 0, *,
-              frosted: bool) -> Box:
+              frosted: bool, lead: str = "") -> Box:
     """A one-line prompt for multi-step tools: at home in the bottom-left
-    corner, or in the top-left when that would be in the way."""
-    x, y, w, h = hint_line_box(pairs, gap, corner, top)
+    corner, or in the top-left when that would be in the way. A `lead`
+    word comes before the hints, such as PRESENTING."""
+    x, y, w, h = hint_line_box(pairs, gap, corner, top, lead)
     c.frame(-1, y - 1, w + 2, h + 2, T.BACK)
     fill(c, 0, y, w, h, T.BG, frosted)
     c.hline(0, y + h - 1 if corner == "nw" else y, w, T.EDGE)
     c.vline(w - 1, y, h, T.EDGE)
-    hints(c, 3, y + (1 if corner == "nw" else 2), pairs, gap)
+    ty = y + (1 if corner == "nw" else 2)
+    lead_w = 0
+    if lead:
+        c.text(3, ty, lead, T.uifont(), T.HOT)
+        lead_w = text_w(lead, T.uifont()) + gap
+    hints(c, 3 + lead_w, ty, pairs, gap)
     return (0, y, w, h)
 
 

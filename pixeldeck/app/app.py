@@ -47,6 +47,9 @@ from .menubar import MenuBarState
 # hovers over nothing (no hover strobe, no lit part), until the mouse is used again.
 POINTER_IDLE_MS = 5000
 TRANSITION_FRAME_MS = 16      # a transition is drawn again this often
+PRESENT_HINT_MS = 3000        # the PRESENTING hint shows this long (`present_hint`)
+PRESENT_HINT_FADE_MS = 500    # and fades out over the last part of that time
+DRAG_START = 2                # while presenting, a press that moves more than this many canvas pixels is a drag
 WRONG = "SOMETHING WENT WRONG"
 RECOVERED = "recovered.pdeck"  # where the deck is kept when the program cannot go on drawing
 
@@ -74,6 +77,8 @@ class App:
         self.bars: Optional[Tuple[int, int, int]] = None   # the bars' color, if one was chosen (`set_bars`)
         self.held_keys = set()     # the keys of RELEASED pressed and not let go
         self.pointer_moved_at = now   # the last mouse event (`idle_pointer`)
+        self.present_hint_until = -1  # the PRESENTING hint shows until then (`present_hint`)
+        self.pressed_at: Optional[Tuple[int, int]] = None   # where the last mouse button went down
         self.buttons = set()       # the mouse buttons held down
         self.key_repeat = False    # is the key being handled one of them, still held: a repeat?
         self.frame_aim: Optional[Aim] = None   # what the pointer was aimed at as the last frame was drawn
@@ -96,10 +101,11 @@ class App:
             self.held_keys.discard(ev.key)
         elif isinstance(ev, FocusLost):
             self.held_keys.clear()             # their releases will not come
-        if isinstance(ev, (MouseMove, MouseDown, MouseUp, Wheel)):
+        if isinstance(ev, (MouseMove, MouseDown, MouseUp, Wheel)) or isinstance(ev, Leave) and ev.bars:
             self.pointer_moved_at = self.now
             if isinstance(ev, MouseDown):
                 self.buttons.add(ev.button)
+                self.pressed_at = (ev.x, ev.y)
             elif isinstance(ev, MouseUp):
                 self.buttons.discard(ev.button)
         if isinstance(ev, (Key, MouseDown)):
@@ -120,6 +126,8 @@ class App:
             self.pointer_visible = True
         elif isinstance(ev, Leave):
             self.pointer_pos = None
+            if ev.bars:
+                self.pointer_visible = True        # the arrow over the bars (`bars_arrow_shows`)
             return
         if isinstance(ev, CloseRequested):
             # The preview ends first. The preview draws only the slide, so
@@ -163,6 +171,8 @@ class App:
                 self.editor.modifier(ev.key, False)
             if ev.key == "Alt" and bar.alt_up():
                 self.alt_tapped()
+                if self.mode == "present":
+                    self.present_hint()           # the menu bar is the editor's
             elif self.mode == "editor":
                 self.editor.keypointer.key_up(ev)         # `;` and `'` let go, as a mouse button
             return
@@ -175,6 +185,10 @@ class App:
             bar.hide(by_click=True)        # a click away from the bar hides it, and goes no further
             return
         if self.mode == "present":
+            if isinstance(ev, Key) and ev.key not in present.KEYS or isinstance(ev, Wheel) \
+                    or isinstance(ev, MouseMove) and self.buttons and self.pressed_at is not None \
+                    and max(abs(ev.x - self.pressed_at[0]), abs(ev.y - self.pressed_at[1])) > DRAG_START:
+                self.present_hint()
             if isinstance(ev, Key) and ev.key == "F11" and not ev.mods:
                 self.toggle_fullscreen()           # only the window changes: the show goes on
             elif not self.player.handle(ev, self.now):
@@ -348,8 +362,11 @@ class App:
             out = self.player.frame(self.now)
             if self.player.card:
                 present_card(out, frosted=True)
+            elif self.now < self.present_hint_until:
+                left = self.present_hint_until - self.now
+                faded(out, present_hint_line, min(1.0, left / PRESENT_HINT_FADE_MS))
             if self.pointer_shows():               # the arrow alone: nothing else is aimed at there
-                pointers.draw(out, *self.pointer_pos, "arrow")
+                pointers.draw(out, *self.pointer_pos, "laser")
             return out
         if self.previewing:
             out = self.preview.frame(self.now)
@@ -406,6 +423,19 @@ class App:
                 or self.editor.help.active_pointer() is not None:
             return None
         return self.pointer_pos
+
+    def bars_arrow_shows(self) -> bool:
+        """Does the arrow over the bars show, while the pointer is there?
+        It hides when the pointer over the canvas would: after the mouse is
+        still for a moment, while a text object is typed in, and when
+        another slide is shown (`idle_pointer`)."""
+        return self.pointer_visible
+
+    def bars_pointer(self, color):
+        """The pointer that the platform shows over the bars beside the
+        canvas, in the bars' `color`: the laser dot while presenting, and
+        the arrow otherwise (`pointers.arrow_over`)."""
+        return pointers.laser_over(color) if self.mode == "present" else pointers.arrow_over(color)
 
     def pointer_kind(self) -> Optional[str]:
         aim = self.pointer_aim()
@@ -499,6 +529,13 @@ class App:
         self.fullscreen_before = self.platform.fullscreen
         if not self.platform.fullscreen:
             self.platform.set_fullscreen(True)
+
+    def present_hint(self) -> None:
+        """Something that works only in the editor happened while
+        presenting: a key that present mode does not use, the wheel, or a
+        drag. The hint line says PRESENTING and how to return to the editor,
+        for PRESENT_HINT_MS, and then fades out."""
+        self.present_hint_until = self.now + PRESENT_HINT_MS
 
     def stop_present(self) -> None:
         n = self.player.n
@@ -599,6 +636,9 @@ class App:
                 waits = [LOOK_MS] if player.playing() else []
         else:
             waits = [w for w in (layer.next_wake(self.now) for layer in self.stack) if w is not None]
+        if self.mode == "present" and self.now < self.present_hint_until:
+            left = self.present_hint_until - self.now
+            waits.append(TRANSITION_FRAME_MS if left <= PRESENT_HINT_FADE_MS else left - PRESENT_HINT_FADE_MS)
         if self.pointer_visible and self.pointer_may_hide():   # the pointer goes, having been still
             waits.append(max(1, self.pointer_moved_at + POINTER_IDLE_MS - self.now))
         return min(waits) if waits else None
@@ -620,6 +660,25 @@ def present_card(c: Surface, keys=present.CARD_KEYS, *, frosted: bool) -> None:
         h = help_box_size(present.CARD_TITLE, present.CARD_TEXT, keys, w, close=close)[0]
         help_box(c, (W - w) // 2, (H - h) // 2, present.CARD_TITLE, present.CARD_TEXT, keys, w, close=close,
                  frosted=frosted)
+
+
+def present_hint_line(c: Surface):
+    """The PRESENTING hint (`App.present_hint`), in Dark's colors, as the card."""
+    with T.using("dark"):
+        return hint_line(c, present.HINT_KEYS, frosted=False, lead=present.HINT_TITLE)
+
+
+def faded(c: Surface, draw, alpha: float) -> None:
+    """What `draw` draws on `c`, at `alpha` from 0 to 1. `draw` returns the
+    box that it drew; its keyline, a pixel beyond the box, is included."""
+    if alpha >= 1:
+        draw(c)
+        return
+    top = c.copy()
+    x, y, w, h = draw(top)
+    for py in range(max(0, y - 1), min(H, y + h + 1)):
+        for px in range(max(0, x - 1), min(W, x + w + 1)):
+            c.put(px, py, pointers.blend(c.get(px, py), top.get(px, py)[:3], alpha))
 
 
 def web_hint(c: Surface) -> None:

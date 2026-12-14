@@ -141,7 +141,11 @@ class Wheel:
 
 @dataclass(frozen=True)
 class Leave:
-    """The pointer left the window."""
+    """The pointer left the canvas: out of the window, or into the bars
+    beside the canvas (`bars`). In the bars, each movement of the mouse is
+    a Leave of its own, so that the pointer there hides when the mouse is
+    still, as it does over the canvas."""
+    bars: bool = False
 
 
 @dataclass(frozen=True)

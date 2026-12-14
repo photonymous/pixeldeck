@@ -10,6 +10,8 @@ pytestmark = pytest.mark.commit
 
 tk_backend = pytest.importorskip("pixeldeck.platform.tk_backend")
 
+from pixeldeck.pixels.events import Leave, MouseDown, MouseMove  # noqa: E402
+
 
 @pytest.fixture(scope="module")
 def platform():
@@ -249,6 +251,25 @@ def test_a_window_smaller_than_the_canvas_shows_the_middle_of_the_canvas_without
     platform.resize((960, 540))
 
 
+# -- the window's size after fullscreen ------------------------------------------------------------
+def test_the_window_after_fullscreen_takes_its_size_from_the_monitor_that_it_filled(platform, monkeypatch):
+    assert tk_backend.window_size(1920, 1080) == (960, 540)
+    assert tk_backend.window_size(5760, 2160) == (1920, 1080)      # a 4K and a 1080p monitor side by side
+    assert tk_backend.window_size(640, 360) == (320, 180)
+    assert tk_backend.window_size(400, 300) == (320, 180)          # never smaller than the canvas
+    for name in ("monitor", "window", "want", "seen"):
+        monkeypatch.setattr(platform, name, getattr(platform, name))    # put back afterward
+    monkeypatch.setattr(platform, "fullscreen", True)
+    monkeypatch.setattr(platform, "window", tk_backend.window_size(5760, 2160))
+    monkeypatch.setattr(platform, "want", None)
+    for monitor, window in (((1920, 1080), (960, 540)), ((1366, 768), (640, 360)), ((3840, 2160), (1920, 1080))):
+        platform.seen = monitor
+        platform.settle()
+        assert platform.window == window and platform.monitor[2:] == monitor
+        assert platform.window_geometry().startswith(f"{window[0]}x{window[1]}+")
+    platform.resize((960, 540))
+
+
 # -- the pointer in the bars ---------------------------------------------------------------------------
 class _MouseEvent:
     def __init__(self, x, y, kind="Motion", state=0, num=1):
@@ -256,41 +277,67 @@ class _MouseEvent:
         self.type = getattr(tk_backend.tk.EventType, kind)
 
 
-def test_the_pointer_in_the_bars_is_held_at_the_edge_in_fullscreen_and_in_a_drag_and_crosses_them_otherwise(
-        platform, monkeypatch):
-    warped, sent = [], []
-    monkeypatch.setattr(platform, "warp_to", lambda cx, cy, state: warped.append((cx, cy)))
+def test_the_pointer_moves_freely_and_over_the_bars_the_arrow_shows_in_its_place(platform, monkeypatch):
+    sent = []
     monkeypatch.setattr(platform, "send", sent.append)
+    monkeypatch.setattr(platform, "warp_to", lambda *args: pytest.fail("the mouse moved the system pointer"))
     platform.resize((700, 400))                       # 2x, with bars of 30 and 20 pixels
-    monkeypatch.setattr(platform, "fullscreen", False)
-    platform.on_motion(_MouseEvent(5, 100))           # in a window: the pointer crosses the bars
-    assert warped == [] and type(sent[-1]).__name__ == "Leave" and platform.outside
-    assert str(platform.root.cget("cursor")) == ""                     # the system pointer shows
-    platform.on_motion(_MouseEvent(3, 100))
-    assert len(sent) == 1                                              # no second Leave
-    platform.on_motion(_MouseEvent(100, 100))         # and comes back
-    assert type(sent[-1]).__name__ == "MouseMove" and (sent[-1].x, sent[-1].y) == (35, 40)
-    assert not platform.outside and str(platform.root.cget("cursor")) == "none"
-    platform.on_motion(_MouseEvent(5, 100, state=0x100))               # button 1 held down: held at the edge
-    assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
-    platform.on_button(_MouseEvent(5, 100, kind="ButtonPress"))        # a press in the bars
-    assert warped[-1] == (0, 40) and type(sent[-1]).__name__ == "MouseDown"
-    platform.on_motion(_MouseEvent(5, 100))           # out in the bars again, then a press there
-    platform.on_button(_MouseEvent(5, 100, kind="ButtonPress"))
-    assert not platform.outside and str(platform.root.cget("cursor")) == "none"
-    platform.on_motion(_MouseEvent(5, 100))           # out in the bars again, then F11
-    monkeypatch.setattr(platform, "unsettle", lambda: None)
-    monkeypatch.setattr(platform.root, "attributes", lambda *args: None)
-    platform.set_fullscreen(True)
-    assert not platform.outside and str(platform.root.cget("cursor")) == "none"
-    warped.clear()
-    platform.on_motion(_MouseEvent(5, 100))           # in fullscreen: always held at the edge
-    assert warped == [(0, 40)] and type(sent[-1]).__name__ == "MouseMove" and not platform.outside
+    for fullscreen in (False, True):
+        monkeypatch.setattr(platform, "fullscreen", fullscreen)
+        platform.on_motion(_MouseEvent(5, 100))       # over the bars: the arrow, at the pointer
+        assert sent[-1] == Leave(bars=True) and platform.arrow_at == (5, 100)
+        assert not platform.outside and str(platform.root.cget("cursor")) == "none"
+        platform.on_motion(_MouseEvent(3, 100))       # each movement there restarts the idle time
+        assert sent[-1] == Leave(bars=True) and platform.arrow_at == (3, 100)
+        platform.on_motion(_MouseEvent(100, 100))     # back over the canvas
+        assert sent[-1] == MouseMove(35, 40, frozenset()) and platform.arrow_at is None
+        platform.on_motion(_MouseEvent(5, 100, state=0x100))           # a drag over the bars: at the edge
+        assert sent[-1] == MouseMove(0, 40, frozenset()) and platform.arrow_at == (5, 100)
+        platform.on_motion(_MouseEvent(-20, 100, state=0x100))         # past the window: the system pointer
+        assert sent[-1] == MouseMove(0, 40, frozenset()) and platform.arrow_at is None
+        assert platform.outside and str(platform.root.cget("cursor")) == ""
+        platform.on_button(_MouseEvent(-20, 100, kind="ButtonPress"))  # a press there is at the edge too
+        assert sent[-1] == MouseDown(0, 40, 1, frozenset())
+        platform.on_motion(_MouseEvent(100, 100))
+        assert not platform.outside and str(platform.root.cget("cursor")) == "none"
+    platform.on_motion(_MouseEvent(5, 100))
+    platform.on_leave(None)                           # out of the window
+    assert sent[-1] == Leave() and platform.arrow_at is None
+
+
+def test_the_arrow_over_the_bars_is_the_apps_pointer_in_the_bars_color(platform, monkeypatch):
+    from pixeldeck.app.app import App
+
+    class Stub:
+        mode = "editor"
+        bars_pointer = App.bars_pointer
+
+    platform.resize((700, 400))                       # 2x
+    monkeypatch.setattr(platform, "app", Stub())
+    monkeypatch.setattr(platform, "settled", True)
+    platform.set_backdrop((64, 64, 64))
+    platform.place_arrow((5, 100))                    # the arrow: its hot spot at its top-left corner
+    image = platform.arrow_image
+    assert platform.view.itemcget(platform.arrow, "state") == "normal"
+    assert platform.view.coords(platform.arrow) == [5, 100]
+    assert (image.width(), image.height()) == (18, 18)
+    assert image.transparency_get(0, 0)               # the hot spot is left clear
+    assert tuple(image.get(2, 2)) == (160, 160, 160)  # the fill, halfway to white
+    Stub.mode = "present"                             # the laser dot: centered on its hot spot
+    platform.place_arrow((50, 100))
+    image = platform.arrow_image
+    assert (image.width(), image.height()) == (14, 14)
+    assert platform.view.coords(platform.arrow) == [44, 94]
+    assert tuple(image.get(6, 6)) == (255, 32, 32) and image.transparency_get(0, 0)
+    platform.place_arrow(None)
+    assert platform.view.itemcget(platform.arrow, "state") == "hidden"
+    platform.set_backdrop((0, 0, 0))
     monkeypatch.setattr(platform, "redraw", lambda: None)
     monkeypatch.setattr(platform.root, "mainloop", lambda: None)
     platform.run(None)                                # the window's motion goes to on_motion
     try:
         assert "on_motion" in platform.root.bind("<Motion>")
+        assert "on_leave" in platform.root.bind("<Leave>")
     finally:
         for sequence in platform.root.bind():
             platform.root.unbind(sequence)

@@ -76,7 +76,7 @@ the program drew and that were approved.
 | Smallest window | While fullscreen is off, the window is at least 320x180, one screen pixel for each canvas pixel. A window manager that makes the window smaller anyway gets the middle of the canvas, cropped on every side. |
 | Scaling | The largest whole-number factor that fits the window or screen: `max(1, min(width // 320, height // 180))`. |
 | Resampling | None. Only nearest neighbor is used; every canvas pixel becomes an NxN block of identical screen pixels. The only interpolation in the program is the one a bitmap or GIF uses for itself when it is set to Linear (section 9). |
-| Pointer | In fullscreen, the pointer never leaves the screen, at any zoom. When the mouse moves into the bars, or past the edge of the window during a drag, the pointer stays on the nearest canvas pixel at the edge, and it points and clicks there. Where the system allows it (X11, but not Wayland), the hidden system pointer is moved back to the same place as well, so that moving the mouse back the other way moves the pointer immediately. While fullscreen is off, the pointer crosses the bars and leaves the window freely, unless a mouse button is held down (section 15). |
+| Pointer | The pointer moves freely, in fullscreen and while fullscreen is off. Pixel Deck never moves the system pointer when the mouse moves. Over the canvas, Pixel Deck draws its own pointer. Over the bars, Pixel Deck shows its arrow, or the laser dot while presenting. Outside the window, the system pointer shows. A drag that leaves the canvas continues at the nearest canvas pixel at the edge, so a drag cannot end off the slide (section 15). |
 | Left-over space | The scaled canvas is centered, and the rest of the screen is filled with bars. The bars are gray while editing: dark (64, 64, 64) in Dark mode and light (192, 192, 192) in Light mode, or a single color chosen for them in File > Preferences... (section 11.5). They are black while presenting (section 16). |
 
 At 1920x1080 the factor is 6 and there are no bars. At 1366x768 the factor
@@ -363,14 +363,14 @@ bottom.
   without things lighting up. The 5 seconds are measured on the program's
   clock: the program wakes up once to hide the pointer
   (`App.idle_pointer`, `POINTER_IDLE_MS`).
-- **The pointer in present mode** is the ordinary arrow, in the same
-  contrasting colors as the Select tool's pointer, whatever tool is
-  active. It shows when the mouse moves and is hidden again after the
+- **The pointer in present mode** is the laser dot, a fuzzy red dot
+  centered on its hot spot (section 15), whatever tool is active. It
+  shows when the mouse moves and is hidden again after the
   same 5 seconds without movement. It is hidden on entering present mode
   until the mouse moves, and changing slides does not hide it. Present
   mode has no hover strobe, no other pointer and no crosshairs, because a
-  click in present mode only advances or goes back. The pointer is drawn
-  over the key card (`?`) too. Screen: `present_pointer`.
+  click in present mode only advances or goes back. The laser dot is
+  drawn over the key card (`?`) too. Screen: `present_pointer`.
 
 ## 5. Deck, slides and objects
 
@@ -4027,6 +4027,16 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   the same in every mode, so the card uses Dark mode's colors in Light
   mode too. The help topics for Present and Present here mention the card,
   so it can be learned before a presentation. Screen: `present_keys`.
+- **The PRESENTING hint.** An action that works only in the editor shows
+  a hint line in the bottom-left corner: `PRESENTING`, `Esc:edit` and
+  `?:keys`. These actions are a key that present mode does not use, a
+  tapped `Alt`, the mouse wheel, and a drag of more than 2 canvas pixels.
+  `Shift` and `Ctrl` on their own do not show the hint. A click does not
+  show the hint either, because a click advances the presentation. The hint shows for 3
+  seconds and fades out over the last half second. Each new action of
+  this kind starts the 3 seconds again. The hint does not show while the
+  key card is visible. Like the key card, the hint uses Dark mode's
+  colors in every mode. Screen: `present_hint`.
 - There are no speaker notes.
 - **A deck as a web page.** Export HTML (section 11.5) writes a single
   file that works like present mode in a browser: the same pixels, GIFs
@@ -5550,25 +5560,39 @@ and runs the command as the command's menu entry does.
 
 ## 15. Mouse pointers
 
-No pointer is drawn in fixed colors, except the grabbers: these are marks
-on the twinkling outline and are drawn the same way as the outline and
-the rotation handle, in plain white and black (section 5.4). Each pixel
+No pointer is drawn in fixed colors, except the grabbers and the laser
+dot. The grabbers are marks on the twinkling outline and are drawn the
+same way as the outline and the rotation handle, in plain white and black
+(section 5.4). The laser dot is red. Each pixel
 of every other pointer is the color of the pixel underneath, blended
 toward white or black. This keeps the hue and never goes out of range,
 so a pointer shows on anything and looks like a lighter or darker part
 of what it is over. Nothing switches abruptly as the pointer moves: each
 pointer pixel follows the pixel under it (`pixeldeck/ui/pointers.py`).
 
-While fullscreen is off, the pointer crosses the bars and leaves the
-window freely. Pixel Deck hides its own pointer when the pointer enters
-the bars. The system pointer shows there instead. While a mouse
-button is held down, the pointer stays at the edge of the slide, as it
-does in fullscreen (section 2), so that a drag cannot end off the slide.
+The pointer moves freely, in fullscreen and in a window, and Pixel Deck
+never moves the system pointer when the mouse moves. Which pointer shows
+depends on where its hot spot is:
+
+- **Over the canvas**, Pixel Deck draws the current pointer, and
+  the system pointer is hidden. Near the edge of the canvas, the part of
+  the pointer beyond the edge is cut off.
+- **Over the bars**, Pixel Deck shows the arrow, or the laser dot while
+  presenting. It is the same size as on the canvas, and its colors are
+  blended with the bars' color. Where it reaches over the canvas, it is
+  drawn on top of the canvas. It hides when the pointer over the canvas
+  would hide (section 4).
+- **Outside the window**, the system pointer shows.
+
+While a mouse button is held down, a drag that leaves the canvas
+continues at the nearest canvas pixel at the edge, so that a drag cannot
+end off the slide.
 
 | Pointer | Shape |
 |---|---|
-| Every pointer | Leaves the pixel at its hot spot uncovered, so the pixel being pointed at stays visible. The grabbers, which lie on the twinkling outline, are the exception. |
+| Every pointer | Leaves the pixel at its hot spot uncovered, so the pixel being pointed at stays visible. The grabbers, which lie on the twinkling outline, and the laser dot are the exceptions. |
 | Arrow: selecting, menus, dialogs | A 9x9 arrow, symmetric about its own diagonal. The head is a right triangle with its right-angle corner at the hot spot; the stem leaves the middle of the long side at exactly 45 degrees. Every edge is horizontal, vertical or a clean diagonal. Its fill is the color under it, blended halfway to white. Its one-pixel outline is blended halfway to black, or, over a pixel too dark to darken (brightness under 64), three quarters of the way to white, lighter than the fill, so that the edge also shows on black. On white, only the outline shows. |
+| Laser dot: present mode | A fuzzy red (255, 32, 32) dot, 7x7, centered on its hot spot. It is solid within 1 pixel of the hot spot. Beyond that distance it fades evenly, and 3.5 pixels from the hot spot it is fully transparent. It is blended with the pixels under it, and it covers its hot spot. |
 | Help (after `?`) | The same arrow at 16x16, large enough to hold a 5x7 `?` inside its head, with at least one fill pixel between the `?` and the outline on every side, diagonals included. The fill and outline are blended like the arrow's; the `?` is blended like the outline. |
 | Everything else: drawing, filling | A thin 9x9 crosshair with arms 3 pixels long and its middle 3x3 left clear, so the pixel being pointed at and its neighbors all show. Each line pixel is the color under it, blended three quarters of the way to white over a dark pixel (brightness under 128) and to black over a light pixel. |
 | Rectangle and Circle tools, where a drag draws a new shape | The crosshair inside a 9x9 outline that its arms reach: a square for Rectangle and a circle (a square with its corners cut by two pixels) for Circle, so the pointer shows the shape the tool draws. Drawn like the crosshair. |

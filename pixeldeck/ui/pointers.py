@@ -8,11 +8,12 @@ pointer has a hot spot.
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Optional, Tuple
 
 from ..pixels import font as fonts
 from ..pixels import shapes
 from ..pixels.patterns import luma_int
+from ..pixels.geom import clamp
 from ..pixels.surface import Surface
 from . import theme as T
 
@@ -182,6 +183,9 @@ def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 1) -> None:
     if kind == "tip":
         tip_ring(c, x, y, tip)
         return
+    if kind == "laser":
+        laser(c, x, y)
+        return
     (hx, hy), rows = POINTERS[kind]
     if kind == "text":
         rows = text_rows()
@@ -194,6 +198,50 @@ def draw(c: Surface, x: int, y: int, kind: str = "arrow", tip: int = 1) -> None:
              if ch != "." and 0 <= px < c.w and 0 <= py < c.h]
     for px, py, ch, col in under:
         c.put(px, py, arrow_color(ch, col) if kind in ("arrow", "help", "dropper") else contrasting(col))
+
+
+# The laser dot, the pointer while presenting: a fuzzy red dot centered on
+# its hot spot, 7 pixels across, solid in the middle and fading to fully
+# transparent at its edge. Its middle pixel is the hot spot, and the dot
+# covers that pixel: nothing is selected while presenting.
+LASER = (255, 32, 32)
+LASER_R = 3        # the dot reaches this many pixels from its hot spot on each side
+LASER_SOLID = 1.0  # within this distance of the hot spot, the dot is solid
+LASER_EDGE = 3.5   # at this distance, the dot is fully transparent
+
+
+def laser_alpha(dx: int, dy: int) -> float:
+    """How opaque the laser dot is at (dx, dy) from its hot spot, 0 to 1."""
+    d = (dx * dx + dy * dy) ** 0.5
+    return clamp((LASER_EDGE - d) / (LASER_EDGE - LASER_SOLID), 0.0, 1.0)
+
+
+def blend(under, over, alpha: float) -> tuple:
+    return tuple(round(u + (o - u) * alpha) for u, o in zip(under[:3], over))
+
+
+def laser(c: Surface, x: int, y: int) -> None:
+    """The laser dot, with its hot spot at (x, y), blended with the pixels under it."""
+    for dy in range(-LASER_R, LASER_R + 1):
+        for dx in range(-LASER_R, LASER_R + 1):
+            a = laser_alpha(dx, dy)
+            if a > 0 and 0 <= x + dx < c.w and 0 <= y + dy < c.h:
+                c.put(x + dx, y + dy, blend(c.get(x + dx, y + dy), LASER, a))
+
+
+def laser_over(color) -> Tuple[Tuple[int, int], List[List[Optional[tuple]]]]:
+    """The laser dot over a solid `color`, as `arrow_over` gives the arrow."""
+    span = range(-LASER_R, LASER_R + 1)
+    return (LASER_R, LASER_R), [[blend(color, LASER, laser_alpha(dx, dy)) if laser_alpha(dx, dy) > 0 else None
+                                 for dx in span] for dy in span]
+
+
+def arrow_over(color) -> Tuple[Tuple[int, int], List[List[Optional[tuple]]]]:
+    """The arrow over a solid `color`, such as the bars beside the canvas:
+    its hot spot, and the color of each of its pixels, or None where the
+    pixel is clear."""
+    (hx, hy), rows = POINTERS["arrow"]
+    return (hx, hy), [[None if ch == "." else arrow_color(ch, color) for ch in row] for row in rows]
 
 
 def tip_ring(c: Surface, x: int, y: int, size: int, zoom: int = 1, color=T.WHITE) -> None:

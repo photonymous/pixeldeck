@@ -3,6 +3,20 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- In fullscreen, the pointer moves freely into the bars and on to another
+  monitor. Before, Pixel Deck moved the pointer back to the edge of the
+  slide.
+- Over the bars, the pointer is Pixel Deck's arrow. Outside the window,
+  the system pointer shows.
+- While presenting, the pointer is a red laser dot.
+- While presenting, a key, a drag or the mouse wheel that works only in
+  the editor shows a hint line: `PRESENTING Esc:edit ?:keys`.
+- With several monitors, the window after F11 takes its size from the
+  monitor that the window filled. Before, on Linux, the size came from
+  all of the monitors together, and the window could be too large.
+
 ## 0.9.0 (December 13, 2026)
 
 - The Select pixels help topic now says that Rotate and Flip lift the
