@@ -446,7 +446,7 @@ class TkPlatform(DiskFiles, Platform):
             elif past:
                 self.send(Leave())
             else:
-                self.send(Leave(bars=True))
+                self.send(Leave(bars=True, at=scaling.to_canvas(e.x, e.y, *self.size)))
             return
         self.show_system_pointer(False)
         self.arrow_at = None

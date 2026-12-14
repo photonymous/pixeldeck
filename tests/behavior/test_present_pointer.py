@@ -6,7 +6,7 @@ the bars hides the same way (section 15). The PRESENTING hint (section
 
 from pixeldeck.app.app import (DRAG_START, POINTER_IDLE_MS, PRESENT_HINT_FADE_MS, PRESENT_HINT_MS, faded,
                                present_card, present_hint_line)
-from pixeldeck.pixels.events import Leave
+from pixeldeck.pixels.events import Leave, MouseDown, MouseUp
 from pixeldeck.ui import pointers
 
 from devtools.driver import Driver
@@ -36,8 +36,8 @@ def test_the_pointer_hides_after_the_idle_time_and_the_app_wakes_for_it():
     d.at(1000 + POINTER_IDLE_MS)
     assert d.frame() == d.app.player.frame(d.app.now).to_bytes()
     assert d.app.next_wake() is None
-    d.move(251, 120)
-    assert d.frame() == dot_over(d, 251, 120)
+    d.move(252, 120)
+    assert d.frame() == dot_over(d, 252, 120)
 
 
 def test_changing_slides_keeps_the_pointer_and_the_card_is_under_it():
@@ -130,3 +130,41 @@ def test_the_hint_shows_for_its_time_fades_and_never_shows_with_the_key_card():
     expected = d.app.player.frame(d.app.now)
     present_card(expected, frosted=True)
     assert d.frame() == expected.to_bytes()
+
+
+def test_a_click_or_a_small_movement_leaves_the_hidden_laser_dot_hidden():
+    d = Driver().open_sample(0).move(250, 120).key("F5")
+    d.click(250, 120).wheel(250, 120, 1)
+    assert not d.app.pointer_visible
+    d.move(251, 121)                                          # 1 slide pixel is not enough
+    d.move(249, 119)
+    assert not d.app.pointer_visible
+    d.move(252, 120)                                          # 2 slide pixels from where it was hidden
+    assert d.app.pointer_visible and d.app.pointer_pos == (252, 120)
+
+
+def test_a_click_leaves_the_laser_dot_hidden_after_the_idle_time():
+    d = Driver().open_sample(0).key("F5").at(1000).move(250, 120).at(1000 + POINTER_IDLE_MS)
+    assert not d.app.pointer_visible
+    d.click(250, 120).move(251, 120)
+    assert not d.app.pointer_visible
+    d.move(248, 120)
+    assert d.app.pointer_visible
+
+
+def test_over_the_bars_a_click_or_a_small_movement_leaves_the_hidden_laser_dot_hidden():
+    d = Driver().open_sample(0).key("F5").at(1000)
+    d.app.handle(Leave(bars=True, at=(-10, 40)))
+    assert d.app.bars_arrow_shows()
+    d.at(1000 + POINTER_IDLE_MS)
+    assert not d.app.bars_arrow_shows()
+    d.app.handle(Leave(bars=True, at=(-11, 41)))              # 1 slide pixel is not enough
+    d.app.handle(MouseDown(0, 40, 1, frozenset()))            # a click over the bars is at the edge
+    d.app.handle(MouseUp(0, 40, 1))
+    assert not d.app.bars_arrow_shows()
+    d.app.handle(Leave(bars=True, at=(-12, 40)))              # 2 slide pixels from where it was hidden
+    assert d.app.bars_arrow_shows()
+    d.at(1000 + 3 * POINTER_IDLE_MS)
+    assert not d.app.bars_arrow_shows()
+    d.move(0, 40)                                             # from the bars onto the canvas
+    assert d.app.pointer_visible and d.app.pointer_pos == (0, 40)

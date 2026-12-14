@@ -12,7 +12,7 @@ F1-F12 Alt Shift Ctrl.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import FrozenSet, Optional
+from typing import FrozenSet, Optional, Tuple
 
 NAMED = {"Esc", "Enter", "Tab", "Backspace", "Del", "Up", "Down", "Left", "Right",
          "PgUp", "PgDn", "Home", "End", "Space", "Alt", "Shift", "Ctrl", "Insert"} | \
@@ -144,8 +144,10 @@ class Leave:
     """The pointer left the canvas: out of the window, or into the bars
     beside the canvas (`bars`). In the bars, each movement of the mouse is
     a Leave of its own, so that the pointer there hides when the mouse is
-    still, as it does over the canvas."""
+    still, as it does over the canvas. `at` is the pointer's position in
+    the bars, in canvas pixels outside the canvas."""
     bars: bool = False
+    at: Optional[Tuple[int, int]] = None
 
 
 @dataclass(frozen=True)

@@ -367,7 +367,11 @@ bottom.
   centered on its hot spot (section 15), whatever tool is active. It
   shows when the mouse moves and is hidden again after the
   same 5 seconds without movement. It is hidden on entering present mode
-  until the mouse moves, and changing slides does not hide it. Present
+  until the mouse moves, and changing slides does not hide it. While the
+  laser dot is hidden, a click or a notch of the wheel does not show the
+  laser dot. The laser dot shows again only when the mouse moves more
+  than 1 slide pixel from where the laser dot was hidden. This rule
+  applies over the canvas and over the bars. Present
   mode has no hover strobe, no other pointer and no crosshairs, because a
   click in present mode only advances or goes back. The laser dot is
   drawn over the key card (`?`) too. Screen: `present_pointer`.

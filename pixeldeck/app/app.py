@@ -50,6 +50,7 @@ TRANSITION_FRAME_MS = 16      # a transition is drawn again this often
 PRESENT_HINT_MS = 3000        # the PRESENTING hint shows this long (`present_hint`)
 PRESENT_HINT_FADE_MS = 500    # and fades out over the last part of that time
 DRAG_START = 2                # while presenting, a press that moves more than this many canvas pixels is a drag
+PRESENT_STILL = 1             # while presenting, a hidden pointer shows when the mouse moves more than this many slide pixels
 WRONG = "SOMETHING WENT WRONG"
 RECOVERED = "recovered.pdeck"  # where the deck is kept when the program cannot go on drawing
 
@@ -66,6 +67,7 @@ class App:
         self.player: Optional[Player] = None
         self.fullscreen_before = True          # was the window fullscreen when the show started?
         self.pointer_pos: Optional[Tuple[int, int]] = None
+        self.mouse_at: Optional[Tuple[int, int]] = None   # where the mouse last showed the pointer, in the bars too
         self.pointer_visible = False
         self.bar = MenuBarState()  # whether the menu bar shows (Alt held or tapped), and its highlight
         self.slide_shown_at = now
@@ -118,15 +120,19 @@ class App:
             self.session.end_nudge()
 
     def dispatch(self, ev) -> None:
-        if isinstance(ev, (MouseMove, MouseDown, MouseUp, Wheel)):
+        stays_hidden = self.laser_stays_hidden(ev)
+        if isinstance(ev, (MouseMove, MouseDown, MouseUp, Wheel)) and not stays_hidden:
             self.editor.dropper.mouse(ev, self.pointer_pos)   # whether held Ctrl has switched the pointer
             if isinstance(ev, MouseMove) and (ev.x, ev.y) != self.pointer_pos:
                 self.editor.mouse_aimed = True     # not the system pointer following an arrow key
-            self.pointer_pos = (ev.x, ev.y)
+            self.pointer_pos = self.mouse_at = (ev.x, ev.y)
             self.pointer_visible = True
         elif isinstance(ev, Leave):
             self.pointer_pos = None
-            if ev.bars:
+            if not ev.bars:
+                self.mouse_at = None               # out of the window
+            elif not stays_hidden:
+                self.mouse_at = ev.at
                 self.pointer_visible = True        # the arrow over the bars (`bars_arrow_shows`)
             return
         if isinstance(ev, CloseRequested):
@@ -344,6 +350,27 @@ class App:
         if self.pointer_visible and self.pointer_may_hide() and \
                 self.now - self.pointer_moved_at >= POINTER_IDLE_MS:
             self.pointer_visible = False
+
+    def laser_stays_hidden(self, ev) -> bool:
+        """While presenting, a hidden pointer shows again only when the
+        mouse moves more than PRESENT_STILL slide pixels from where the
+        pointer was hidden (`mouse_at`), over the canvas or over the bars.
+        A button press, a button release, a notch of the wheel or a smaller
+        movement leaves the pointer hidden, and `mouse_at` stays where the
+        pointer was hidden."""
+        if self.mode != "present" or self.pointer_visible:
+            return False
+        if isinstance(ev, (MouseDown, MouseUp, Wheel)):
+            return True
+        if isinstance(ev, MouseMove):
+            at = (ev.x, ev.y)
+        elif isinstance(ev, Leave) and ev.bars:
+            at = ev.at
+        else:
+            return False
+        if at is None or self.mouse_at is None:
+            return False
+        return max(abs(at[0] - self.mouse_at[0]), abs(at[1] - self.mouse_at[1])) <= PRESENT_STILL
 
     def pointer_may_hide(self) -> bool:
         if self.mode == "present":                 # nothing there is worked by pointing

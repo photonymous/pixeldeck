@@ -3,6 +3,11 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- While presenting, a click no longer shows the hidden laser dot. The
+  laser dot shows again when the mouse moves more than 1 slide pixel.
+
 ## 0.10.0 (December 14, 2026)
 
 - In fullscreen, the pointer moves freely into the bars and on to another

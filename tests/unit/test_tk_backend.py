@@ -285,10 +285,10 @@ def test_the_pointer_moves_freely_and_over_the_bars_the_arrow_shows_in_its_place
     for fullscreen in (False, True):
         monkeypatch.setattr(platform, "fullscreen", fullscreen)
         platform.on_motion(_MouseEvent(5, 100))       # over the bars: the arrow, at the pointer
-        assert sent[-1] == Leave(bars=True) and platform.arrow_at == (5, 100)
+        assert sent[-1] == Leave(bars=True, at=(-13, 40)) and platform.arrow_at == (5, 100)
         assert not platform.outside and str(platform.root.cget("cursor")) == "none"
         platform.on_motion(_MouseEvent(3, 100))       # each movement there restarts the idle time
-        assert sent[-1] == Leave(bars=True) and platform.arrow_at == (3, 100)
+        assert sent[-1] == Leave(bars=True, at=(-14, 40)) and platform.arrow_at == (3, 100)
         platform.on_motion(_MouseEvent(100, 100))     # back over the canvas
         assert sent[-1] == MouseMove(35, 40, frozenset()) and platform.arrow_at is None
         platform.on_motion(_MouseEvent(5, 100, state=0x100))           # a drag over the bars: at the edge
