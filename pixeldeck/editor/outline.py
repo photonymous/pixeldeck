@@ -63,6 +63,23 @@ def _on_screen(p: Pixel) -> bool:
     return 2 <= p[0] < W - 2 and 2 <= p[1] < H - 2
 
 
+def box_outline_shows(box: Box) -> bool:
+    """Does any pixel of the outline on the outermost pixels of `box` (in
+    canvas pixels) lie on the screen? Not when the box is off the screen,
+    and not when the box covers the entire screen with every wall past an
+    edge."""
+    x, y, w, h = box
+    x1, y1 = x + w - 1, y + h - 1
+    if w <= 0 or h <= 0 or x >= W or y >= H or x1 < 0 or y1 < 0:
+        return False
+    return 0 <= x or x1 < W or 0 <= y or y1 < H
+
+
+def pixels_show(pixels) -> bool:
+    """Does any of these canvas pixels lie on the screen?"""
+    return any(0 <= px < W and 0 <= py < H for px, py in pixels)
+
+
 class BoxOutline:
     """A box's outline on the canvas, upright: everything here is what the
     upright box always did."""
@@ -77,6 +94,10 @@ class BoxOutline:
 
     def bounds(self) -> Box:
         return self.box
+
+    def shows(self) -> bool:
+        """Does any pixel of the outline lie on the screen?"""
+        return box_outline_shows(self.box)
 
     def handle_at(self) -> Pixel:
         return marks.rotation_handle_at(self.box)
@@ -188,6 +209,10 @@ class RotatedOutline:
     def draw(self, c, phase: int) -> None:
         marks._ants_on(c, self.pixels, phase, by_place=True)
 
+    def shows(self) -> bool:
+        """Does any pixel of the outline lie on the screen?"""
+        return pixels_show(self.pixels)
+
     def bounds(self) -> Box:
         if not self.pixels:
             return self.view.box(rotated_shape.rows_box(self.rows))
@@ -270,6 +295,10 @@ class PathOutline:
 
     def draw(self, c, phase: int) -> None:
         marks._ants_on(c, self.pixels, phase)
+
+    def shows(self) -> bool:
+        """Does any pixel of the outline lie on the screen?"""
+        return pixels_show(self.pixels)
 
     def bounds(self) -> Box:
         xs, ys = [p[0] for p in self.pixels], [p[1] for p in self.pixels]

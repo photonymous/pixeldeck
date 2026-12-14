@@ -7,12 +7,13 @@ from __future__ import annotations
 
 from typing import Optional
 
-from ..pixels.surface import H, W
+from ..pixels.surface import H
 from ..ui import theme as T
 from ..ui.widgets import HELP, corner_note_box, hint_line_box, status_box
 from . import help as helpmod
 from .actions import ACTIONS
 from . import placing
+from .outline import outline_of
 from .commands import FindCommand
 from .gifedit import NOTE_KEYS as GIF_NOTE_KEYS
 from .halfview import HALF_HINT
@@ -131,25 +132,27 @@ class Readout:
         size as it changes); for a moment after the tool, the slide or the
         zoom changes; with the menu bar (Alt); for as long as the editor
         is in a mode of its own, which the note above it names; and for as
-        long as a zoomed view hides the entire selection
-        (`selection_out_of_view`)."""
+        long as a zoomed view shows none of the selection's outline
+        (`outline_out_of_view`)."""
         return (self.ed.tool.busy or self.ed.app.overlay or self.note() is not None or self.ed.view.half
-                or self.ed.app.now < self.status_until or self.selection_out_of_view())
+                or self.ed.app.now < self.status_until or self.outline_out_of_view())
 
-    def selection_out_of_view(self) -> bool:
-        """Is the view zoomed in, with objects selected and no part of any
-        selected object on the screen? The readout then names the
-        selection until part of the selection comes into view or the view
-        returns to 1x."""
+    def outline_out_of_view(self) -> bool:
+        """Is the view zoomed in, with something selected and no part of
+        its outline on the screen? The view can be away from the selection,
+        or it can lie entirely inside the selection. The readout then names
+        the selection until part of its outline comes into view or the view
+        returns to 1x. While Select pixels has pixels selected, the readout
+        names those pixels, so their marching outline counts. Otherwise the
+        outline of each selected object counts."""
         v = self.ed.view
-        objs = self.ed.session.selected()
-        if not v.zoomed or v.half or not objs:
+        if not v.zoomed or v.half:
             return False
-        for obj in objs:
-            x, y, w, h = v.box(obj.box())
-            if x < W and y < H and x + w > 0 and y + h > 0:
-                return False
-        return True
+        region = self.ed.pixels.region
+        if self.ed.session.tool == "marquee" and region is not None:
+            return not self.ed.pixels.outline_shows(region)
+        objs = self.ed.session.selected()
+        return bool(objs) and not any(outline_of(obj, v).shows() for obj in objs)
 
     def watch(self) -> None:
         """After every event: a change of the tool, the slide or the zoom

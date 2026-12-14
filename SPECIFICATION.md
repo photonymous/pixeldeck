@@ -4290,14 +4290,14 @@ the Outline box; no command leaves the menu bar to make room.
     menu is open. The readout also appears for as long as the editor is
     in a special mode, together with that mode's note. Editing a GIF's
     frames is a special mode, and so is `EDITING 1:1`. The readout also
-    appears for as long as a zoomed view shows no part of any selected
-    object. Otherwise it is hidden. It is also hidden under right-click
+    appears for as long as a zoomed view shows no part of the selection's
+    outline. Otherwise it is hidden. It is also hidden under right-click
     menus, pickers, dialogs and the title menu, and present mode has no
     readout.
-  - While a zoomed view hides the entire selection, the readout names
-    the selection (`POLYGON 49x46 SELECTED | 3x | 5/8`). The readout is hidden
-    when part of the selection comes into view, or when the view returns
-    to 1x.
+  - While a zoomed view shows no part of the selection's outline, the
+    readout names the selection, as in `POLYGON 49x46 SELECTED | 3x | 5/8`.
+    The readout is hidden when part of the outline comes into view, or
+    when the view returns to 1x.
   - Its default position is the bottom-right corner, and it moves out of
     the way by the rule in section 12.1. Its other positions, in order of
     preference, are the bottom-left corner, the top-right corner (below

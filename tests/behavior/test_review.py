@@ -225,7 +225,7 @@ def test_a10_the_readout_shows_only_while_it_says_something():
     """While something is dragged, resized, rotated or
     drawn; for 1.5 seconds after the tool, the slide or the zoom changes;
     with the menu bar; while the editor is in a mode of its own; and while
-    a zoomed view hides the entire selection."""
+    a zoomed view shows no part of the selection's outline."""
     d = Driver().open_sample(4).move(100, 60)
     ed = d.app.editor
     assert not ed.status.shown()                              # nothing to say
@@ -264,6 +264,54 @@ def test_a10_the_readout_shows_only_while_it_says_something():
     assert ed.status.shown() and ed.status.parts()[0] == ed.described([star]) + " SELECTED"
     d.key("Shift+Right", times=20).key("Shift+Up", times=20).at(30000)
     assert ed.view.zoomed and not ed.status.shown()          # part of the star is on the screen
+
+
+def test_a10_the_readout_names_the_selection_while_the_view_is_zoomed_in_entirely_inside_it():
+    """Zoomed in inside a selected bitmap, no part of its twinkling outline
+    is on the screen, so the readout names the bitmap: SELECTED, or EDITING
+    while the bitmap is drawn in. Selected pixels count by their marching
+    outline. The readout is hidden whenever part of the outline shows."""
+    from pixeldeck.doc.objects import Bitmap
+    from pixeldeck.editor.outline import box_outline_shows
+    d = Driver()
+    s, ed = d.session, d.app.editor
+    pic = Bitmap.from_image(Image(200, 120, b"\xff\x00\x00\xff" * 24000), 60, 30, s.new_id())
+    s.commit_slide(s.current.add(pic), {pic.id})
+    d.move(160, 90).wheel(160, 90, -1).at(5000)
+    assert ed.view.zoomed
+    assert not box_outline_shows(ed.view.box(pic.box()))      # the screen lies inside the bitmap's walls
+    assert ed.status.shown() and ed.status.parts()[0] == ed.described([pic]) + " SELECTED"
+    t = 5000
+    for _ in range(5):                                        # panned left, 16 slide pixels at a time, to the edge
+        t += 10
+        d.key("Shift+Left").at(t)
+        assert ed.status.shown() == (not box_outline_shows(ed.view.box(pic.box())))
+    assert not ed.status.shown()                              # the left wall shows
+    d.key("Shift+Right", times=5).at(t + 100)
+    assert ed.status.shown()
+    d.key("Enter").at(t + 2000)                               # drawn in with the Pencil
+    assert s.tool == "pencil" and ed.status.shown()
+    assert ed.status.parts()[0] == "EDITING " + ed.described([pic])
+    d.key("Esc", "q", "Ctrl+a").at(t + 4000)                  # every pixel of the bitmap selected
+    assert ed.pixels.region is not None and ed.status.shown()
+    assert ed.status.parts()[0] == ed.tool.status(ed)
+
+
+def test_a10_a_rotated_box_and_a_line_count_by_their_own_outlines_when_zoomed_in():
+    """A rotated box's outline steps with its pixels, and a line's runs
+    along the line: the readout shows only while none of it is on the
+    screen."""
+    from pixeldeck.doc.objects.line import Line
+    for obj, shown in ((Rect(-20, -40, 360, 260).rotated(10, 160, 90), True),     # the screen inside its walls
+                       (Rect(100, 50, 120, 80).rotated(10, 160, 90), False),      # its walls on the screen
+                       (Line(0, 90, 319, 90), False),                             # along the middle of the screen
+                       (Line(0, 170, 319, 170), True)):                           # below the zoomed view
+        d = Driver()
+        s, ed = d.session, d.app.editor
+        obj = obj.with_id(s.new_id())
+        s.commit_slide(s.current.add(obj), {obj.id})
+        d.move(160, 90).wheel(160, 90, -1).at(5000)
+        assert ed.view.zoomed and ed.status.shown() == shown, obj
 
 
 def test_a10_the_readout_leaves_its_corner_at_8_px_and_comes_home_at_24():

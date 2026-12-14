@@ -43,7 +43,7 @@ from ..edit import folds
 from ..pixels.region import Gather, Region, Selected
 from ..pixels.rotate import mirrored, quarter_rotated
 from ..pixels.surface import CLEAR, H, W, Image
-from . import marks
+from . import marks, outline
 
 def own_pixels(pic) -> Tuple[Image, int, int]:
     """The picture's own pixels, see-through ones included, and where its
@@ -572,6 +572,12 @@ class PixelSelection:
         if self._edge[0] != key:
             self._edge = (key, region.edge(v.k, v.ox, v.oy, (v.ox, v.oy) + v.shown()))
         marks.region_ants(c, region, v, phase, self._edge[1])
+
+    def outline_shows(self, region: Region) -> bool:
+        """Does any pixel of the outline of `region` lie on the screen?"""
+        if region.is_rect:
+            return outline.box_outline_shows(self.ed.view.box(region.box))
+        return outline.pixels_show((px, py) for px, py, _n in self.marching(region))
 
     def marching(self, region: Region) -> list:
         """The canvas pixels of the outline of `region`, in order along the
