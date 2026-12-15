@@ -9,6 +9,11 @@ messages have the details.
   laser dot shows again when the mouse moves more than 1 slide pixel.
 - The status readout now names the selection when the view is zoomed in
   entirely inside the selection.
+- On Linux, pasting text that was copied in Pixel Deck no longer freezes
+  the program for 1 or 2 seconds.
+- Paste now pastes an object that was copied while the object was
+  entirely off the slide. Before, Paste could paste text that was copied
+  earlier.
 
 ## 0.10.0 (December 14, 2026)
 

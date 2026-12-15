@@ -210,6 +210,7 @@ class TkPlatform(DiskFiles, Platform):
             # at its final size in one step (see take_focus).
             self.root.attributes("-fullscreen", True)
         self.hidden = hidden
+        self.offered_text = False   # could the system clipboard still hold text from this program (`holds_own_text`)?
         self.backdrop = "black"     # the color of the bars, shown once the window has settled
         self.bars_color = (0, 0, 0)  # the same color, as red, green and blue
         self.settled = hidden       # has the window's size stopped changing (`settle`)? A hidden window never shows
@@ -319,8 +320,27 @@ class TkPlatform(DiskFiles, Platform):
         try:
             self.root.clipboard_clear()
             self.root.clipboard_append(text)
+            self.offered_text = True
         except tk.TclError:
             pass
+
+    def holds_own_text(self) -> bool:
+        """Does the system clipboard hold text that this program copied? On
+        Linux, this window then answers every program that asks for the
+        contents of the clipboard. It cannot answer while it waits for
+        xclip, so xclip must not be started: each paste would freeze until
+        the time limit in `linux.py`. Windows keeps the text itself.
+        Tk does not count its own clipboard window in `selection own`, so
+        the owner is asked for its name instead."""
+        if WINDOWS or not self.offered_text:
+            return False
+        call = self.root.tk.call
+        try:
+            owner = call("selection", "get", "-selection", "CLIPBOARD", "-type", "TK_APPLICATION")
+            self.offered_text = owner == call("tk", "appname")
+        except tk.TclError:              # the owner is not a Tk program
+            self.offered_text = False
+        return self.offered_text
 
     def get_clipboard_text(self) -> Optional[str]:
         try:
@@ -347,10 +367,10 @@ class TkPlatform(DiskFiles, Platform):
                 pass
 
     def get_clipboard_image(self) -> Optional[bytes]:
-        return DESKTOP.get_image(self.window_handle())
+        return None if self.holds_own_text() else DESKTOP.get_image(self.window_handle())
 
     def get_clipboard_file(self) -> Optional[str]:
-        return DESKTOP.get_file(self.window_handle())
+        return None if self.holds_own_text() else DESKTOP.get_file(self.window_handle())
 
     # -- a color from the screen ---------------------------------------------------------
     def now(self) -> int:

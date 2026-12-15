@@ -196,6 +196,51 @@ def test_the_desktops_own_calls_are_the_same_on_both_systems():
     assert tk_backend.DESKTOP is (tk_backend.windows if sys.platform == "win32" else tk_backend.linux)
 
 
+def test_no_clipboard_tool_is_started_while_the_clipboard_holds_this_programs_text(platform, monkeypatch):
+    """The tool would wait for this window's answer while this window waits
+    for the tool. The clipboard here is a stand-in, so that the test does not
+    replace what the person at this machine copied."""
+    class Clipboard:
+        owner = "another program"
+        asked = 0
+
+        def clipboard_clear(self):
+            self.owner = "pixeldeck"
+
+        def clipboard_append(self, text):
+            pass
+
+        def winfo_id(self):
+            return 1
+
+        @property
+        def tk(self):
+            return self
+
+        def call(self, *words):
+            if words == ("tk", "appname"):
+                return "pixeldeck"
+            assert words == ("selection", "get", "-selection", "CLIPBOARD", "-type", "TK_APPLICATION")
+            self.asked += 1
+            if self.owner is None:
+                raise tk_backend.tk.TclError("CLIPBOARD selection doesn't exist")
+            return self.owner
+
+    root = Clipboard()
+    monkeypatch.setattr(platform, "root", root)
+    monkeypatch.setattr(platform, "offered_text", False)
+    monkeypatch.setattr(tk_backend, "WINDOWS", False)
+    monkeypatch.setattr(tk_backend.DESKTOP, "get_image", lambda window: b"picture")
+    monkeypatch.setattr(tk_backend.DESKTOP, "get_file", lambda window: "/a.png")
+    both = lambda: (platform.get_clipboard_image(), platform.get_clipboard_file())
+    assert both() == (b"picture", "/a.png") and root.asked == 0      # this program has copied no text
+    for owner in (None, "another program"):                         # not a Tk program, and another Tk program
+        platform.put_clipboard_text("words")
+        assert both() == (None, None)
+        root.owner, root.asked = owner, 0
+        assert both() == (b"picture", "/a.png") and root.asked == 1  # asked only once after the change
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="the Windows clipboard")
 def test_on_windows_a_picture_put_on_the_clipboard_comes_back_byte_for_byte(platform):
     from pixeldeck.pixels import png

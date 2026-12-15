@@ -3540,8 +3540,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   editing. Hint lines: `↑↓:row ←→:color Space:open`,
   `Enter:ok Esc:cancel ?:help`. Screen: `pick_recolor`.
 - **Copy** (`Ctrl+C`) copies the selected objects and also places them on
-  the system clipboard as one PNG, so other programs can paste them. With
-  Select pixels active, it copies the selected pixels instead.
+  the system clipboard as one PNG, so other programs can paste them. The
+  PNG leaves out any parts off the slide. When the selected objects are
+  entirely off the slide, the PNG shows them whole. With Select pixels
+  active, Copy copies the selected pixels instead.
 - **Objects travel inside that PNG** to another running Pixel Deck, even
   one started after the copying program has quit, as long as the
   clipboard still holds the PNG. Copy and Cut of objects add one more
@@ -3595,7 +3597,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   Deck reads back and what programs that preserve transparency request,
   and as a plain bitmap on white, which is what every other program
   pastes. A bitmap that another program copied is pasted as a picture,
-  with every pixel opaque. Text needs none of these tools.
+  with every pixel opaque. Text needs none of these tools. While the
+  clipboard holds text that Pixel Deck copied, Paste on Linux does not
+  start these tools. The tools would wait for Pixel Deck's answer while
+  Pixel Deck waits for the tools.
 
 ### 9.1 Editing a GIF's frames
 

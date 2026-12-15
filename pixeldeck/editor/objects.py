@@ -104,7 +104,10 @@ class ObjectOps:
     def copy(self) -> None:
         """Ctrl+C: the selected objects (or, with Select pixels, the picture's
         own pixels in its region, see-through where the region leaves out).
-        Other programs get them as a picture."""
+        Other programs get them as a picture, cropped at the slide's edge.
+        Objects entirely off the slide are not cropped: without a picture,
+        the system clipboard would keep its older contents, and Paste would
+        paste those contents instead of the objects."""
         s = self.session
         inner = self.inner()
         if inner is not None:
@@ -114,7 +117,7 @@ class ObjectOps:
         # GIF and not its frame, and a rotated bitmap rotated.
         kept = s.kept_slide()
         objs = tuple(kept.find(o.id) or o for o in s.selected())
-        self.offer(clipboard.flatten(objs), objs)
+        self.offer(clipboard.flatten(objs) or clipboard.flatten(objs, whole=True), objs)
         s.clipboard = objs                         # only once the copy has succeeded
 
     def copy_bitmap(self) -> None:

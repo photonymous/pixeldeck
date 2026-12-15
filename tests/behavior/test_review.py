@@ -546,6 +546,19 @@ def test_a6_a_bitmap_from_elsewhere_comes_first_then_text_then_what_was_copied_h
     assert d.session.selected()[0].KIND == "RECT"
 
 
+def test_a6_an_object_copied_entirely_off_the_slide_replaces_the_text_copied_earlier():
+    d = Driver()
+    rect = Rect(-60, 20, 30, 10, d.session.style, 1)
+    d.session.commit_slide(d.session.slide.add(rect), {1})
+    d.platform.put_clipboard_text("older")
+    d.key("Ctrl+c")
+    assert d.platform.clipboard_text is None
+    copied = png.read(d.platform.clipboard_png)
+    assert (copied.w, copied.h) == rect.box()[2:]                       # the entire object
+    d.key("Ctrl+v")
+    assert [o.KIND for o in d.session.slide.objects] == ["RECT", "RECT"]
+
+
 # -- A8. A selection inside a text --------------------------------------------------------------
 def typing(text="one two\nthree"):
     d = Driver()
