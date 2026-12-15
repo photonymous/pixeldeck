@@ -3,7 +3,7 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.10.1 (December 15, 2026)
 
 - While presenting, a click no longer shows the hidden laser dot. The
   laser dot shows again when the mouse moves more than 1 slide pixel.
