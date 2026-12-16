@@ -196,7 +196,7 @@ class FileOps:
             if got is None:
                 return
             self.ed.app.stack.close_all(FileDialog)
-            self.session.load(got[1], path)
+            self.session.load(got[1], path, T.INK)
             self.fs.add_recent(path)
             self.ed.app.slide_changed()
 

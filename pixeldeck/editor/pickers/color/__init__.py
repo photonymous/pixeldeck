@@ -31,8 +31,7 @@ overlapping squares; for a shape's outline and interior, a small sample of
 the shape, its interior inside a ring of its outline with a thin line
 between them (`draw_sample`). With two colors, the left button sets the
 selected color, and the right button selects the second color and sets
-it. The chooser remembers the color the user selected (`Target.remember`).
-Esc is the way back to the color there was.
+it. Esc is the way back to the color there was.
 
 The rectangle and the strips are dragged from end to end; the arrows reach
 the steps between, which are finer than their pixels. The chooser keeps

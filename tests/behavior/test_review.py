@@ -816,6 +816,7 @@ def test_b3_giving_a_see_through_color_a_swatch_makes_it_solid():
     d.key("c")
     p = d.app.stack.top
     d.app.frame()
+    p.select(1)
     d.right_click(*p.box[:2]).key("Tab", "Tab")
     d.key(*["Shift+Down"] * 16, "Enter")                             # the alpha strip down to 0: see-through
     assert d.session.bg_ink[3] == 0
@@ -1049,16 +1050,12 @@ def test_b1_fill_keeps_to_bitmaps_and_gives_way_to_select_when_none_is_left():
     assert d.session.tool == "select" and not d.session.selected()
 
 
-def test_b1_a_double_click_on_a_bitmap_draws_in_it_with_the_tool_that_drew_last():
+def test_b1_a_double_click_on_a_bitmap_draws_in_it_with_the_pencil():
     d = a_ring()                                         # the Pencil, then Floodfill
     d.key("s").click(4, 4)
     assert not d.session.selected()
     d.click(41, 41).click(41, 41)
-    assert d.session.tool == "fill" and d.session.selected()[0].box() == (40, 40, 21, 21)
-    d.key("p", "Esc")                                    # out, the Pencil remembered
-    assert d.session.tool == "select" and d.session.selected()
-    d.click(41, 41).click(41, 41)
-    assert d.session.tool == "pencil"
+    assert d.session.tool == "pencil" and d.session.selected()[0].box() == (40, 40, 21, 21)
 
 
 def test_b1_a_stretched_bitmap_is_shown_1_to_1_for_the_fill_as_for_the_pencil():

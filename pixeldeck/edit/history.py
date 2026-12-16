@@ -27,6 +27,9 @@ class Entry(NamedTuple):
     # The slide shown and the selected objects at the other end of the
     # step. None when the step did not record them.
     other_view: Optional[Tuple[int, frozenset]] = None
+    # The style of the next object before the step and after the step. None
+    # when the step did not change it.
+    next_styles: Optional[tuple] = None
 
 
 class History:
@@ -58,7 +61,7 @@ class History:
             return None
         got = taken.pop()
         back = current._replace(pixels_only=got.pixels_only, affected=got.affected,
-                                other_view=(got.slide_no, got.selection))
+                                other_view=(got.slide_no, got.selection), next_styles=got.next_styles)
         if got.other_view is not None and got.other_view[0] != current.slide_no:
             back = back._replace(slide_no=got.other_view[0], selection=got.other_view[1])
         given.append(back)

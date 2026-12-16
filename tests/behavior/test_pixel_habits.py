@@ -12,6 +12,8 @@ from pixeldeck.doc.objects.base import raster_of
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
 from pixeldeck.edit import folds
+from pixeldeck.editor import menus
+from pixeldeck.editor.actions import ACTIONS
 from pixeldeck.editor.readout import MIRROR_CENTER_HINT, MIRROR_HINT
 
 from devtools.driver import Driver
@@ -464,7 +466,7 @@ def test_2_5_esc_puts_everything_back_and_see_through_counts_as_one_color():
     assert d.session.deck is before and d.session.view is before
 
 
-def test_replace_color_previews_only_while_preview_is_checked_and_remembers_it():
+def test_replace_color_previews_only_while_preview_is_checked_and_always_opens_with_it_unchecked():
     d = Driver().open_sample(6).click_on("slime2")
     before = d.session.deck
     d.session.style = Style(ink=CORAL[:3])
@@ -476,7 +478,7 @@ def test_replace_color_previews_only_while_preview_is_checked_and_remembers_it()
     d.key("p")
     assert d.session.view is before
     d.key("p", "Esc", "Alt+o", "i", "l")
-    assert d.session.view != before                               # still checked the next time
+    assert d.session.view is before                               # unchecked again the next time
 
 
 def test_the_eyedropper_is_active_in_the_replace_color_box():
@@ -524,6 +526,220 @@ def test_2_5_replace_color_while_a_gifs_frames_are_edited_keeps_the_editing():
     d.key("Alt+o", "i", "l", "Enter")
     assert d.app.editor.gif_editing is ge
     assert bytes(CORAL) not in b"".join(ge.working.gif.frames().cels[k] for k in range(1))
+
+
+# The Replace color box stays open after Apply.
+BLUE_, GREEN_ = (0, 0, 255, 255), (0, 200, 0, 255)
+
+
+def two_color_box(*keys):
+    """The Replace color box of a bitmap with 2 red pixels and 1 green
+    pixel, from red to blue, after `keys` are pressed: (driver, box, a
+    function that gives the bitmap's pixels as kept in the deck)."""
+    d = Driver()
+    s = d.session
+    red = (200, 0, 0, 255)
+    pic = Bitmap(20, 100, 30, 10, 3, 1, b"".join(map(bytes, (red, GREEN_, red))), 901)
+    s.commit(s.deck.with_slide(0, replace(s.slide, objects=(pic,))))
+    s.select({901})
+    s.style, s.bg_ink = Style(ink=red[:3]), BLUE_
+    p = d.move(200, 20).key("Alt+o", "i", "l", *keys).opened()
+
+    def kept():
+        data = s.deck.slides[0].find(901).rgba
+        return [tuple(data[o:o + 4]) for o in range(0, len(data), 4)]
+    return d, p, kept
+
+
+def test_apply_keeps_the_replace_color_box_open_and_each_apply_is_one_undo_step():
+    d, p, kept = two_color_box()
+    red = kept()[0]
+    steps = len(d.session.history.undo_stack)
+    d.key("t")
+    x, y, w, h = p.apply_button()
+    d.click(x + w // 2, y + h // 2)
+    assert d.top is p and kept() == [BLUE_, GREEN_, BLUE_]
+    assert p.rows[p.row] == "from" and p.replaced == 2 and p.keys[-1][1] == ("Esc", "close")
+    assert not p.can_apply()
+    d.click(x + w // 2, y + h // 2).key("a")                      # gray: nothing happens
+    assert len(d.session.history.undo_stack) == steps + 1
+    d.click(35, 105)                                              # the green pixel is the next From
+    assert p.values["from"] == GREEN_ and p.replaced == 0 and p.can_apply()
+    d.key("a")
+    assert kept() == [BLUE_] * 3
+    d.key("Esc")
+    assert d.top is not p and kept() == [BLUE_] * 3               # Esc keeps what was applied
+    d.key("Ctrl+z")
+    assert kept() == [BLUE_, GREEN_, BLUE_]
+    d.key("Ctrl+z")
+    assert kept() == [red, GREEN_, red]
+
+
+def test_esc_discards_only_the_change_that_was_not_applied():
+    d, p, kept = two_color_box("p", "a")
+    d.click(35, 105)
+    assert bytes(GREEN_) not in d.session.view.slides[0].find(901).rgba       # previewed as blue
+    d.key("Esc")
+    assert kept() == [BLUE_, GREEN_, BLUE_] and d.session.view is d.session.deck
+
+
+def test_enter_after_apply_applies_the_next_change_or_only_closes():
+    d, p, kept = two_color_box("a")
+    steps = len(d.session.history.undo_stack)
+    d.key("Enter")
+    assert d.top is not p and len(d.session.history.undo_stack) == steps
+    d, p, kept = two_color_box("a")
+    d.click(35, 105).key("Enter")
+    assert d.top is not p and kept() == [BLUE_] * 3
+
+
+def test_apply_is_gray_when_the_colors_are_the_same_or_from_is_not_in_the_picture():
+    d, p, kept = two_color_box()
+    assert p.can_apply()
+    p.set(to=p.values["from"])
+    assert not p.can_apply()
+    p.set(**{"from": (1, 2, 3, 255)})
+    assert not p.can_apply()
+    p.set(**{"from": (0, 0, 0, 0), "to": (9, 9, 9, 0)})           # transparent counts as one color
+    assert not p.can_apply()
+
+
+def test_ctrl_z_in_the_replace_color_box_undoes_the_last_apply_and_unchecks_preview():
+    d, p, kept = two_color_box("p", "Ctrl+z")
+    before = kept()
+    assert before[0] != BLUE_ and p.previewed          # no Apply yet: nothing to undo
+    colors = p.chosen()
+    d.key("a").click(35, 105).key("Ctrl+z")
+    assert d.top is p and kept() == before
+    assert d.session.view is d.session.deck and not p.previewed
+    assert p.chosen() == colors and p.can_apply() and p.keys[-1][1] == ("Esc", "cancel")
+    d.key("Ctrl+z")                                               # the step before the box opened stays
+    assert kept() == before
+    d.key("a")
+    assert kept() == [BLUE_, GREEN_, BLUE_]
+
+
+def test_apply_and_its_undo_keep_the_editing_of_a_gifs_frames():
+    d = Driver().open_sample(6).click_on("slime2").key("Enter")
+    ge, before = d.app.editor.gif_editing, d.session.deck
+    d.session.style = Style(ink=CORAL[:3])
+    d.session.bg_ink = BLUE_
+    p = d.key("Alt+o", "i", "l", "a").opened()
+    assert d.app.editor.gif_editing is ge and d.session.deck != before and p.pixels() == 0
+    d.key("Ctrl+z")
+    assert d.app.editor.gif_editing is ge and d.top is p
+    assert d.session.deck == before and p.pixels() > 0
+
+
+def test_apply_and_its_undo_while_a_bitmap_is_drawn_in():
+    d, p, kept = two_color_box()
+    before = kept()
+    p = d.key("Esc", "p", "Alt+o", "i", "l", "a").opened()
+    assert d.app.editor.sketching is not None and kept() == [BLUE_, GREEN_, BLUE_]
+    d.key("Ctrl+z")
+    assert d.top is p and kept() == before and p.pixels() == 2
+    d.key("a", "Esc")
+    assert d.app.editor.sketching is not None and d.session.tool == "pencil"
+    assert kept() == [BLUE_, GREEN_, BLUE_]
+
+
+def test_shift_r_opens_the_replace_color_box_for_a_bitmap_or_a_gif_and_is_r_otherwise():
+    d = Driver().open_sample(6).click_on("slime2").key("Shift+r")
+    assert d.top_name == "ReplaceColorBox" and d.session.tool == "select"
+    d.key("Esc", "r")
+    assert d.session.tool == "rect"                               # R alone is the Rectangle tool
+    d = Driver().open_sample(6).click_on("slime2").key("Enter", "Shift+r")
+    assert d.top_name == "ReplaceColorBox" and d.app.editor.gif_editing is not None
+    d = Driver().open_sample(6).key("Shift+r")                    # nothing is selected
+    assert d.top_name == "Editor" and d.session.tool == "rect"
+
+
+# -- Draw outline ----------------------------------------------------------------------------------------
+BLACK_ = (0, 0, 0, 255)
+
+
+def outline_box(pic, *keys):
+    """The Draw outline box of the picture `pic`, after `keys` are pressed."""
+    d = Driver()
+    s = d.session
+    s.commit(s.deck.with_slide(0, replace(s.slide, objects=(pic,))))
+    s.select({pic.id})
+    return d, d.move(5, 5).key("Alt+o", "i", "o", *keys).opened()
+
+
+def test_draw_outline_starts_black_and_previews_and_is_one_undo_step():
+    red = (200, 0, 0, 255)
+    pic = Bitmap(100, 100, 3, 3, 1, 1, bytes(red), 901)                       # one pixel, shown at 3x
+    d, p = outline_box(pic)
+    s = d.session
+    assert d.top_name == "DrawOutlineBox" and p.values["color"] == BLACK_
+    assert s.deck.slides[0].find(901) == pic and s.view.slides[0].find(901) != pic      # Preview starts checked
+    d.key("p")
+    assert s.view is s.deck
+    steps = len(s.history.undo_stack)
+    d.key("Enter")                                                             # drawn with Preview unchecked too
+    new = s.slide.find(901)
+    assert new.box() == (97, 97, 9, 9) and new.source_size() == (3, 3)
+    assert new.source_pixel(100, 100) == red and new.source_pixel(97, 100) == BLACK_
+    assert new.source_pixel(97, 97)[3] == 0                                    # no corner
+    assert len(s.history.undo_stack) == steps + 1
+    d.key("Ctrl+z")
+    assert s.slide.find(901) == pic
+
+
+def test_esc_in_the_draw_outline_box_changes_nothing():
+    d, p = outline_box(Bitmap(100, 100, 1, 1, 1, 1, bytes(BLACK_), 901))
+    before = d.session.deck
+    d.key("Esc")
+    assert d.session.deck is before and d.session.view is before
+
+
+def test_the_eyedropper_sets_the_outline_color():
+    d, p = outline_box(Bitmap(100, 100, 10, 10, 1, 1, bytes((200, 0, 0, 255)), 901))
+    d.click(105, 105)
+    assert p.values["color"] == (200, 0, 0, 255) and d.top is p
+
+
+@pytest.mark.parametrize("change", [dict(w=12, h=9), dict(w=12, h=12, angle=90), dict(w=12, h=9, angle=33, flip=True),
+                                    dict(w=12, h=9, quad=(0.1, 0.0, 0.9, 0.1, 1.0, 1.0, 0.0, 0.9))])
+def test_every_pixel_stays_where_it_is_when_the_outline_makes_a_picture_grow(change):
+    pic = replace(Bitmap(100, 80, 4, 3, 4, 3, bytes((200, 0, 0, 255)) * 12, 901), **change)
+    new = pic.outlined(BLACK_)
+    assert new.source_size() == (6, 5)
+    x0, y0, w, h = pic.box()
+    at = [(x, y) for y in range(y0, y0 + h) for x in range(x0, x0 + w) if raster_of(pic).covers(x, y)]
+    same = sum(new.source_pixel(x, y) == pic.source_pixel(x, y) for x, y in at)
+    assert at and same >= len(at) * (1 if pic.quad is None else 0.95)
+
+
+def test_draw_outline_draws_in_every_frame_and_keeps_the_editing():
+    d = Driver().open_sample(6).click_on("slime2").key("Enter")
+    ge, before = d.app.editor.gif_editing, d.session.deck
+    gid = d.ids("slime2")[0]
+    d.key("Alt+o", "i", "o", "Enter")
+    was, gif = before.slides[6].find(gid).frames(), d.session.deck.slides[6].find(gid).frames()
+    assert d.app.editor.gif_editing is ge and len(gif.cels) == len(was.cels) and gif.w > was.w
+    for old, new in zip(was.cels, gif.cels):
+        assert new.count(bytes(BLACK_)) > old.count(bytes(BLACK_))
+    d.key("Ctrl+z")
+    assert d.session.deck == before and d.app.editor.gif_editing is ge
+
+
+def test_draw_outline_is_gray_while_pixels_are_selected():
+    d = Driver()
+    s = d.session
+    s.commit(s.deck.with_slide(0, replace(s.slide, objects=(Bitmap(100, 100, 9, 9, 9, 9, bytes(BLACK_) * 81, 901),))))
+    s.select({901})
+    fits = lambda: menus.fits(d.app.editor, "obj.draw_outline")      # noqa: E731
+    assert fits()
+    d.key("q")
+    assert fits()                                                    # the tool alone changes nothing
+    d.drag((102, 102), (105, 105))
+    assert d.app.editor.pixels.region is not None and not fits()
+    d.key("Alt+o", "i", "o")
+    assert d.top_name != "DrawOutlineBox"
+    d.key("Esc", "Esc", "Esc", "p")
+    assert d.app.editor.pixels.region is not None and not fits()     # the Pencil keeps the selected pixels
 
 
 # -- 2.7 Mirror drawing and 2.6 Tiled mode -------------------------------------------------------------
@@ -660,7 +876,7 @@ def test_m_held_types_while_a_text_object_is_typed_in():
 
 @pytest.mark.commit
 @pytest.mark.parametrize("menu, name, is_on", [
-    ("Alt+t", "draw.tiled", lambda d: d.session.tiled),
+    ("Alt+t", "draw.tiled", lambda d: d.app.editor.tiled),
     ("Alt+v", "draw.crosshairs", lambda d: d.session.crosshairs),
     ("Alt+v", "file.fullscreen", lambda d: d.app.platform.fullscreen)])
 def test_enter_switches_every_on_off_entry_and_leaves_the_menu_open(menu, name, is_on):
@@ -924,7 +1140,7 @@ def test_2_6_tiled_brings_a_stroke_off_one_edge_round_to_the_other_and_never_gro
     d = Driver()
     pic = square_sketch(d)
     d.key("Alt+t", "e", "Alt")
-    assert d.session.tiled
+    assert d.app.editor.tiled
     d.session.style = Style(ink=BLUE)
     d.drag((107, 52), (112, 52))                               # off the right edge
     after = slide(d).objects[-1]
@@ -946,11 +1162,47 @@ def test_2_6_the_tile_shows_round_itself_only_while_drawn_in():
     d = Driver()
     square_sketch(d)
     plain = d.frame()
-    d.session.tiled = True
+    d.key("Alt+t", "e", "Alt")
     tiled = d.frame()
     assert tiled != plain
     d.key("s")                                                  # another tool: not drawn in any more
     assert d.frame() != tiled
+
+
+def test_tiled_is_for_one_picture_and_ends_when_the_drawing_in_it_ends():
+    d = Driver()
+    ed = d.app.editor
+    assert not menus.fits(ed, "draw.tiled")                     # nothing to tile: gray
+    square_sketch(d)
+    d.key("Alt+t", "e", "Alt")
+    assert ed.tiled
+    d.key("f").key("q").key("p").key("Ctrl+s").key("Esc")       # the drawing tools, and a Save as box canceled
+    assert ed.tiled and ed.sketching is not None
+    d.key("Esc")
+    assert ed.sketching is None and not ed.tiled
+    d.key("Enter")                                              # drawn in again: Tiled starts off
+    assert ed.sketching is not None and not ed.tiled
+    d.key("Esc")
+    ACTIONS["draw.tiled"].run(ed)                                         # on a bitmap that is only selected: it is drawn in
+    d.move(10, 10)
+    assert ed.tiled and d.session.tool == "pencil"
+    d.drag((200, 120), (210, 125))                              # a stroke elsewhere grows no tile
+    first = d.session.selected()[0]
+    assert first.box() == (100, 50, 10, 10)
+
+
+def test_tiled_waits_while_the_50_percent_view_interrupts_the_drawing():
+    d = Driver()
+    ed = d.app.editor
+    square_sketch(d)
+    d.key("Alt+t", "e", "Alt")
+    ed.halfview.enter()
+    d.frame()
+    d.key("Right")                                              # the sketch is moved with the Select tool
+    assert ed.sketching is None
+    ed.halfview.leave()
+    d.move(20, 20)
+    assert ed.sketching is not None and ed.tiled
 
 
 # -- A typed hex code in the color chooser -------------------------------------------------------------

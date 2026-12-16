@@ -10,7 +10,7 @@ pytestmark = pytest.mark.commit
 
 tk_backend = pytest.importorskip("pixeldeck.platform.tk_backend")
 
-from pixeldeck.pixels.events import Leave, MouseDown, MouseMove  # noqa: E402
+from pixeldeck.pixels.events import Leave, MouseDown, MouseMove, MouseUp  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -348,6 +348,41 @@ def test_the_pointer_moves_freely_and_over_the_bars_the_arrow_shows_in_its_place
     platform.on_motion(_MouseEvent(5, 100))
     platform.on_leave(None)                           # out of the window
     assert sent[-1] == Leave() and platform.arrow_at is None
+
+
+def test_the_click_that_gives_the_window_the_focus_does_nothing_else(platform, monkeypatch):
+    sent, clock = [], [1000]
+    monkeypatch.setattr(platform, "send", sent.append)
+    monkeypatch.setattr(platform, "now", lambda: clock[0])
+    monkeypatch.setattr(platform, "clicks", tk_backend.FocusClicks())
+    platform.resize((700, 400))
+
+    def click(num=1):
+        """A press, a drag and the release: the buttons that the program is told of."""
+        del sent[:]
+        platform.on_button(_MouseEvent(100, 100, kind="ButtonPress", num=num))
+        platform.on_motion(_MouseEvent(120, 100, state=0x100))
+        platform.on_release(_MouseEvent(120, 100, kind="ButtonRelease", num=num))
+        assert sum(isinstance(ev, MouseMove) for ev in sent) >= 1             # the pointer follows the mouse
+        return [type(ev) for ev in sent if isinstance(ev, (MouseDown, MouseUp))]
+
+    both = [MouseDown, MouseUp]
+    assert click() == both                            # a window that just opened
+    for num in (1, 3):
+        platform.on_focus_out(None)                   # the press is reported before the focus
+        assert click(num) == []
+        platform.on_focus_in(None)
+        assert click(num) == both                     # the next click works, however soon
+        platform.on_focus_out(None)                   # the focus is reported before the press
+        platform.on_focus_in(None)
+        clock[0] += 20
+        assert click(num) == [] and click(num) == both
+    platform.on_focus_out(None)                       # Alt+Tab back, and then a click
+    platform.on_focus_in(None)
+    clock[0] += tk_backend.FOCUS_CLICK_MS + 1
+    assert click() == both
+    platform.on_focus_out(None)                       # a system that never reports the new focus
+    assert click() == [] and click() == both
 
 
 def test_the_arrow_over_the_bars_is_the_apps_pointer_in_the_bars_color(platform, monkeypatch):

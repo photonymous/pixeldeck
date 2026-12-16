@@ -37,13 +37,15 @@ def previewing(session, deck_for: Callable, after: Optional[Callable] = None) ->
     """(apply, done, cancel) for a picker whose choice changes the deck.
     `deck_for(*chosen)` is the deck with the choice made; `after(*chosen)`
     runs on Enter, before the deck is kept (to remember the choice as the
-    style for new objects, say)."""
+    style for new objects, say). Undo of that step restores the style that
+    new objects had before it (`Session.note_next_style`)."""
     def apply(*chosen):
         session.set_preview(deck_for(*chosen))
 
     def done(*chosen):
         deck = deck_for(*chosen)
         if after is not None:
+            session.note_next_style()
             after(*chosen)
         session.commit(deck)
 

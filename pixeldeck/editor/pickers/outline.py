@@ -97,7 +97,7 @@ class OutlineBox(RowsBox):
             def apply_both(outline, fill, touched):
                 self.set(**{k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1)) if n in touched})
 
-            self.ed.app.stack.push(ColorPicker(self.ed, shape_colors(self.kind, ink, self.values["fill"], 0,
+            self.ed.app.stack.push(ColorPicker(self.ed, shape_colors(self.kind, ink, self.values["fill"],
                                                                      apply_both, cancel=cancel), self.over()))
             return
         color_over(self, self.color_title, ink, lambda col: self.set(ink=col), cancel)

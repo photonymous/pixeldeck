@@ -100,8 +100,6 @@ class PartDrag(Drag):
         self.move(ed, x, y)
         s = ed.session
         if self.moved and s.preview is not None:
-            if self.part.kind == "resize":
-                ed.objects.remember_style(s.preview.slides[s.slide_no].find(self.grabbed.id))
             s.finish_preview(s.selection)
         else:
             s.cancel_preview()

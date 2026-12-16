@@ -11,6 +11,7 @@ from __future__ import annotations
 import functools
 import math
 import random
+from dataclasses import replace
 from typing import Callable, Dict
 
 from pixeldeck.doc.deck import Deck, Slide
@@ -275,6 +276,15 @@ def _():
     d.session.bg_ink = SKY + (255,)
     d.move(150, 60).key("Alt+o", "i", "l", "p")
     return d.move(x, y).at(GIF_TIME)
+
+
+@golden("pick_draw_outline")
+def _():
+    # The Draw outline box of a GIF whose art touches its edges: the white
+    # outline is previewed outside them (Object > Image > Draw outline...).
+    d = Driver().open_sample(6, modified=True).click_on("slime2")
+    d.session.deck = replace(d.session.deck, recent=((255, 255, 255),))
+    return d.move(150, 60).key("Alt+o", "i", "o", "Right").move_in_box(112, 28).at(GIF_TIME)
 
 
 @golden("pick_playback")
@@ -714,7 +724,7 @@ def _():
     # color, hex 000000 00, the rectangle and the strips grayed out where
     # they were.
     d = Driver().open_sample(4).click_on("rect").move(162, 66)
-    d.key("c")
+    d.key("c", "i")
     d.app.frame()
     d.key("Tab", "Tab", "Tab", "Right", "Right", "Right", "Right", "Space")
     return d.move(60, 170)
@@ -1721,7 +1731,7 @@ def _():
 def _():
     # The chooser kept open, the keys the slide's, and the Select tool has
     # selected the rectangle: the chooser follows the selection and shows
-    # the rectangle's outline and interior, the interior selected.
+    # the rectangle's outline and interior, the outline selected.
     d = colors_kept_open().key("s").click(144, 58)
     return d.move(60, 170)
 

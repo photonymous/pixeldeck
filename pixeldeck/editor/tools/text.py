@@ -280,7 +280,6 @@ class Typing(TextEdit, Editing):
         s = self.ed.session
         s.end_working()
         if obj is not None and obj.text:
-            self.ed.objects.remember_style(obj)
             if s.slide.find(obj.id) is not None:
                 s.select({obj.id})
 

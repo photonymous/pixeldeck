@@ -13,7 +13,7 @@ from typing import Callable
 from ..doc import pdeck, starts
 from ..doc.objects import Bitmap
 from ..doc.objects.base import ARROWS, DASHES, DITHER, FILL, GIF, INK, TEXT, TEXT_INK, WIDTH
-from ..doc.style import NO_COLOR, visible
+from ..doc.style import NO_COLOR
 from ..edit import clipboard, ops, rotation
 from ..pixels.geom import clip
 from ..pixels.patterns import SOLID_BLACK, SOLID_WHITE, Ramp
@@ -27,6 +27,7 @@ from .pickers.dither import DitherPicker
 from .pickers.gradient import GradientPicker
 from .pickers.outline import OutlineBox
 from .pickers.playback import PlaybackBox
+from .pickers.drawoutline import DrawOutlineBox
 from .pickers.recolor import ReplaceColorBox
 from .pickers.text import TextBox
 
@@ -369,8 +370,8 @@ class ObjectOps:
         return self.session.style
 
     def remember_style(self, obj) -> None:
-        """A new object takes the style of the last object drawn or styled,
-        except for its two colors: those are the drawing colors, which
+        """A new object takes the style of the last object styled, except
+        for its two colors: those are the drawing colors, which
         change only when the user chooses a color (`Session.bg_ink`)."""
         if obj is None:
             return
@@ -467,9 +468,8 @@ class ObjectOps:
             def values(outline, fill, touched):
                 return {k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1)) if n in touched}
 
-            return shape_colors(kind, ink, fill, self.shape_which(fill),
-                                *self.restyling_with(ops.restyle_colors, values), of=of + (kind,),
-                                remember=self.remember_shape)
+            return shape_colors(kind, ink, fill,
+                                *self.restyling_with(ops.restyle_colors, values), of=of + (kind,))
         texts = any(TEXT_INK in o.props() for o in objs)
         if texts or any(WIDTH in o.props() for o in objs):
             title = "LINE COLOR" if ink_names(ed) == {"Line"} and not texts else "OUTLINE COLOR"
@@ -485,8 +485,8 @@ class ObjectOps:
                 s.style = s.style.with_(**{k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1))
                                           if n in touched}, **plain)
 
-            return shape_colors(kind, s.style.ink, s.style.fill, self.shape_which(s.style.fill), done=keep,
-                                session=True, of=("next", kind), remember=self.remember_shape)
+            return shape_colors(kind, s.style.ink, s.style.fill, done=keep,
+                                session=True, of=("next", kind))
         if WIDTH in nxt or TEXT_INK in nxt:
             def keep_ink(col):
                 s.style = s.style.with_(ink=col)
@@ -494,21 +494,6 @@ class ObjectOps:
             return one_color(ink_title(ed, TEXT_INK if TEXT_INK in nxt else WIDTH), s.style.ink, done=keep_ink,
                              session=True, of=("next", s.tool))
         return drawing_colors(s)
-
-    def shape_which(self, fill) -> int:
-        """The color that a chooser of a shape's colors selects first: the
-        one the user selected last in a chooser of two colors (`color_last`);
-        before the user has selected one, the interior of a filled shape and
-        the outline of a hollow shape."""
-        last = self.session.color_last
-        if last is not None:
-            return last
-        return 1 if visible(fill) else 0
-
-    def remember_shape(self, which: int) -> None:
-        """The user selected the outline (0) or the interior (1) in a chooser
-        of a shape's colors: the next chooser of two colors selects it first."""
-        self.session.color_last = which
 
     def shown_color(self, props: set, name: str):
         """The color that a box shows for the selected objects (or group
@@ -536,7 +521,6 @@ class ObjectOps:
             return
         if interior:
             target.which = 1
-            target.remember(1)
         self.app.stack.push(ColorPicker(self.ed, target, self.app.picker_at(), self.color_target))
 
     def kept_chooser(self):
@@ -602,6 +586,7 @@ class ObjectOps:
             obj = self.ed.typing.obj
             if obj is not None:
                 new = ops.scaled_text(obj, dx, dy)
+                s.note_next_style()
                 self.ed.typing.set_obj(new)
                 s.sx, s.sy = new.sx, new.sy
             return
@@ -610,6 +595,7 @@ class ObjectOps:
             return
         slide, last = ops.text_scale(s.current, s.selection, dx, dy)
         if last is not None:
+            s.note_next_style()
             s.sx, s.sy = last.sx, last.sy
             s.commit_slide(slide)
 
@@ -647,20 +633,27 @@ class ObjectOps:
     def pick_recolor(self) -> None:
         """Object > Image > Replace color...: every pixel of one color made
         another, in the selected bitmaps and in every frame of the selected
-        GIFs, as one step. It starts from the two drawing colors: the left
-        button's (which Ctrl+click with the Pencil takes from the picture)
-        becomes the right button's."""
+        GIFs. Each change that is applied is one step. The box starts from
+        the two drawing colors: the left button's (which Ctrl+click with the
+        Pencil takes from the picture) becomes the right button's."""
         s = self.session
         fg = tuple(s.style.ink) if s.style.ink is not None else tuple(T.INK)
-        counted = {}
 
-        def count(old, new):                   # how many pixels have the color `old`
-            if old not in counted:
-                counted[old] = ops.recolor(s.current, s.selection, old, old)[1]
-            return counted[old]
+        def count(old):                        # how many pixels have the color `old`
+            return ops.recolor(s.current, s.selection, old, old)[1]
 
         box = ReplaceColorBox(self.ed, fg, tuple(s.bg_ink), self.app.picker_at(), count, *previewing(
             s, lambda old, new: s.base.with_slide(s.slide_no, ops.recolor(s.current, s.selection, old, new)[0])))
+        self.app.stack.push(box)
+        box.changed()                          # shown on the slide from the start, if Preview is checked
+
+    def pick_draw_outline(self) -> None:
+        """Object > Image > Draw outline...: an outline around the art of the
+        selected bitmaps, and of the selected GIFs in every frame, as one
+        step."""
+        s = self.session
+        box = DrawOutlineBox(self.ed, self.app.picker_at(), *previewing(
+            s, lambda color: s.base.with_slide(s.slide_no, ops.draw_outline(s.current, s.selection, color))))
         self.app.stack.push(box)
         box.changed()                          # shown on the slide from the start, if Preview is checked
 

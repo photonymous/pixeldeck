@@ -19,7 +19,7 @@ for _tool in TOOLS:
 # one chooses the tool, and keeps the region already chosen. Like the tool,
 # they need a bitmap, a GIF or a photo selected. A shape has its check mark
 # only while Select pixels is the tool in hand: with another tool it is only
-# remembered (Enter on a picture goes back in with it), not in use.
+# remembered, not in use.
 for _shape in SHAPES:
     action(f"pixels.{_shape.name}", _shape.label, _shape.key, applies=lambda ed: ed.tool_fits("marquee"),
            checked=lambda ed, sh=_shape.name: ed.session.tool == "marquee" and ed.session.pixel_shape == sh,
@@ -58,9 +58,10 @@ action("draw.swap", "S&wap colors", "X", applies=lambda ed: ed.tool.paints,
 
 
 # The drawing aids. Tiled, an option of the Pencil and the Floodfill tool, is
-# kept until quit; Mirror belongs to the selected bitmap or GIF, each its own,
-# and is for every tool that draws in it (Select pixels too). Switched on for
-# a bitmap or GIF that is only selected, it is drawn in at once, as Enter does.
+# on until the drawing in its picture ends; Mirror belongs to the selected
+# bitmap or GIF, each its own, and is for every tool that draws in it (Select
+# pixels too). When either is switched on for a bitmap or GIF that is only
+# selected, the picture is drawn in at once, as Enter does.
 def _mirrorable(ed) -> bool:
     return ed.mirror_target() is not None
 
@@ -85,8 +86,8 @@ def _center_folds(ed) -> None:
 
 
 action("mirror.center", "&Center", "M+C", applies=_folds_moved, run=_center_folds, while_sketching=True, half_view=False)
-action("draw.tiled", "Til&ed", checked=lambda ed: ed.session.tiled, toggle=True,
-       run=lambda ed: ed.toggle_aid("tiled"), while_sketching=True, half_view=False)
+action("draw.tiled", "Til&ed", applies=_mirrorable, checked=lambda ed: ed.tiled, toggle=True,
+       run=lambda ed: ed.toggle_tiled(), while_sketching=True, half_view=False)
 action("draw.crosshairs", "&Crosshairs", "F6", checked=lambda ed: ed.session.crosshairs, toggle=True,
        run=lambda ed: ed.toggle_aid("crosshairs"), while_sketching=True)
 

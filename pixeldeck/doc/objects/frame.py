@@ -171,6 +171,13 @@ class GifFrame(Bitmap):
         g, n = self.whole_gif().recolored(old, new)
         return (GifFrame.of(g, self.frame, self.playing) if n else self), n
 
+    def outlined(self, color):
+        """Every frame of the GIF outlined (Draw outline), this one with its
+        strokes; this frame of it in its place."""
+        gif = self.whole_gif()
+        new = gif.outlined(color)
+        return self if new is gif else GifFrame.of(new, self.frame, self.playing)
+
     def upright(self) -> "GifFrame":
         return self
 

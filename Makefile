@@ -8,9 +8,11 @@
 # current user from dist/release/, the same way a downloaded release is
 # installed. Run it again to update.
 #
-# Both targets work on Linux and on Windows. Windows needs GNU Make (for
+# `make run` starts Pixel Deck from this folder, without installing it.
+#
+# The targets work on Linux and on Windows. Windows needs GNU Make (for
 # example, `winget install ezwinports.make`), Git, and Python with the `py`
-# launcher. To use a different Python for the build, set PYTHON, as in
+# launcher. To use a different Python, set PYTHON, as in
 # `make release PYTHON=python3.12`.
 
 # PowerShell is called by its full path, as the installers call Windows'
@@ -24,9 +26,12 @@ PYTHON ?= python3
 INSTALL = sh dist/release/install.sh
 endif
 
-.PHONY: release install
+.PHONY: release install run
 release:
 	$(PYTHON) devtools/release.py
 
 install: release
 	$(INSTALL)
+
+run:
+	$(PYTHON) -m pixeldeck

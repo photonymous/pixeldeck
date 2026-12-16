@@ -22,10 +22,12 @@ from functools import lru_cache
 from typing import List, Optional, Tuple
 
 from ...pixels.distort import IDENTITY, box_of, convex, corner_points, distorted, from_square
+from ...pixels.outline import outlined
 from ...pixels.rotate import cos_sin, mirrored, placed_box, quarter_box, quarter_rotated, rotate_point, rotated_box
 from ...pixels.resample import LINEAR, MODES, NEAREST
 from ...pixels.surface import H, W, Image, Raster
 from ...pixels.transform import transformed, transformed_about
+from .mirroring import shifted
 
 
 def half_up(v: float) -> int:
@@ -594,6 +596,28 @@ class PlacedImage(RotatesAboutMiddle):
     def with_cut(self, cut: Tuple[int, int, int, int], x: int, y: int, w: int, h: int, pin):
         """The picture with its own pixels cut to `cut` (left, top, right,
         bottom), placed at (x, y, w, h, pin) (`cut_place`)."""
+        raise NotImplementedError
+
+    def outlined(self, color):
+        """Object > Image > Draw outline: the picture with an outline of
+        `color` around its art, in every frame (`pixels.outline`). The
+        picture grows where the outline lies outside it, and every pixel it
+        had stays where it is on the slide. Itself if nothing is drawn."""
+        if not color[3]:
+            return self
+        blocks, (w, h) = self.pixel_blocks(), self.source_size()
+        new, (left, top, right, bottom) = outlined(w, h, blocks, color)
+        if new == tuple(blocks):
+            return self
+        x, y = upright_at(self)
+        at, size = (x - left, y - top), (w + left + right, h + top + bottom)
+        place = (self.x, self.y, self.w, self.h, self.pin) if size == (w, h) else regrown(self, at, size)
+        return self.with_blocks(new, size, place, quad=regrown_quad(self, at, size),
+                                mirror=shifted(self.mirror, left, top))
+
+    def with_blocks(self, blocks: Tuple[bytes, ...], size: Tuple[int, int], place, **kw):
+        """The picture with the pixels `blocks` (`pixel_blocks`), each of
+        `size`, placed at `place` (x, y, w, h, pin), and with the fields `kw`."""
         raise NotImplementedError
 
     def own_scale(self):

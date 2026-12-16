@@ -87,8 +87,8 @@ SUBMENUS = {
     "fill": ["obj.fill", "obj.dither", "obj.gradient"],
     # Add frame is the image's own: it is how a bitmap becomes a GIF. The
     # rest of the frame actions, Edit frames (`Enter`) first, are in Frames.
-    "image": ["obj.photo_colors", "obj.to_bitmap", "obj.interpolation", "obj.recolor", "obj.crop", SEP,
-              "frame.add", "obj.frames", "obj.gif", "file.export_gif"],
+    "image": ["obj.photo_colors", "obj.to_bitmap", "obj.interpolation", "obj.recolor", "obj.draw_outline",
+              "obj.crop", SEP, "frame.add", "obj.frames", "obj.gif", "file.export_gif"],
     "export": ["file.export", "export.gif", "file.export_pdf", "file.export_html", "file.export_image"],
     "background": ["bg.color", "bg.dither", "bg.gradient", "bg.image", SEP, "bg.apply_all"],
     "transition": [transition_action(t.name) for t in TRANSITIONS] + [SEP, "trans.apply_all"],

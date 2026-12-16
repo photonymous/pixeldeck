@@ -600,17 +600,17 @@ def test_the_steps_that_only_changed_what_is_chosen_end_with_the_drawing_whateve
     assert not d.session.slide.objects                            # the step before it: the picture itself
 
 
-# -- the levels: Esc steps out one at a time, Enter goes back in with the tool that drew last ------
+# -- the levels: Esc steps out one at a time, Enter goes back in with the Pencil ---------------
 @pytest.mark.parametrize("how", ["bitmap", "frame"])
-def test_esc_steps_out_a_level_at_a_time_and_enter_goes_back_in_with_the_same_tool(how):
+def test_esc_steps_out_a_level_at_a_time_and_enter_goes_back_in_with_the_pencil(how):
     d = in_hand(how).key("b").click(41, 41)                       # pixels chosen, with the Brush
     ed = d.app.editor
     d.key("Esc")
     assert region(d) is None and ed.sketching is not None and d.session.pixel_shape == "brush"
     d.key("Esc")                                                  # out to the object: still selected
     assert ed.sketching is None and d.session.tool == "select" and len(d.session.selection) == 1
-    d.key("Enter")                                                # back in: the Brush again
-    assert ed.sketching is not None and (d.session.tool, d.session.pixel_shape) == ("marquee", "brush")
+    d.key("Enter")                                                # back in, with the Pencil
+    assert ed.sketching is not None and d.session.tool == "pencil"
     d.key("Esc", "Esc")
     assert not d.session.selection
 
@@ -623,7 +623,7 @@ def test_a_gif_steps_out_and_back_in_as_a_bitmap_does():
     d.key("f", "Esc")                                             # Floodfill, then out to the GIF
     assert ed.gif_editing is None and d.session.tool == "select" and len(d.session.selection) == 1
     d.key("Enter")
-    assert ed.gif_editing is not None and d.session.tool == "fill"
+    assert ed.gif_editing is not None and d.session.tool == "pencil"
 
 
 def test_esc_in_the_middle_of_a_drag_with_select_pixels_stops_only_the_drag():
@@ -950,7 +950,7 @@ def test_a_shape_has_its_check_mark_only_while_select_pixels_is_the_tool():
     d.key("p")                                                    # the Pencil: the Brush is only remembered
     assert checked(d) == [] and d.session.pixel_shape == "brush"
     assert [i.name for i in menus.bar_menu_items(d.app.editor, "Tools") if i is not None and i.check] == ["tool.pencil"]
-    d.key("Esc", "Enter")                                         # out, and back in with the tool that drew last
+    d.key("Esc", "Enter")                                         # out, and back in with the Pencil
     assert d.session.tool == "pencil" and checked(d) == []
     d.key("b")
     assert checked(d) == ["pixels.brush"]

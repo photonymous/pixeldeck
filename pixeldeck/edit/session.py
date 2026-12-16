@@ -109,38 +109,53 @@ class Session:
         self.history = History()
         self.stepped_slide: Optional[int] = None   # the slide that the last undo or redo affected
         self.clipboard: Tuple[Obj, ...] = ()
-        self.style = Style()                 # the style of the last object drawn or styled: the next
-                                             # object's, whose ink and fill are the drawing colors (`bg_ink`)
-        self.font = "calculator"           # what a new text is typed in: the interface font
-        self.sx = self.sy = 1
-        self.smooth = False                  # and Soft or Hard (doc/objects/text.py)
-        self.line_gap = 0                    # and the space between its lines, in slide pixels
         self.tool = "select"
         self.tip = 0                         # pencil tip size, an index into tools/base.py's TIP_SIZES
         self.pixel_shape = "marquee"         # how Select pixels chooses: marquee, lasso, brush, contiguous,
                                              # anywhere
         self.brush_tip = 0                   # Select pixels' Brush tip size, the same way: its own, not the pencil's
-        self.tiled = False                   # the bitmap drawn in is a tile (Tools > Tiled)
         self.crosshairs = False              # lines across the screen through the pointer (View > Crosshairs)
-        self.color_last: Optional[int] = None    # the color the user selected last in the color chooser:
-                                                 # 0, the foreground or outline; 1, the background or
-                                                 # interior; None until the user selects one
         self.unused_colors: List[tuple] = []     # colors chosen, not yet used (red, green, blue), last first
         if deck is None:
             self.start_new(paper, ink)
         else:
-            self.load(deck, path)
+            self.load(deck, path, ink)
 
     def start_new(self, paper: Optional[Color] = None, ink: Optional[Color] = None) -> None:
         """An untitled deck with one empty slide of `paper` (black if not
-        given). A drawing color the same as the paper could not be seen on
-        it, so it becomes `ink`; any other drawing color was chosen, and is
-        kept. The deck is untouched: `touched` is the caller's to set."""
-        self.load(new_deck(paper), None)
-        if ink is not None and self.style.ink == self.current.background.colors()[0]:
-            self.style = self.style.with_(ink=ink)
+        given). The deck is untouched: `touched` is the caller's to set."""
+        self.load(new_deck(paper), None, ink)
 
-    def load(self, deck: Deck, path: Optional[str]) -> None:
+    def start_next_style(self, ink: Optional[Color] = None) -> None:
+        """The next object has the default style, with `ink` (the style's
+        own if not given) as the drawing color."""
+        self.style = Style() if ink is None else Style(ink=ink)   # its ink and fill are the drawing colors (`bg_ink`)
+        self.font = "calculator"             # what a new text is typed in: the interface font
+        self.sx = self.sy = 1
+        self.smooth = False                  # and Soft or Hard (doc/objects/text.py)
+        self.line_gap = 0                    # and the space between its lines, in slide pixels
+        self._noted: Optional[tuple] = None  # the next object's style before the change under way (`note_next_style`)
+
+    def next_style(self) -> tuple:
+        """Everything that the next object takes: the style, and a text
+        object's font, scale, Soft or Hard and line spacing."""
+        return (self.style, self.font, self.sx, self.sy, self.smooth, self.line_gap)
+
+    def set_next_style(self, values: tuple) -> None:
+        self.style, self.font, self.sx, self.sy, self.smooth, self.line_gap = values
+
+    def note_next_style(self) -> None:
+        """Styling a selected object is about to change the next object's
+        style too. The step that keeps the change to the deck then holds
+        both styles, so undo and redo restore the next object's style with
+        the deck."""
+        if self._noted is None:
+            self._noted = self.next_style()
+
+    def load(self, deck: Deck, path: Optional[str], ink: Optional[Color] = None) -> None:
+        """Open `deck`. Nothing of the style used in the deck before carries
+        over (`start_next_style`)."""
+        self.start_next_style(ink)
         deck = within_reach(deck)            # nothing is further off its slide than can be reached
         deck = tidied_deck(deck)             # click numbers 1, 2, 3 on each slide (doc/starts.py)
         self.deck = deck
@@ -320,6 +335,7 @@ class Session:
         slide affects that slide (`changed_slide`). After an undo or a redo,
         `stepped_slide` gives that slide's number."""
         self.preview = None
+        noted, self._noted = self._noted, None
         w = self._working
         obj = None
         if w is not None:
@@ -346,7 +362,8 @@ class Session:
         if not join:
             if affected is None:
                 affected = changed_slide(self.deck, deck)
-            self.history.push(self._state()._replace(affected=affected))
+            styles = (noted, self.next_style()) if noted is not None and noted != self.next_style() else None
+            self.history.push(self._state()._replace(affected=affected, next_styles=styles))
         if self.unused_colors:
             deck = self._use_colors(deck)
         self.deck = deck
@@ -471,12 +488,21 @@ class Session:
         is dropped."""
         got = self.history.undo(self._state())
         self.stepped_slide = got.affected[0] if got is not None and got.affected is not None else None
+        self._step_next_style(got, 1, 0)
         return self._restore(got)
 
     def redo(self) -> str:
         got = self.history.redo(self._state())
         self.stepped_slide = got.affected[1] if got is not None and got.affected is not None else None
+        self._step_next_style(got, 0, 1)
         return self._restore(got)
+
+    def _step_next_style(self, got: Optional[Entry], here: int, there: int) -> None:
+        """Undo or redo of a step that also changed the next object's style
+        changes that style back, unless the user has chosen another style
+        since."""
+        if got is not None and got.next_styles is not None and self.next_style() == got.next_styles[here]:
+            self.set_next_style(got.next_styles[there])
 
     def _restore(self, got: Optional[Entry]) -> str:
         if got is None:

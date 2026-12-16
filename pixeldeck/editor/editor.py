@@ -77,7 +77,7 @@ class Editor(Layer):
         self.before_outlines = None      # the screen before the outlines were drawn on it (`draw_slide`)
         self.asking_to_convert = False   # a photo is to be drawn in: asked whether to make it a bitmap
         self.converted = None            # the id of the photo last made a bitmap that way
-        self.drawing_tool = "pencil"     # the tool that last drew in a picture: Enter goes back in with it
+        self.tiled_id = None             # the picture drawn in as a tile (Tools > Tiled), until the drawing ends
         self.barkeys = BarKeys(self)     # the menu bar's keys and clicks (editor/barkeys.py)
         self.files = FileOps(self)
         self.slides = SlideOps(self)
@@ -252,7 +252,16 @@ class Editor(Layer):
         return not self.moves_objects(ev)
 
     def sync_sketching(self) -> None:
-        """After every event: with a tool that draws in bitmaps (the pencil,
+        """After every event: what is drawn in follows the tool and the
+        selection (`follow_selection`), and Tiled ends with the drawing in
+        its picture. While the 50% view is to come back to a drawing
+        (`HalfView.resume`), Tiled waits for it."""
+        self.follow_selection()
+        if not self.tiled and not self.tool.busy and self.app.mode == "editor" and self.halfview.resume is None:
+            self.tiled_id = None
+
+    def follow_selection(self) -> None:
+        """With a tool that draws in bitmaps (the pencil,
         the fill) and one bitmap selected, that bitmap is shown pixel for
         pixel and upright for drawing in; otherwise it is shown as it is kept.
         The Marquee works in a GIF's frame without ending its editing."""
@@ -312,7 +321,7 @@ class Editor(Layer):
     # alone. Enter (or a double-click, or the Enter mark) goes one level
     # in; Esc one level out: what is chosen goes, then the drawing ends and
     # the picture is left selected with the Select tool, then it is
-    # deselected. Going in again draws with the tool that drew last.
+    # deselected. Going in again draws with the Pencil.
     def step_in(self, obj=None, at=None, ev=None, double: bool = False) -> bool:
         """One level into `obj` (by default the one selected, if it can be:
         `enter_target`), by Enter, the Enter mark, a double-click or the
@@ -320,10 +329,9 @@ class Editor(Layer):
         where it was clicked (`Typing.clicked_in`: `ev` the press, `double`
         a double-click), unless it is rotated (it is shown upright while
         typed in); a GIF's frames are edited; a photo's colors are asked
-        for; a bitmap is drawn in with the tool that last drew in a
-        picture, the Pencil at first, Select pixels with its shape, the
-        Brush with its tip; a polygon's points and sides are grabbed, with
-        the Polygon tool (tools/polygon.py). False if it is none of these."""
+        for; a bitmap is drawn in with the Pencil; a polygon's points and
+        sides are grabbed, with the Polygon tool (tools/polygon.py). False
+        if it is none of these."""
         obj = obj if obj is not None else self.enter_target()
         props = obj.props() if obj is not None else frozenset()
         if obj is not None and obj.EDITS_POINTS:     # a polygon: its points and sides, with the Polygon tool
@@ -348,7 +356,7 @@ class Editor(Layer):
         elif PHOTO in props:
             self.files.photo_colors()
         else:
-            self.set_tool(self.drawing_tool)
+            self.set_tool("pencil")
         return True
 
     def step_out(self) -> None:
@@ -368,9 +376,9 @@ class Editor(Layer):
     def edit_frames(self) -> None:
         """Edit frames (a bitmap: as a GIF of one frame): the selected GIF stops on the
         frame showing and is edited in place, shown pixel for pixel and
-        upright. The tool that last drew in a picture (the Pencil at first)
-        becomes the tool if the current one cannot draw in bitmaps, and the
-        tool there was comes back when it ends, but for Esc (`step_out`)."""
+        upright. The Pencil becomes the tool if the current one cannot draw
+        in bitmaps, and the tool there was comes back when it ends, but for
+        Esc (`step_out`)."""
         s = self.session
         objs = s.selected()
         if self.gif_editing is not None or len(objs) != 1 or FRAMES not in objs[0].props():
@@ -382,7 +390,7 @@ class Editor(Layer):
         if not self.tool.draws_in_bitmaps:
             if self.tool.busy or s.tool == "marquee":
                 self.tool.cancel(self)
-            restore, s.tool = s.tool, self.drawing_tool
+            restore, s.tool = s.tool, "pencil"
         self.sketching = GifEditing(self, s.selected()[0], frame, restore)
 
     def work_in(self, obj) -> None:
@@ -788,7 +796,7 @@ class Editor(Layer):
         shown = s.slide if line is None else s.slide.replace_obj(line)
         slide = render_slide(shown, self.elapsed(), into=c, under=(e.id, onion) if onion else None)
         aided = self.aids_shown()
-        if aided is not None and s.tiled:
+        if aided is not None and self.tiled:
             marks.tiles_around(slide, aided)
         self.tool.slide_marks(self, slide)
         if e is not None:
@@ -897,8 +905,8 @@ class Editor(Layer):
 
     def enter_draws(self, ev: Key) -> bool:
         """Enter on one selected bitmap does what a double-click on it does:
-        it is drawn in, with the tool that last drew (`step_in`; shown 1:1
-        if it is stretched or rotated). It stays a bitmap: Edit frames, from
+        it is drawn in, with the Pencil (`step_in`; shown 1:1 if it is
+        stretched or rotated). It stays a bitmap: Edit frames, from
         a menu, or Add frame makes it a GIF."""
         if ev.key != "Enter" or ev.mods:
             return False
@@ -1105,8 +1113,6 @@ class Editor(Layer):
         if new is not old:
             old.left(self)
         self.session.tool = name
-        if new.draws_in_bitmaps:
-            self.drawing_tool = name               # Enter on a picture goes back in with it
         if self.tools[name].needs_bitmap and not self.bitmap_at_hand() and not self.session.selected_one(PHOTO):
             self.edit_frames()
 
@@ -1161,10 +1167,9 @@ class Editor(Layer):
         the Tools menu: each mirrored about its folds (Mirror, edit/folds.py),
         and every pixel off an edge brought round to the opposite edge
         (Tiled, unless not `wrap`)."""
-        s = self.session
         bx, by, bw, bh = obj.box()
         pts = folds.of(obj).images(points)
-        if s.tiled and wrap:
+        if self.tiled and wrap:
             pts = {(bx + (x - bx) % bw, by + (y - by) % bh) for x, y in pts}
         return pts
 
@@ -1177,7 +1182,7 @@ class Editor(Layer):
         obj = s.working
         if obj is None or PIXELS not in obj.props():
             return None
-        return obj if s.tiled or any(self.mirrors(obj)) else None
+        return obj if self.tiled or any(self.mirrors(obj)) else None
 
     def mirror_shown(self):
         """The bitmap Mirror's lines are shown for, and can be dragged in: the
@@ -1215,7 +1220,7 @@ class Editor(Layer):
         return folds.mirrors(obj)
 
     def mirror_target(self):
-        """The bitmap or GIF Tools > Mirror is for: the one selected (and
+        """The bitmap or GIF Tools > Mirror and Tools > Tiled are for: the one selected (and
         drawn in or edited); None if there is none."""
         obj = self.session.selected_one()
         return obj if obj is not None and (PIXELS in obj.props() or FRAMES in obj.props()) else None
@@ -1236,6 +1241,22 @@ class Editor(Layer):
         undo step, like any change to it."""
         s = self.session
         s.commit_slide(s.current.replace_obj(obj))
+
+    @property
+    def tiled(self) -> bool:
+        """Is the picture being drawn in treated as a tile (Tools > Tiled)?"""
+        return self.sketching is not None and self.sketching.id == self.tiled_id
+
+    def toggle_tiled(self) -> None:
+        """Tools > Tiled, for the selected bitmap or GIF only. Tiled stays on
+        until the drawing in that picture ends."""
+        obj = self.mirror_target()
+        if self.tiled or obj is None:
+            self.tiled_id = None
+            return
+        self.tiled_id = obj.id
+        if self.enter_target() is obj:
+            self.step_in()             # the tile shows while it is drawn in: so it is, as Enter does
 
     def toggle_aid(self, name: str) -> None:
         s = self.session

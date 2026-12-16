@@ -99,9 +99,8 @@ class KeepOpen:
     # -- the colors ----------------------------------------------------------------------------------
     def keep_open(self, on: bool) -> None:
         """The check box. Checked, the colors chosen so far take effect at
-        once. The setting is remembered until the program quits, as the
-        position of the chooser is."""
-        self.kept = self.ed.app.keeps_colors = on
+        once. Every chooser opens with it unchecked."""
+        self.kept = on
         self.keys = True
         if on:
             self.put()
@@ -117,12 +116,13 @@ class KeepOpen:
         """Kept open, the chooser shows what `C` would color now: another
         target when the selection, the tool or the slide changed, and the
         colors as they are when something else changed them (`Ctrl`+click,
-        `X`, undo). A custom slot is then no longer edited."""
+        `X`, undo). A custom slot is then no longer edited. The color that
+        the user selected stays selected."""
         target = self.find()
         same = target.of == self.target.of
         if same and [rgba(c) if c is not None else None for c in target.colors] == self.held:
             return
-        self.aim(target, self.which if same else None)
+        self.aim(target, self.which if same else self.selected)
 
     def note_used(self) -> None:
         """The colors chosen since the chooser last came to rest join the

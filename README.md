@@ -282,14 +282,15 @@ The installer checks for these and offers to install any that are missing.
 - Optional: Pillow and tkinter. If either one is missing, the tests that
   need it are skipped.
 
-**To build a release, or to install Pixel Deck from a copy of this
-repository:**
+**To build a release, or to install or run Pixel Deck from a copy of
+this repository:**
 
-Run one of these commands in the repository's folder. Both commands work
+Run one of these commands in the repository's folder. The commands work
 on Linux and on Windows.
 
     make release    # builds a release in dist/release/
     make install    # builds a release and installs Pixel Deck from it
+    make run        # starts Pixel Deck from this folder
 
 These commands need:
 

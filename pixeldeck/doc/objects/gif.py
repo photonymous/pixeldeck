@@ -177,6 +177,11 @@ class Gif(PlacedImage, Obj):
         return replace(self, x=x, y=y, w=w, h=h, pin=pin, asset=None, edited=edited,
                        mirror=shifted(self.mirror, -left, -top))
 
+    def with_blocks(self, blocks, size, place, **kw) -> "Gif":
+        x, y, w, h, pin = place
+        return replace(self, x=x, y=y, w=w, h=h, pin=pin, asset=None,
+                       edited=Frames(*size, tuple(blocks), tuple(self.times())), **kw)
+
     def with_frames(self, cels: Sequence[bytes], times: Sequence[int]) -> "Gif":
         """The same GIF, placed and playing as it is, with these frames (all
         of its own size). Itself if they are the frames it has."""

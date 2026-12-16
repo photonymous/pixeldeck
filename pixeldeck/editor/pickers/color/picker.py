@@ -66,14 +66,13 @@ class ColorPicker(KeepOpen, Picker):
         self.typed: Optional[str] = None     # the hex code being typed in the heading, if one is
         self.value: Optional[Tuple[int, str]] = None   # (channel, digits) while a value is typed
         self.editing: Optional[int] = None   # the custom slot that follows the color, if one does
+        self.selected: Optional[int] = None  # the color that the user selected, while the chooser is open
         self.start_keep()
         self.parts: Optional[Parts] = None
         self.aim(target)
         self._hsv = (0, 0, 255) if self.color == NO_COLOR else rgb_hsv(self.color)   # the chooser's own, so
         self._hsv_rgb = tuple(self.color[:3])   # that a step the 8 bits round away still moves the ring
         self.before_typing, self.unset_before_typing = self.color, self.unset
-        if self.keeps and ed.app.keeps_colors:   # checked the last time: it opens kept open, with the keys
-            self.keep_open(True)
 
     @classmethod
     def single(cls, ed, title: str, color, at, apply: Optional[Callable] = None, done: Optional[Callable] = None,
@@ -133,9 +132,9 @@ class ColorPicker(KeepOpen, Picker):
     def select(self, which: int) -> None:
         """The user selects color `which`: with `O` or `I`, a click on the
         sample or a square, the arrows on the squares, or the right button.
-        The target remembers it (`Target.remember`)."""
+        Kept open, the chooser selects it for other objects too (`follow`)."""
         self.choose(which)
-        self.target.remember(which)
+        self.selected = which
 
     def swap(self) -> None:
         """`X`: the two colors change places."""

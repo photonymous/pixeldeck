@@ -1091,7 +1091,7 @@ def test_the_pencil_pointer_shows_the_left_buttons_color_and_x_swaps_the_two():
     assert d.app.stack.top is not d.app.editor
 
 
-def test_the_right_button_selects_the_background_with_the_eyedropper_too_and_the_chooser_remembers_it():
+def test_the_right_button_selects_the_background_with_the_eyedropper_too_and_the_next_chooser_opens_on_the_foreground():
     from pixeldeck.editor.pickers.color import ColorPicker
     d = Driver().open_sample(0)
     d.key("Alt+t", "c")
@@ -1106,10 +1106,12 @@ def test_the_right_button_selects_the_background_with_the_eyedropper_too_and_the
     d.key("Down")                                              # the keys now change the background's brightness
     d.key("Enter")
     assert d.session.style.ink == (254, 255, 255, 255)
-    assert max(d.session.bg_ink[:3]) == 254 and d.session.color_last == 1
-    d.key("p").drag((40, 40), (90, 60))                        # the left button draws: the chooser keeps its own
+    assert max(d.session.bg_ink[:3]) == 254
+    d.key("p").drag((40, 40), (90, 60))
     d.key("c")
     p = d.opened()
+    assert p.which == 0                                        # every chooser opens on the foreground
+    p.select(1)
     sx, sy, _sw, _sh = strip_box(*p.box[:2], 0)
     d.click(sx + 2, sy)                                        # the left button sets the color selected: the background
     assert p.which == 1 and max(p.held[1][:3]) == 255 and p.held[0] == (254, 255, 255, 255)

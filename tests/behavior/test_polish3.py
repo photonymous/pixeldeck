@@ -679,7 +679,7 @@ def test_16_the_gap_is_kept_in_the_file_only_when_it_is_set():
 def test_6_with_tiled_on_a_stroke_wraps_and_the_gif_does_not_grow():
     d = slime_edited()
     d.key("Alt+t", "e")                                  # Tools > Tiled
-    assert d.session.tiled
+    assert d.app.editor.tiled
     bx, by, bw, bh = d.app.editor.view.box(d.app.editor.gif_editing.working.box())
     d.drag((bx - 6, by + 3), (bx + bw + 6, by + 3))
     assert d.session.deck.slides[6].find(d.ids("slime2")[0]).source_size() == (16, 16)

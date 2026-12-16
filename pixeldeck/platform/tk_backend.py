@@ -157,6 +157,50 @@ def window_icons(root) -> list:
 SETTLE_MS = 100            # the size is final once it has not changed for this long
 
 
+# A click that gives the window the keyboard focus does nothing else. The
+# system reports the press and the new focus in either order, so a press
+# this soon after the focus arrived is taken as the click that brought it.
+FOCUS_CLICK_MS = 100
+
+
+class FocusClicks:
+    """Tells the click that gives the window the keyboard focus from the
+    clicks meant for the program.
+
+    Only the first press after the focus was lost can be such a click, so
+    two presses in a row are never ignored. The program stays usable with
+    the mouse even if the system never reports the new focus."""
+
+    def __init__(self):
+        self.focused = True
+        self.since = 0                 # when the focus arrived last
+        self.first = False             # no button was pressed since the focus was lost
+        self.ignored = set()           # the buttons whose press was ignored and whose release is to come
+
+    def focus_out(self) -> None:
+        self.focused, self.first = False, True
+
+    def focus_in(self, now: int) -> None:
+        if not self.focused:
+            self.focused, self.since = True, now
+
+    def press(self, button: int, now: int) -> bool:
+        """Is this press meant for the program?"""
+        first, self.first = self.first, False
+        self.ignored.discard(button)
+        if first and (not self.focused or now - self.since <= FOCUS_CLICK_MS):
+            self.ignored.add(button)
+            return False
+        return True
+
+    def release(self, button: int) -> bool:
+        """Is this release meant for the program? It is when its press was."""
+        if button in self.ignored:
+            self.ignored.discard(button)
+            return False
+        return True
+
+
 def window_size(width: int, height: int) -> Tuple[int, int]:
     """The window's size while fullscreen is off, for a monitor of this
     size: the canvas at half the monitor's scale factor."""
@@ -224,6 +268,7 @@ class TkPlatform(DiskFiles, Platform):
         self.closing = False
         self.down: dict = {}        # keycode -> the name its press was sent with (`on_key`)
         self.key_up: dict = {}      # keycode -> (the pending release, its timestamp), until it settles
+        self.clicks = FocusClicks() # which click only gave the window the keyboard focus
         self.wheel = 0              # what the wheel has turned short of a whole notch (`on_wheel`)
         self.fine = False           # Windows' 1 ms timer held, while animating (`time_finely`)
         self.frame: Optional[int] = None    # the outermost window, once shown, with its taskbar pin set
@@ -386,6 +431,7 @@ class TkPlatform(DiskFiles, Platform):
         r.bind("<ButtonRelease>", self.on_release)
         r.bind("<MouseWheel>", self.on_wheel)
         r.bind("<Leave>", self.on_leave)
+        r.bind("<FocusIn>", self.on_focus_in)
         r.bind("<FocusOut>", self.on_focus_out)
         r.bind("<Configure>", self.on_configure)
         r.report_callback_exception = self.on_error
@@ -429,12 +475,16 @@ class TkPlatform(DiskFiles, Platform):
         except (tk.TclError, ValueError):    # closed before it showed, or no frame reported
             pass
 
+    def on_focus_in(self, e) -> None:
+        self.clicks.focus_in(self.now())
+
     def on_focus_out(self, e) -> None:
         """The releases of the keys held would go missing, Space's and
         Alt's among them: the preview ends, and the menu bar is hidden."""
         for code in list(self.key_up):
             self.root.after_cancel(self.key_up.pop(code)[0])
         self.down.clear()
+        self.clicks.focus_out()
         self.send(KeyUp("Space"))
         self.send(FocusLost())
 
@@ -590,10 +640,13 @@ class TkPlatform(DiskFiles, Platform):
         if e.num in (4, 5):
             self.send(Wheel(*self.canvas_xy(e), -1 if e.num == 4 else 1))
         elif e.num in (1, 3):
+            if not self.clicks.press(e.num, self.now()):
+                self.on_motion(e)                # the click only gives the window the focus: the pointer is there now
+                return
             self.send(MouseDown(*self.canvas_xy(e), e.num, mouse_mods(e.state)))
 
     def on_release(self, e) -> None:
-        if e.num in (1, 3):
+        if e.num in (1, 3) and self.clicks.release(e.num):
             self.send(MouseUp(*self.canvas_xy(e), e.num))
 
     def on_configure(self, e) -> None:

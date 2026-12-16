@@ -97,7 +97,7 @@ class FillTool(DragsFold, Tool):
         ed.work_in(target)
         base = s.selected()[0]
         clip = ed.drawing_clip()               # pixels chosen: the flood stays in them
-        new = base.flooded(x, y, color, wrap=s.tiled, within=clip)
+        new = base.flooded(x, y, color, wrap=ed.tiled, within=clip)
         if new is not base and any(ed.mirrors(base)):
             new = mirrored_flood(ed, base, new, color, clip)
         if new is not base:

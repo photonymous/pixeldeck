@@ -364,3 +364,14 @@ def recolor(slide: Slide, selection: Iterable[int], old, new) -> Tuple[Slide, in
                 slide = slide.replace_obj(new_o)
                 count += n
     return slide, count
+
+
+def draw_outline(slide: Slide, selection: Iterable[int], color) -> Slide:
+    """An outline of `color` around the art of the selected bitmaps, and of
+    the selected GIFs in every frame (pixels/outline.py)."""
+    for o in selected(slide, selection):
+        if FRAMES in o.props():
+            new_o = o.outlined(color)
+            if new_o is not o:
+                slide = slide.replace_obj(new_o)
+    return slide

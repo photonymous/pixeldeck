@@ -83,9 +83,9 @@ def test_the_heading_drags_the_box_and_it_opens_there_again_until_the_program_qu
 def test_dragging_the_heading_changes_nothing_in_the_box():
     d = Driver().open_sample(4)
     d.session.style = d.session.style.with_(ink=(255, 214, 64))
-    d.session.color_last = 1
     d.key("Alt+t", "c")
     p = d.opened()
+    p.select(1)
     assert p.which == 1                                 # the background is being changed
     before = list(p.held)
     x, y = p.box[:2]
@@ -440,17 +440,16 @@ def test_after_drawing_c_and_the_object_menu_restyle_the_new_object_and_the_next
 
 
 # -- 6. the shape chooser: selecting the outline or the interior ------------------------------------------
-def test_o_i_the_sample_and_the_right_button_select_the_outline_or_the_interior_which_the_next_chooser_selects():
+def test_o_i_the_sample_and_the_right_button_select_the_outline_or_the_interior_and_the_next_chooser_starts_afresh():
     from pixeldeck.editor.pickers.color import SAMPLE_X, SAMPLE_Y, swatch_spot
     from pixeldeck.editor.pickers.screen import PickFromScreen
     d = Driver().open_sample(4)
     rect = d.obj("rect")
     d.click_on("rect").key("c")
     p = d.opened()
-    assert p.which == 1 and p.title == "INTERIOR COLOR"        # filled: on the interior
-    d.key("o")
-    assert p.which == 0 and p.title == "OUTLINE COLOR" and p.color == rect.style.ink
+    assert p.which == 0 and p.title == "OUTLINE COLOR" and p.color == rect.style.ink   # filled or hollow: the outline
     d.key("i")
+    assert p.title == "INTERIOR COLOR"
     assert p.which == 1 and p.parts.parts == [p.field, *p.strips, p.values, p.swatches]   # no Tab stop for them
     sx, sy = p.box[0] + SAMPLE_X + 1, p.box[1] + SAMPLE_Y + 1   # the sample's top-left pixel
     for (i, j), which in (((1, 11), 0), ((3, 11), 1), ((11, 11), 1)):    # the outline, the thin line, inside
@@ -468,8 +467,9 @@ def test_o_i_the_sample_and_the_right_button_select_the_outline_or_the_interior_
     assert isinstance(d.app.stack.top, PickFromScreen)
     d.click_on("arrow", button=3)                    # the eyedropper, the right button: the interior
     assert d.app.stack.top is p and p.which == 1 and p.held[1] != NO_COLOR
-    d.key("o", "Esc", "c")                                     # the next chooser selects the outline, selected last,
-    assert d.opened().which == 0                                # though the rectangle is filled
+    assert p.which == 1
+    d.key("Esc", "c")
+    assert d.opened().which == 0                                # the next chooser selects the outline again
 
 
 def test_at_alpha_0_the_rectangle_and_the_brightness_strip_show_the_checkerboard():
@@ -514,7 +514,7 @@ def test_at_brightness_0_the_rectangle_sets_the_brightness_to_the_maximum():
 def test_alpha_0_takes_a_color_away_and_clicks_go_through_it():
     d = Driver().open_sample(4)
     rect = d.obj("rect")
-    d.click_on("rect").key("c")                      # its fill
+    d.click_on("rect").key("c", "i")                 # its fill
     p = d.opened()
     d.key("Tab", "Tab")                                        # the alpha strip
     d.key(*["Shift+Down"] * 16, "Enter")
@@ -534,7 +534,7 @@ def none_spot(p):
 def test_n_gives_no_color_which_is_0_0_0_0_and_clicks_go_through_it():
     d = Driver().open_sample(4)
     rect = d.obj("rect")
-    d.click_on("rect").key("c")                      # its fill
+    d.click_on("rect").key("c", "i")                 # its fill
     p = d.opened()
     d.key("n")
     assert p.held[1] == NO_COLOR == (0, 0, 0, 0)
@@ -558,7 +558,8 @@ def test_the_no_color_swatch_left_click_sets_the_selected_color_and_right_click_
     d.key("x")                                                 # no color in front, the old foreground behind
     d.key("Esc", "c")
     p = d.opened()
-    assert p.which == 1                                        # the background, selected last
+    assert p.which == 0                                        # every chooser opens on the foreground
+    p.select(1)
     d.click(p.box[0] + PAIR_X + 4, p.box[1] + PAIR_Y + 4)      # the square in front: the foreground
     d.click(*none_spot(p))
     assert p.held[0] == NO_COLOR and p.which == 0 and p.on_none()
@@ -590,7 +591,7 @@ def test_tab_reaches_the_two_squares_after_alpha_and_left_and_right_ring_one_for
 
 
 def test_right_from_a_reaches_the_no_color_swatch_space_sets_it_and_question_mark_explains_it():
-    d = Driver().open_sample(4).click_on("rect").key("c")
+    d = Driver().open_sample(4).click_on("rect").key("c", "i")
     p = d.opened()
     d.key("Tab", "Tab", "Tab", "Right", "Right", "Right")     # the row of values, on A
     assert not p.on_none()
@@ -639,7 +640,7 @@ def test_a_chooser_opened_on_no_color_starts_at_white_for_the_rectangle_and_stri
 
 
 def test_no_color_ends_editing_a_custom_slot_which_keeps_its_color():
-    d = Driver().open_sample(4).click_on("rect").key("c")
+    d = Driver().open_sample(4).click_on("rect").key("c", "i")
     p = d.opened()
     slot = p.custom_slots()[0]
     assert slot is not None
@@ -1046,9 +1047,9 @@ def test_on_several_gifs_only_what_was_changed_is_set():
 def test_every_boxs_key_lines_fit_inside_it_ending_with_enter_esc_and_help():
     """The keys at a box's foot, as drawn (capitalized), fit in it; a box
     with several lines of them ends with Enter:OK Esc:Cancel ?:Help."""
-    from pixeldeck.editor.pickers import gradient, outline, photo, playback, recolor, text
+    from pixeldeck.editor.pickers import drawoutline, gradient, outline, photo, playback, recolor, text
     from pixeldeck.ui.boxtext import OK_LINE, hints_w
-    boxes = [(c.width, c.keys) for c in (outline.OutlineBox, text.TextBox, recolor.ReplaceColorBox,
+    boxes = [(c.width, c.keys) for c in (outline.OutlineBox, text.TextBox, recolor.ReplaceColorBox, drawoutline.DrawOutlineBox,
                                            photo.PhotoBox, playback.PlaybackBox, gradient.GradientPicker)]
     for width, keys in boxes:
         assert all(hints_w(line) <= width - 8 for line in keys), (width, keys)

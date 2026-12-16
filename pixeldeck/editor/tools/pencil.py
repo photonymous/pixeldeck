@@ -36,7 +36,7 @@ strokes land where they are aimed; it goes back to how it is shown when
 another tool or another selection is chosen. A box in the corner says so
 (EDITING 1:1, Esc:done). Every stroke is kept as one undo step; Esc ends
 the drawing, for any bitmap, and leaves it selected with the Select tool
-(Editor.step_out), and Enter goes back in with the tool that drew last.
+(Editor.step_out), and Enter goes back in with the Pencil.
 """
 
 from __future__ import annotations

@@ -44,7 +44,6 @@ class Target:
     done: Callable = _nothing
     cancel: Callable = _nothing
     session: bool = False                # session values: kept open, each change is kept at once
-    remember: Callable = _nothing        # remember(which): the user selected that color, for the next chooser
     of: tuple = field(default=())        # what it colors, to tell one target from another
 
 
@@ -56,11 +55,12 @@ def one_color(title: str, color, apply: Optional[Callable] = None, done: Optiona
                   cancel=cancel or _nothing, **kw)
 
 
-def shape_colors(kind: str, outline, interior, which: int, apply: Optional[Callable] = None,
+def shape_colors(kind: str, outline, interior, apply: Optional[Callable] = None,
                  done: Optional[Callable] = None, cancel: Optional[Callable] = None, **kw) -> Target:
     """A rectangle's, circle's or closed polygon's outline and interior, or
-    a QR code's dark and light colors."""
-    return Target("shape", [outline, interior], QR_TITLES if kind == "qr" else SHAPE_TITLES, which, kind, apply or _nothing, done or _nothing,
+    a QR code's dark and light colors. The outline is selected first, as
+    the foreground is for the drawing colors."""
+    return Target("shape", [outline, interior], QR_TITLES if kind == "qr" else SHAPE_TITLES, 0, kind, apply or _nothing, done or _nothing,
                   cancel or _nothing, **kw)
 
 
@@ -68,16 +68,13 @@ def drawing_colors(session) -> Target:
     """The two drawing colors: the foreground, which new objects take and
     the Pencil's left button draws in, and the background, which the
     Pencil's right button draws in. They are also the next object's
-    outline and interior (`Session.bg_ink`). The color selected for the
-    keys is the one the user selected last in a chooser of two colors."""
+    outline and interior (`Session.bg_ink`). The foreground is selected
+    first."""
     s = session
 
     def done(fg, bg, _which):
         s.style = s.style.with_(ink=fg)
         s.bg_ink = bg
 
-    def remember(which):
-        s.color_last = which
-
     return Target("pair", [rgba(s.style.ink or T.INK), rgba(s.bg_ink)], ("COLORS", "COLORS"),
-                  s.color_last or 0, done=done, session=True, of=("drawing",), remember=remember)
+                  done=done, session=True, of=("drawing",))

@@ -150,14 +150,14 @@ def test_a_new_deck_has_the_paper_and_ink_of_the_mode(mode, sheet, pen):
     assert paper(d) == sheet and ink(d) == pen
 
 
-def test_a_drawing_color_the_new_slide_would_hide_becomes_the_ink_and_any_other_is_kept():
+def test_a_new_deck_starts_with_the_ink_of_the_mode_whatever_color_was_chosen_before():
     d = Driver(prefs=LIGHT).open_sample(2)
     d.session.style = d.session.style.with_(ink=WHITE)
     d.key("Ctrl+n")
-    assert ink(d) == BLACK                                 # white on a white slide: black
+    assert ink(d) == BLACK
     d.session.style = d.session.style.with_(ink=RED)
     d.key("Ctrl+n")
-    assert ink(d) == RED                                   # chosen: kept
+    assert ink(d) == BLACK
 
 
 def test_the_first_rectangle_drawn_in_light_mode_is_black_on_white():

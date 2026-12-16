@@ -117,6 +117,10 @@ class Bitmap(PlacedImage, Obj):
         return replace(self, x=x, y=y, w=w, h=h, src_w=cw, src_h=ch, rgba=data, pin=pin,
                        mirror=shifted(self.mirror, -left, -top))
 
+    def with_blocks(self, blocks, size, place, **kw) -> "Bitmap":
+        x, y, w, h, pin = place
+        return replace(self, x=x, y=y, w=w, h=h, pin=pin, src_w=size[0], src_h=size[1], rgba=blocks[0], **kw)
+
     def painted(self, points: Iterable[Tuple[int, int]], color) -> "Bitmap":
         """Shown pixel for pixel and upright (see `upright`): these slide pixels
         set to `color`. A color that is not fully clear grows the bitmap to

@@ -204,6 +204,7 @@ def test_which_actions_leave_typing_and_drawing_alone_is_a_decision():
                           "draw.mirror", "mirror.across", "mirror.down", "mirror.center", "draw.tiled",   # the drawing aids
                           "draw.crosshairs",
                           "obj.recolor",                  # a GIF's colors, replaced while it is edited
+                          "obj.draw_outline",             # and an outline drawn in all its frames
                           "slide.preview",                # the slide as presented, a look and no more
                           "help.explain", "help.search", "help.find", "help.keys"}   # asking changes nothing, as `?` does
                          | {f"tip.{r}" for r in range(6)} | frames | zoom)

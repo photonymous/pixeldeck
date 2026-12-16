@@ -277,6 +277,12 @@ bottom.
   whatever was in progress resumes). The View menu shows these keys
   (section 11.2). The slide's help (`Ctrl +/-:zoom`, `Ctrl 0:1x`) and the
   keys page show them too.
+- **The click that gives the window the keyboard focus does nothing
+  else.** When another window has the focus, a click on Pixel Deck brings
+  its window back, and the rest of that click or drag is ignored too. This
+  applies everywhere in the window, also while presenting. The next click
+  works as usual. After a return with `Alt`+`Tab`, the first click works.
+  (`FocusClicks` in `platform/tk_backend.py`.)
 - **The keyboard** issues commands.
 - **During a drag, a command key does nothing.** A drag lasts from the
   press of a mouse button to the release of that button: a Pencil stroke,
@@ -585,16 +591,14 @@ already one step: they stay lifted until they are placed, and placing
 them is the step.
 
 **A new deck** (on first launch, or with File > New deck) has one empty
-slide in the paper color of the current mode: black in Dark mode, white
-in Light mode. Its drawing color (the ink of the next object drawn, and
-the pencil's left-button color) carries over from before, with one
-exception: a drawing color that matches the new slide's color, and so
-could not be seen on it, becomes the mode's ink, which is white in Dark
-mode and black in Light mode. So the first deck after each launch draws
+slide in the paper color of the current mode: black in Dark mode, white in
+Light mode. A new deck and an opened deck start with the default style for
+the next object (section 5.2). The drawing color is then the mode's ink,
+which is white in Dark mode and black in Light mode. So a new deck draws
 white on black in Dark mode and black on white in Light mode. A deck does
 not store a mode: a white deck made in Light mode opens white in either
-mode, and a slide in a file that specifies no background is black in
-either mode.
+mode, and a slide in a file that specifies no background is black in either
+mode.
 
 ### 5.1 Object kinds
 
@@ -670,13 +674,17 @@ the line's end pixel; the arrowhead follows the line's angle as closely
 as whole pixels allow, and a horizontal or vertical arrowhead is
 symmetric about its line.
 
-A new object takes the style of the last object drawn or styled, or a
-style chosen for it in advance: with a drawing tool active and nothing
-selected, the Object menu sets the style of the next object that tool
-makes (section 11.1). The colors are the exception. A new object takes
-the drawing colors, which change only when the user chooses a color
-(section 8.1). Changing a shape's width or dashes therefore leaves the
-drawing colors as they are.
+A new object takes the style of the last object styled, or a style chosen
+for it in advance: with a drawing tool active and nothing selected, the
+Object menu sets the style of the next object that tool makes (section
+11.1). Selecting or resizing an object, or typing in a text object, does
+not change the style of the next object. Undoing a style change also
+restores the style that the next object had before that change, unless the
+user has chosen another style since. Redo works the same way. Nothing
+carries over into a new deck or an opened deck. The colors are the
+exception. A new object takes the drawing colors, which change only when
+the user chooses a color or undoes that choice (section 8.1). Changing a
+shape's width or dashes therefore leaves the drawing colors as they are.
 
 ### 5.3 Order
 
@@ -1411,9 +1419,9 @@ The shape is kept until the program is quit. Choosing another shape while
 Select pixels is active keeps the current selection, so that the new shape
 can add to it or remove from it. The readout shows the size of the
 selection's bounding box (`MARQUEE 40x20`); while pixels are selected, the
-readout describes them, not the bitmap or GIF they are in, even though
-that object is selected too. A selection holds pixels of one slide only:
-it is cleared when another slide is shown.
+readout describes them, not the bitmap or GIF they are in, even though that
+object is selected too. A selection holds pixels of one slide only: it is
+cleared when another slide is shown.
 
 **The current picture.** Select pixels works in one picture, which it
 edits in place, as the Pencil and the Floodfill tool do. That picture is
@@ -1918,7 +1926,10 @@ for the Pencil and the Floodfill tool:
   While it is being drawn in, it is shown faintly repeated all around
   itself (never as part of the slide), and a stroke or flood that runs off
   one edge continues on the opposite edge; a stroke never grows the bitmap
-  while Tiled is on. The setting is kept until the program is quit.
+  while Tiled is on. Tiled applies only to the selected bitmap or GIF, and
+  it turns off when the drawing in that picture ends. Checking Tiled for a
+  picture that is only selected starts the drawing, as `Enter` does. Tiled
+  is gray unless one bitmap or GIF is selected.
   A tile can then serve as a slide's background image (section 10).
 
 **Crosshairs.** View > **C**rosshairs (`F6`), checked while it is on,
@@ -1976,14 +1987,14 @@ not give way like this: on an empty part of the slide, it starts a new
 sketch. (`Esc` returns from all three tools to the Select tool; see below.)
 
 **A double-click on a bitmap** with the Select tool selects the bitmap and
-makes the tool that last drew in a picture the active tool (the Pencil at
-first; see below), so drawing begins at once, with the bitmap shown 1:1 if
-it is stretched or rotated. `Enter` with one bitmap selected does the
-same, as does a click on its `↵` mark (section 12.2); the bitmap stays a
-bitmap. Double-clicking a GIF edits its frames (section 9.1), just as
-double-clicking a text object starts typing in it (section 7): for every
-kind of object, `Enter` does what a double-click does. (A bitmap becomes a
-GIF only on request: Add frame, or Edit frames from a menu.)
+makes the Pencil the active tool, so drawing begins at once, with the
+bitmap shown 1:1 if it is stretched or rotated. `Enter` with one bitmap
+selected does the same, as does a click on its `↵` mark (section 12.2);
+the bitmap stays a bitmap. Double-clicking a GIF edits its frames (section
+9.1), just as double-clicking a text object starts typing in it (section
+7): for every kind of object, `Enter` does what a double-click does. (A
+bitmap becomes a GIF only on request: Add frame, or Edit frames from a
+menu.)
 
 **Levels: `Enter` goes in, `Esc` comes out.** A bitmap or a GIF is worked
 on at three levels, just as a text object is first selected and then typed
@@ -1998,10 +2009,8 @@ in (section 7):
 Returning to the object ends the drawing (or a GIF's editing), keeps every
 stroke (each is already one undo step), makes the Select tool active, and
 leaves the picture selected, with its handles, ready to be stretched or
-rotated at once. Going in again draws with whichever tool last drew in a
-picture: the Pencil until another tool has been used, and otherwise Flood
-fill, or Select pixels with its shape (and the Brush with its tip) as they
-were. The previous selection is not restored (`Ctrl+Z` brings it back).
+rotated at once. Pressing `Enter` again always makes the Pencil the active
+tool. The previous selection is not restored (`Ctrl+Z` brings it back).
 Bitmaps and GIFs are handled as one case, by the same code
 (`Editor.step_in`, `Editor.step_out`). A sketch drawn on an empty slide
 with the Pencil is left selected in the same way. Text follows the same
@@ -2009,10 +2018,9 @@ rule: `Esc` while typing leaves the text object selected with the Select
 tool active (section 7). So does a polygon, whose points and sides are its
 inner level (section 5.4): `Esc` leaves it selected with the Select tool
 active. Only an object that holds something its bounding box cannot
-describe has an inner level: a text object has its characters, a bitmap
-or GIF its pixels, and a polygon its points. A rectangle, a circle and a
-line have none: their box (for a line, its two ends) is all there is to
-them.
+describe has an inner level: a text object has its characters, a bitmap or
+GIF its pixels, and a polygon its points. A rectangle, a circle and a line
+have none: their box (for a line, its two ends) is all there is to them.
 
 A key that belongs to something else (`PgDn`, `S`) ends the drawing and
 does what it always does. A key that belongs to nothing (`Z`, `F7`,
@@ -2248,30 +2256,29 @@ numbers in a file key are not the numbers in the font's label. The key
 | `L` | Console 7x10 | 8x16 | A PC text-mode font, 8x16, with line and box drawing characters; its notice is in `NOTICES.txt` |
 | `M` | Display 19x16 | height 22 | A large, bold geometric sans-serif for titles, printable ASCII. Drawn for Pixel Deck, every glyph made pixel by pixel; source `fonts/display.bdf` |
 
-**Lines of a text object.** The lines of a text object are one cell
-apart, scaled, so by default the letters of one line rest on those of the
-next: the descenders of g j p q y may touch the capitals below. Each text
-object has its own **space between lines** (`line_gap`), in slide pixels,
-from -8 to 32, 0 by default, set on the Spacing row of the Text style box
-(section 7.3). The gap is never scaled: at 2x or at 1.5x, a gap of 3 is 3
-pixels, added after scaling, line by line, so the letters keep their own
-grid. Below 0 the lines overlap (a later line is drawn over an earlier
-one), but a line never starts above the previous line: at most, the gap
-brings it up to one pixel below the top of that line. A text object of n
-lines is n cells tall, scaled, plus n - 1 gaps, and a single line is
-exactly as tall as its cell; nothing is added above the first line or
-below the last. Everything based on a text object's lines follows this
-rule: its bounding box; its drawing, Soft or Hard, at any scale and at
-any angle; the cursor and the selected characters during typing; placing
-the cursor with a click (the gap belongs to the line above it); the web
-page; and the exports. When a Soft text object with spaced lines is
-rotated, it is stretched line by line and then rotated as a whole. A
-rotated Hard text object enlarges each line separately and samples all
-of its lines in a single step. The interface keeps its own
-row spacing. A new text object takes the line spacing of the last text
-object that was styled or typed in, just as it takes that object's font
-and scale. In the deck file, the spacing is written only when it is not 0.
-Screen: `text_line_gap`.
+**Lines of a text object.** The lines of a text object are one cell apart,
+scaled, so by default the letters of one line rest on those of the next:
+the descenders of g j p q y may touch the capitals below. Each text object
+has its own **space between lines** (`line_gap`), in slide pixels, from -8
+to 32, 0 by default, set on the Spacing row of the Text style box (section
+7.3). The gap is never scaled: at 2x or at 1.5x, a gap of 3 is 3 pixels,
+added after scaling, line by line, so the letters keep their own grid.
+Below 0 the lines overlap (a later line is drawn over an earlier one), but
+a line never starts above the previous line: at most, the gap brings it up
+to one pixel below the top of that line. A text object of n lines is n
+cells tall, scaled, plus n - 1 gaps, and a single line is exactly as tall
+as its cell; nothing is added above the first line or below the last.
+Everything based on a text object's lines follows this rule: its bounding
+box; its drawing, Soft or Hard, at any scale and at any angle; the cursor
+and the selected characters during typing; placing the cursor with a click
+(the gap belongs to the line above it); the web page; and the exports.
+When a Soft text object with spaced lines is rotated, it is stretched line
+by line and then rotated as a whole. A rotated Hard text object enlarges
+each line separately and samples all of its lines in a single step. The
+interface keeps its own row spacing. A new text object takes the line
+spacing of the last text object that was styled, just as it takes that
+object's font and scale. In the deck file, the spacing is written only
+when it is not 0. Screen: `text_line_gap`.
 
 The program's own interface is drawn in two fonts:
 
@@ -2665,22 +2672,15 @@ Object menu itself.
   select a color without changing it. A click on a value or on the
   readout leaves the selection unchanged. With one color, both buttons
   set it.
-- **The chooser remembers the selected color** until the program quits:
-  the first color (the foreground or the outline) or the second color
-  (the background or the interior). The drawing colors and a shape's
-  colors share this one choice.
-  - Until the user selects a color, a chooser of the drawing colors
-    selects the foreground, and a chooser of a shape's colors selects the
-    interior of a filled shape and the outline of a hollow shape.
+- **The color selected first** is always the same: the foreground in a
+  chooser of the drawing colors, and the outline in a chooser of a shape's
+  colors.
   - Drawing does not change the choice: the Pencil draws in the
     foreground with the left button and in the background with the right
     button, whichever color the chooser selects.
-  - Interior > Color... selects the interior, and the interior is then
-    remembered.
-  - The chooser opened from the Outline box always opens on the outline,
-    and it does not change the remembered color.
-  - A kept-open chooser selects the remembered color each time it
-    follows the selection to other objects.
+  - Interior > Color... selects the interior.
+  - While a chooser is kept open, the color that the user selected stays
+    selected when the chooser follows the selection to other objects.
 - **Lines of keys.** The chooser that `C` opens (below) starts with the
   Keep open check box, followed by `E:eyedropper  #:hex`, and then the
   active part's keys and `Tab:next`. The drawing colors add
@@ -2848,10 +2848,8 @@ Object menu itself.
     with, as with every chosen color.
   - Unchecking the box (with a click, or with `K` while the chooser has
     the keys) makes it an ordinary chooser again: in front, with all its
-    lines of keys, and with `Enter` and `Esc` closing it. Whether the box
-    is checked is remembered until the program quits, as is where the
-    chooser was placed: while it is checked, `C` opens the kept-open
-    chooser, with the keys.
+    lines of keys, and with `Enter` and `Esc` closing it. Every chooser
+    opens with the box unchecked.
   - Screens: `colors_kept_open`, `colors_kept_keys`, `colors_kept_shape`.
 - With the keys on the swatches, the arrow keys select a swatch, keeping
   the current alpha. A chooser changes nothing until a value is changed.
@@ -3523,19 +3521,21 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   - After the PICTURE box for a GIF (above), a GIF can still be larger
     than the slide. For example, a 600x600 GIF of 3x3 blocks is 200x200
     at 1/3. Crop to slide then makes the GIF 200x180.
-- **Replace color** (Object > Image, and the Image submenu of a bitmap's
-  or GIF's right-click menu) opens a box that changes every pixel of one
-  exact color to another color, in the selected bitmaps and in every frame
-  of the selected GIFs at once. Its rows are **F**rom and **T**o, each a
-  color. `↑↓` (or `Tab`) choose a row. The chosen row's name is then
-  shown in blue. `←→` step the row's color through the deck's most recent
-  colors and then its custom colors (section 7.3). `F` and `T` choose
-  their own row. `C`, `Space` or a click on the row's swatch opens the
-  color chooser over the box for that row. A click on the row's hex code
-  opens the color chooser, ready for the user to type the hex code.
-  From starts as the left button's drawing color. To starts as the right
-  button's drawing color. Transparent counts as one color. A line under
-  the rows says how many pixels change (`212 pixels`, `no pixels`).
+- **Replace color** (`Shift+R`, Object > Image, and the Image submenu of
+  a bitmap's or GIF's right-click menu) opens a box that changes every
+  pixel of one exact color to another color, in the selected bitmaps and
+  in every frame of the selected GIFs at once. Its rows are **F**rom and
+  **T**o, each a color. `↑↓` (or `Tab`) choose a row. The chosen row's
+  name is then shown in blue. `←→` step the row's color through the
+  deck's most recent colors and then its custom colors (section 7.3).
+  `F` and `T` choose their own row. `C`, `Space` or a click on the row's
+  swatch opens the color chooser over the box for that row. A click on
+  the row's hex code opens the color chooser, ready for the user to type
+  the hex code. From starts as the left button's drawing color. To
+  starts as the right button's drawing color. Transparent counts as one
+  color. A line under the rows says how many pixels change
+  (`212 pixels`, `no pixels`). The box stays open after Apply, so that
+  the user can replace several colors in turn.
   - **The eyedropper is active while the box is open.** Outside the box,
     the pointer is the eyedropper, and the color chooser's eyedropper tag
     (section 7.3) shows the color that a click picks. A left-click sets
@@ -3548,16 +3548,61 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     appears on the slide. To always picks the color that appears on the
     slide. With Preview checked, the eyedropper still reads the colors
     that the slide has without the change.
-  - **Preview** is a check box at the right of the line under the rows.
-    `P` or a click checks and unchecks it. The slide shows the change only
-    while Preview is checked. Preview starts unchecked, and Pixel Deck
-    remembers the setting until it quits.
+  - **Preview** is a check box at the right end of the From row. `P` or a
+    click checks and unchecks it. The slide shows the change only while
+    Preview is checked. Preview is unchecked each time the box opens.
+    Apply does not change the setting.
+  - **Apply** is a button under Preview, at the right end of the To row.
+    `A` or a click makes the change as one undo step, whether or not
+    Preview is checked. The box stays open, and both colors stay as they
+    are. The From row is highlighted, so that the next click on the slide
+    picks the next color to replace. The line under the rows says how many
+    pixels were changed (`212 replaced`) until a color changes.
+  - **Apply is gray when there is nothing to change:** when no pixel has
+    the From color, or when From and To are the same color. `A` and a
+    click on the button then do nothing.
+  - **`Ctrl+Z` undoes the last Apply operation** while the box is open.
+    From and To return to the colors of that Apply operation, so Apply can
+    make the same change again. Preview is unchecked, because the preview
+    would otherwise show the same change again and hide the undo. `Ctrl+Z`
+    in the box never undoes a step from before the box opened.
 
-  `Enter` makes the change as one undo step, whether or not Preview is
-  checked, and `Esc` restores everything. The box
-  works while a GIF's frames are being edited, without ending the
-  editing. Hint lines: `↑↓:row ←→:color Space:open`,
-  `Enter:ok Esc:cancel ?:help`. Screen: `pick_recolor`.
+  `Enter` applies the current change, if there is a change to make, and
+  closes the box. `Esc` closes the box without applying the current
+  change. Changes that were already applied stay. The box works while a
+  GIF's frames are being edited, without ending the editing. Hint lines:
+  `↑↓:row ←→:color Space:open`, `Enter:ok Esc:cancel ?:help`. While there
+  is an applied change that `Ctrl+Z` can undo, the second line says
+  `Esc:close` instead of `Esc:cancel`. Screen: `pick_recolor`.
+
+  When no bitmap or GIF is selected, the command is gray, and `Shift+R`
+  activates the Rectangle tool, as `R` does.
+- **Draw outline** (Object > Image, and the Image submenu of a bitmap's or
+  GIF's right-click menu) opens a box that draws an outline around the art
+  in the selected bitmaps and in every frame of the selected GIFs. The
+  art is every pixel that is not fully transparent.
+  - **The outline is one of the picture's own pixels wide.** A fully
+    transparent pixel becomes part of the outline if it shares an edge
+    with a pixel of the art. A pixel that touches the art only at a corner
+    stays transparent. The art itself does not change.
+  - **An enclosed hole is outlined only if at least one of its pixels
+    stays transparent.** Otherwise, the hole is left as it is. A hole is
+    an area of transparent pixels, joined edge to edge, that the art
+    separates from the outside of the picture.
+  - **The picture grows by one pixel** on each side where the outline lies
+    outside the picture. Every pixel that the picture had stays where it
+    is on the slide. All frames of a GIF grow together.
+  - **The box has one row, Color**, which starts as black. The row, the
+    eyedropper and the Preview check box work as in the Replace color box.
+    The eyedropper picks the color that appears on the slide. Preview
+    is checked each time the box opens.
+  - **The command is gray while pixels are selected** with Select pixels,
+    because the outline always goes around the art of the entire picture.
+
+  `Enter` draws the outline as one undo step, whether or not Preview is
+  checked, and `Esc` cancels. The box works while a GIF's frames are being
+  edited, without ending the editing. Hint lines: `←→:color Space:open`,
+  `Enter:ok Esc:cancel ?:help`. Screen: `pick_draw_outline`.
 - **Copy** (`Ctrl+C`) copies the selected objects and also places them on
   the system clipboard as one PNG, so other programs can paste them. The
   PNG leaves out any parts off the slide. When the selected objects are
@@ -4243,9 +4288,7 @@ the Outline box; no command leaves the menu bar to make room.
   `menu_tools_pencil_tip`, `menu_tools_select_pixels`,
   `menu_slide_transition`, `context_gif`, `help_gray_entry`.
 - **A shape of Select pixels is marked as in use only while Select pixels
-  is the active tool.** While another tool is active, the shape is
-  remembered (`Enter` on a picture returns to Select pixels with that
-  shape) but not in use, and no shape is marked.
+  is the active tool.** While another tool is active, no shape is marked.
 - An entry that does not apply to the current selection is gray in the bar
   menus and absent from right-click menus.
 - **A gray entry can be highlighted**, so that it can be explained: `↑`
@@ -4536,7 +4579,8 @@ never scrolls, and at most five rows are gray.
 | Image | Photo **c**olors...: the PICTURE box (section 9) | `Enter` | Photo (one) |
 | | Convert to **b**itmap (section 9) | | Photo |
 | | **I**nterpolation ▸: **N**earest, **L**inear | | Bitmap, GIF, Photo |
-| | Replace co**l**or...: the Replace color box (section 9) | | Bitmap, GIF |
+| | Replace co**l**or...: the Replace color box (section 9) | `Shift+R` | Bitmap, GIF |
+| | Draw **o**utline...: the Draw outline box (section 9) | | Bitmap, GIF (gray while pixels are selected) |
 | | Crop to **s**lide: removes the pixels that lie outside the slide (section 9) | | Bitmap, GIF, Photo |
 | | (a separator) | | |
 | | **A**dd frame: a bitmap becomes a GIF (section 9.1) | | Bitmap, GIF (one) |
@@ -4644,18 +4688,19 @@ can be done to the clicked item.
    submenu holding only the entries that apply. A line gets Line... and
    no Interior. An open polygon gets Line... and Edit points, and no
    Interior. A text object gets Text style..., Edit text and Character
-   map. A GIF gets Image with Interpolation, Replace color..., Crop to
-   **s**lide, **A**dd frame, Fram**e**s (Edit fra**m**es `Enter` and the
-   rest), GIF playback... and Export **G**IF.... A bitmap gets Image with
-   Interpolation, Replace color..., Crop to slide, Add frame, and Frames
-   containing only Edit frames. A photo gets Image with Photo
-   **c**olors..., Convert to **b**itmap, Interpolation and Crop to slide.
-   For a photo in a palette, the Linear entry of Interpolation is gray
-   rather than omitted (section 9). When several objects are selected,
-   the menu has every entry that any of them has, except the entries that require
+   map. A GIF gets Image with Interpolation, Replace color..., Draw
+   outline..., Crop to **s**lide, **A**dd frame, Fram**e**s (Edit
+   fra**m**es `Enter` and the rest), GIF playback... and Export
+   **G**IF.... A bitmap gets Image with Interpolation, Replace color...,
+   Draw outline..., Crop to slide, Add frame, and Frames containing only
+   Edit frames. A photo gets Image with Photo **c**olors..., Convert to
+   **b**itmap, Interpolation and Crop to slide. For a photo in a
+   palette, the Linear entry of Interpolation is gray rather than
+   omitted (section 9). When several objects are selected, the menu has
+   every entry that any of them has, except the entries that require
    exactly one object (Edit text, Character map, Distort, Add frame,
-   Frames, Export GIF); Interpolation, like GIF playback, sets every selected bitmap and
-   GIF.
+   Frames, Export GIF); Interpolation, like GIF playback, sets every
+   selected bitmap and GIF.
 
 So the rule in 11.1 also holds inside the submenus: an entry that does not
 apply is gray in the Object menu and absent from the right-click menu.
@@ -5189,8 +5234,8 @@ simulated home folder, with a stand-in registry for Windows
 - Every picker, dialog and multi-step tool ends with a line of hints.
 - Every box with more than one line of keys ends with the same line,
   `Enter:OK  Esc:Cancel  ?:Help`: the color choosers, the Outline, Text
-  style, Replace color, PICTURE, Playback and Gradient boxes, and the
-  dither chooser.
+  style, Replace color, Draw outline, PICTURE, Playback and Gradient
+  boxes, and the dither chooser.
 - Every hint line includes `?:help`.
 - **Gesture hints.** When nothing else claims the hint line (the help
   pointer's hint, a GIF's keys, a tool's steps and the empty slide's hint
@@ -5627,7 +5672,7 @@ end off the slide.
 | Rectangle and Circle tools, where a drag draws a new shape | The crosshair inside a 9x9 outline that its arms reach: a square for Rectangle and a circle (a square with its corners cut by two pixels) for Circle, so the pointer shows the shape the tool draws. Drawn like the crosshair. |
 | Polygon tool, where a click starts or adds a point | The crosshair inside an 11x11 diamond, with arms 2 pixels long, each stopping one pixel short of a corner of the diamond. Drawn like the crosshair. |
 | Text tool, where a click starts a new text object | The bold letter T of Console 7x7, 6x7, with its top-left corner at the hot spot, where the new text object starts. Its bar is two rows deep. The pixel at the hot spot is left clear, and the bar closes around it on the right and below, as the arrow's outline closes around its corner, so the pixel where the text object starts shows. Drawn like the crosshair. |
-| Picking a color: `Ctrl` held with the Pencil or Floodfill, the eyedropper of a color chooser (`E`), and the Replace color box while the pointer is outside the box | A 12x12 pipette: its bulb at the upper right, and its glass tube running down to the hot spot at its tip, the pixel whose color a click picks. The tip is open: that pixel is left clear, with the outline closing above it and to its right, as the arrow's outline does around its corner, so the pixel and its color show. Drawn like the arrow, with a light fill inside a dark outline. |
+| Picking a color: `Ctrl` held with the Pencil or Floodfill, the eyedropper of a color chooser (`E`), and the Replace color and Draw outline boxes while the pointer is outside the box | A 12x12 pipette: its bulb at the upper right, and its glass tube running down to the hot spot at its tip, the pixel whose color a click picks. The tip is open: that pixel is left clear, with the outline closing above it and to its right, as the arrow's outline does around its corner, so the pixel and its color show. Drawn like the arrow, with a light fill inside a dark outline. |
 | Floodfill tool | Four pixels on the hot spot's diagonal neighbors, the corners of a 3x3 square, so the pixel that a click floods shows between them. Drawn like the crosshair. |
 | Select pixels with `Shift` or `Ctrl` held (adding or removing, section 6) | The crosshair with a small sign one pixel beyond the end of its lower-right arm: a 3x3 `+` for `Shift`, a 3-pixel `-` for `Ctrl`. Drawn like the crosshair. |
 | Moving: over a box's heading, over an object that a drag with the Select tool would move, whether or not the object is selected, over the pixels selected with Select pixels where a drag moves the selection or its pixels, over the handle of a polygon's point or of a distorted picture's corner, and while dragging any of these | The crosshair with an arrowhead on each arm: four thin arrows, 11x11, extending from a clear 3x3 middle, each with a 3-pixel shaft and a 3-pixel head, indicating that a drag moves what is under the pointer. Drawn like the crosshair. |
