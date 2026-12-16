@@ -662,7 +662,7 @@ class ObjectOps:
         box = ReplaceColorBox(self.ed, fg, tuple(s.bg_ink), self.app.picker_at(), count, *previewing(
             s, lambda old, new: s.base.with_slide(s.slide_no, ops.recolor(s.current, s.selection, old, new)[0])))
         self.app.stack.push(box)
-        box.changed()                          # shown on the slide from the start
+        box.changed()                          # shown on the slide from the start, if Preview is checked
 
     def pick_playback(self) -> None:
         """Object > Image > GIF playback...: how the selected GIFs play, their

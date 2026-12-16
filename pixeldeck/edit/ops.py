@@ -11,10 +11,11 @@ from typing import Callable, Iterable, List, Optional, Sequence, Set, Tuple
 from ..doc.deck import Slide
 from ..doc.objects import Group, Obj, Bitmap
 from ..doc.objects.base import (ARROWS, BLENDED, DASHES, FILL, INK, FRAMES, GIF, INTERP, PHOTO, TEXT,
-                                TEXT_INK, WIDTH)
+                                TEXT_INK, WIDTH, raster_of)
 from ..doc.objects.gif import MAX_SPEED, MIN_SPEED
 from ..doc.objects.text import next_step
 from ..doc.starts import set_start, tidied
+from ..doc.style import NO_COLOR
 from ..pixels.geom import clamp, limited, pulled_in, union
 from ..pixels.resample import LINEAR
 from ..pixels.surface import AROUND
@@ -331,6 +332,24 @@ def set_interp(slide: Slide, selection: Iterable[int], interp: str) -> Slide:
     "linear" for those that can be blended (not a photo in a palette)."""
     needs = BLENDED if interp == LINEAR else INTERP
     return map_selected(slide, selection, lambda o: replace(o, interp=interp), needs=needs)[0]
+
+
+def recolorable_pixel(slide: Slide, selection: Iterable[int], x: int, y: int, elapsed_ms: int = 0) -> Optional[tuple]:
+    """The exact color that `recolor` would find at slide pixel (x, y): the
+    selected bitmap's or GIF's own pixel there, or NO_COLOR if that pixel is
+    fully transparent. None where no selected picture has a pixel, or where
+    an object above the picture covers the pixel."""
+    for o in reversed(slide.objects):
+        if slide.is_hidden(o):
+            continue
+        frame = o.frame_at(elapsed_ms)
+        if o.id in selection and FRAMES in o.props():
+            color = o.source_pixel(x, y, frame)
+            if color is not None:
+                return color if color[3] else NO_COLOR
+        if raster_of(o, frame).covers(x, y):
+            return None
+    return None
 
 
 def recolor(slide: Slide, selection: Iterable[int], old, new) -> Tuple[Slide, int]:

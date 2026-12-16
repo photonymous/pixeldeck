@@ -267,13 +267,14 @@ def _():
 def _():
     # The Replace color box of a GIF: its coral taken with Ctrl+click and
     # the Pencil, the right button's color a sky blue, so every frame's
-    # coral is blue on the slide under the box (Object > Image > Replace color...).
+    # coral is blue on the slide under the box (Object > Image > Replace color...,
+    # Preview checked). The eyedropper on the GIF still reads the coral.
     d = Driver().open_sample(6, modified=True)
     x, y = d.pixel_of("slime2")
     d.click(x, y).key("p").down(x, y, ctrl=True).up(x, y).key("s")
     d.session.bg_ink = SKY + (255,)
-    d.move(150, 60).key("Alt+o", "i", "l")
-    return d.move(110, 150).at(GIF_TIME)
+    d.move(150, 60).key("Alt+o", "i", "l", "p")
+    return d.move(x, y).at(GIF_TIME)
 
 
 @golden("pick_playback")

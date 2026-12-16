@@ -29,12 +29,14 @@ TAG_OFF = 6        # from the pointer's tip to the nearest corner of the tag
 PIPETTE = 12       # the eyedropper pointer runs this many pixels up and to the right of its tip
 
 
-def tag_text(color) -> str:
-    return "#%02X%02X%02X" % tuple(color[:3])
+def hex_of(color) -> str:
+    """A color's hex code, followed by its alpha unless it is solid."""
+    alpha = color[3] if len(color) > 3 else 255
+    return "#%02X%02X%02X" % tuple(color[:3]) + ("" if alpha == 255 else " %02X" % alpha)
 
 
 def tag_w(color) -> int:
-    return text_w(tag_text(color)) + 16
+    return text_w(hex_of(color)) + 16
 
 
 def tag_spot(mx: int, my: int, w: int) -> Tuple[int, int]:
@@ -55,7 +57,7 @@ def tag_spot(mx: int, my: int, w: int) -> Tuple[int, int]:
 def color_tag(c, x, y, color) -> None:
     """The tag, its top-left corner at (x, y): a swatch of the color and
     its hex code."""
-    text = tag_text(color)
+    text = hex_of(color)
     w = tag_w(color)
     c.frame(x - 1, y - 1, w + 2, 13, T.BACK)
     fill(c, x, y, w, 11, T.BG, frosted=True)

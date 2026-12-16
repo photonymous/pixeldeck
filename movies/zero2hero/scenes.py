@@ -553,7 +553,7 @@ def robot(sink):
     t.choose("Image").beat(0.4)
     t.choose("Replace color...", across=True).beat(1.5)
     t.note("robot.brand", at=UNDER)
-    t.key("t").beat(0.8)
+    t.key("p", "t", "Space").beat(0.8)              # Preview, then the chooser for To
     hex_color(t, BRAND).beat(2.5)
     t.key("Enter").beat(2.5).pause("robot.branded")
     t.key("Esc").beat(0.6)

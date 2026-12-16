@@ -3,8 +3,12 @@ named by the habit's number, 2.1 to 2.8 (onion skin, mirror, Select
 pixels and the rest). The last ones, named `hex`, are the typed hex code
 in the color chooser, which came with them (specification, 8.1)."""
 
+from dataclasses import replace
+
 import pytest
 
+from pixeldeck.doc.objects import Bitmap, Rect
+from pixeldeck.doc.objects.base import raster_of
 from pixeldeck.doc.render import render_slide
 from pixeldeck.doc.style import Style
 from pixeldeck.edit import folds
@@ -454,10 +458,62 @@ def test_2_5_esc_puts_everything_back_and_see_through_counts_as_one_color():
     d = Driver().open_sample(6).click_on("slime2")
     before = d.session.deck
     d.session.style = Style(ink=CORAL[:3])
-    d.key("Alt+o", "i", "l")
+    d.key("Alt+o", "i", "l", "p")
     assert d.session.view != before
     d.key("Esc")
     assert d.session.deck is before and d.session.view is before
+
+
+def test_replace_color_previews_only_while_preview_is_checked_and_remembers_it():
+    d = Driver().open_sample(6).click_on("slime2")
+    before = d.session.deck
+    d.session.style = Style(ink=CORAL[:3])
+    p = d.key("Alt+o", "i", "l").opened()
+    assert d.session.view is before                               # Preview starts unchecked
+    x, y, w, h = p.preview_box()
+    d.click(x + w // 2, y + h // 2)
+    assert d.session.view != before
+    d.key("p")
+    assert d.session.view is before
+    d.key("p", "Esc", "Alt+o", "i", "l")
+    assert d.session.view != before                               # still checked the next time
+
+
+def test_the_eyedropper_is_active_in_the_replace_color_box():
+    d = Driver()
+    CLEAR, HALF, RED_, BLUE = (9, 9, 9, 0), (0, 200, 0, 128), (200, 0, 0, 255), (0, 0, 255, 255)
+    pic = Bitmap(20, 100, 40, 10, 4, 1, b"".join(map(bytes, (RED_, HALF, CLEAR, RED_))), 901)
+    cover = Rect(50, 100, 10, 10, Style(ink=None, fill=BLUE), 902)
+    s = d.session
+    s.commit(s.deck.with_slide(0, replace(s.slide, objects=(pic, cover))))
+    s.select({901})
+    p = d.move(200, 20).key("Alt+o", "i", "l", "p").opened()
+    white_or_black = tuple(s.slide.background.raster().to_image((200, 170, 1, 1)).data)
+    assert d.move(25, 105).app.pointer_kind() == "dropper"
+    for x, color in ((25, RED_), (35, HALF), (45, (0, 0, 0, 0)), (55, BLUE), (200, white_or_black)):
+        d.click(x, 170 if x == 200 else 105)                      # From: the picture's own pixel, or what covers it
+        assert p.values["from"] == color and d.top_name == "ReplaceColorBox"
+    d.key("t").click(55, 105)
+    assert p.values["to"] == BLUE and p.values["from"] == white_or_black
+    d.key("f").click(25, 105)                                     # the red is previewed as blue now
+    assert s.view.slides[0].find(901).rgba[:4] == bytes(BLUE)
+    d.click(25, 105)                                              # and is still taken as red
+    assert p.values["from"] == RED_
+    d.key("t").click(45, 105)                                     # To: the color that shows there
+    assert p.values["to"] == white_or_black
+    assert d.move_in_box(60, 5).app.pointer_kind() == "grab"      # the heading
+    assert d.move_in_box(60, 20).app.pointer_kind() == "arrow"
+
+
+def test_from_takes_the_pixel_of_a_mirrored_rotated_resized_picture():
+    data = b"".join(bytes((i * 10, 255 - i * 10, i, 255)) for i in range(20))
+    pic = Bitmap(30, 30, 35, 28, 5, 4, data, 7).rotated(33, 50, 50, flip=True)
+    x0, y0, w, h = pic.box()
+    shown = raster_of(pic).to_image((x0, y0, w, h)).data
+    for j in range(h):
+        for i in range(w):
+            want = tuple(shown[4 * (j * w + i):4 * (j * w + i) + 4])
+            assert pic.source_pixel(x0 + i, y0 + j) == (want if want[3] else None)
 
 
 def test_2_5_replace_color_while_a_gifs_frames_are_edited_keeps_the_editing():

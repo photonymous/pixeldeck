@@ -656,15 +656,16 @@ A photo in a palette is dithered again after the crop, so its dither pattern can
 gray: Select a bitmap or GIF to replace one of its colors. Convert a photo to a bitmap first via Image > Convert to bitmap.
 also: recolor, swap color, change color, palette swap
 Replaces every pixel of one exact color with another across all selected bitmaps and every frame of selected GIFs.
-The dialog sets From to your foreground drawing color (you can Ctrl+click with the Pencil to sample a color first) and To to your background drawing color. Changes preview live on the slide, and a counter shows how many pixels are affected. Transparency counts as a color.
-keys: ↑↓:row | C:choose color | F T:From, To | Enter:ok | Esc:cancel
+The box opens with From set to your foreground drawing color and To set to your background drawing color. Click anywhere on the slide to sample a color for the highlighted row. Check Preview to show the change on the slide. A counter shows how many pixels are affected. Transparency counts as a color.
+keys: Click:sample | ↑↓:row | C:choose color | F T:From, To | P:preview | Enter:ok | Esc:cancel
 
 == picker.recolor
 title: REPLACE COLOR
 Replaces every pixel of the From color with the To color across all selected bitmaps and every frame of selected GIFs.
-Left and Right step through the deck's most recent colors and then its custom colors. Press C or Space, or click the row's swatch, to open the color chooser; press F or T to open the chooser directly for From or To. A counter below the rows shows how many pixels are affected.
-Enter applies the change as one undo step.
-keys: ↑↓:row | ←→:color | Space:open | C:color | F T:From, To | Enter:ok | Esc:cancel
+The eyedropper is active while the pointer is outside the box. Press F or T to highlight From or To, and then click anywhere on the slide to sample a color for that row. From takes the exact color of the selected picture's pixel, even if the pixel is transparent. Elsewhere on the slide, and for To, the eyedropper takes the visible color. It always reads the original colors, not the preview.
+Left and Right step through the deck's most recent colors and then its custom colors. Press C or Space, or click the row's swatch, to open the color chooser. A counter below the rows shows how many pixels are affected.
+Press P or click Preview to show or hide the change on the slide. Pixel Deck remembers this setting until you quit. Enter applies the change as one undo step, whether or not Preview is checked.
+keys: Click:sample | ↑↓:row | ←→:color | Space:open | C:color | F T:From, To | P:preview | Enter:ok | Esc:cancel
 
 == frame.onion
 gray: Select or edit one GIF to see its frames as onion skin.

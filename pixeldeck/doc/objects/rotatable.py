@@ -15,8 +15,10 @@ numbers stay what everything else works with, as near as they come.
 from __future__ import annotations
 
 import math
+import struct
 from dataclasses import dataclass, replace
 from fractions import Fraction
+from functools import lru_cache
 from typing import List, Optional, Tuple
 
 from ...pixels.distort import IDENTITY, box_of, convex, corner_points, distorted, from_square
@@ -443,6 +445,17 @@ class PlacedImage(RotatesAboutMiddle):
         img, dx, dy = transformed(img, self.w, self.h, self.angle, self.flip, interp or self.interp)
         return Raster().add_image(img, self.x + dx, self.y + dy)
 
+    def source_pixel(self, x: int, y: int, frame: int = 0) -> Optional[Tuple[int, int, int, int]]:
+        """The exact color of the picture's own pixel that is shown at slide
+        pixel (x, y) in frame `frame`, fully transparent pixels included.
+        None where the picture has no pixel."""
+        red, green, blue, inside = source_raster(self).to_image((x, y, 1, 1)).data
+        if not inside:
+            return None
+        o = 4 * (red | green << 8 | blue << 16)
+        blocks = self.pixel_blocks()
+        return tuple(blocks[frame % len(blocks)][o:o + 4])
+
     def box(self):
         """The bounding box of the picture's pixels where they are drawn
         (`placed`). After a rotation by quarters, the box has exactly the
@@ -599,3 +612,15 @@ class PlacedImage(RotatesAboutMiddle):
 
     def describe(self, frame: int = 0) -> str:
         return "{} {}x{}".format(self.KIND, *self.size_shown())     # its own size, whichever way it is rotated
+
+
+@lru_cache(maxsize=8)
+def source_raster(pic: PlacedImage) -> Raster:
+    """The drawing of a picture in which every pixel is opaque and its color
+    is the pixel's number in the picture, counted row by row, with the
+    lowest byte in red. It shows which of the picture's pixels is drawn at
+    each slide pixel, however the picture is resized, rotated or distorted
+    (`PlacedImage.source_pixel`)."""
+    w, h = pic.source_size()
+    numbers = range(0xFF000000, 0xFF000000 + w * h)
+    return pic.placed(Image(w, h, struct.pack(f"<{w * h}I", *numbers)), NEAREST)

@@ -124,7 +124,7 @@ def commit_cases() -> Iterator[Tuple[str, str]]:
     yield "gradient", digest(s.to_bytes())
     s.dim(0.18)
     yield "gradient dimmed", digest(s.to_bytes())
-    for kind in ("arrow", "cross", "rect", "circle", "polygon", "text", "move", "rotate",
+    for kind in ("arrow", "cross", "line", "rect", "circle", "polygon", "text", "move", "rotate",
                  "dropper", "bucket", "help"):
         s = Surface()
         pointers.draw(s, 100, 100, kind)

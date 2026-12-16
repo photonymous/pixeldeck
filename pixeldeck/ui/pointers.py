@@ -122,6 +122,10 @@ POINTERS["dropper"] = ((0, 11), ["........kkk.", ".......kwwwk", ".......kwwwk",
 # The Floodfill tool: four pixels at the hot spot's diagonal neighbors, so the
 # pixel a click floods shows between them.
 POINTERS["bucket"] = ((1, 1), ["k.k", "...", "k.k"])
+# The Line tool: a corner with the hot spot at its lower left, where a new
+# line starts. One line of pixels extends up from the hot spot, and another
+# extends to its right.
+POINTERS["line"] = ((0, 5), ["k....", "k....", "k....", "k....", "k....", ".kkkk"])
 # The Rectangle and Circle tools: the crosshair inside a 9x9 square or
 # circle that its arms reach, so the pointer shows the shape it draws.
 POINTERS["rect"] = ((4, 4), ["kkkkkkkkk", "k...k...k", "k...k...k", "k.......k", "kkk...kkk",

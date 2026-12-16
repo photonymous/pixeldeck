@@ -458,7 +458,7 @@ to hide.
 
 == robot.brand
 # On screen: Object > Image > Replace color...: the REPLACE COLOR box,
-# From the teal, To nothing yet; T, B8447A: the robot's teal is rose, in
+# From the teal, To nothing yet; P (Preview), T, Space, B8447A: the robot's teal is rose, in
 # both frames, 168 pixels. TWO long lines, under the frame bar.
 Replace color: teal out, brand rose, both frames.
 Our last rebrand took an agency a year.

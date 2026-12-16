@@ -3527,19 +3527,34 @@ dashes and arrow ends. Each change is shown on the slide immediately.
   or GIF's right-click menu) opens a box that changes every pixel of one
   exact color to another color, in the selected bitmaps and in every frame
   of the selected GIFs at once. Its rows are **F**rom and **T**o, each a
-  color. `↑↓` (or `Tab`) choose a row, whose name is then shown in blue;
-  `←→` step the row's color through the deck's most recent colors and
-  then its custom colors (section 7.3);
-  `C`, `Space` or a click on the row's swatch opens the color chooser over
-  the box for that row (`F` and `T` do this for their own row directly),
-  and a click on the row's hex code opens it with the hex code being
-  typed.
-  From starts as the left button's drawing color (which `Ctrl`+click
-  picks up from the picture, section 6) and To as the right button's.
-  Transparent counts as one color. A line under the rows says how many
-  pixels change (`212
-  pixels`, `no pixels`). The change shows on the slide immediately;
-  `Enter` keeps it as one undo step and `Esc` restores everything. The box
+  color. `↑↓` (or `Tab`) choose a row. The chosen row's name is then
+  shown in blue. `←→` step the row's color through the deck's most recent
+  colors and then its custom colors (section 7.3). `F` and `T` choose
+  their own row. `C`, `Space` or a click on the row's swatch opens the
+  color chooser over the box for that row. A click on the row's hex code
+  opens the color chooser, ready for the user to type the hex code.
+  From starts as the left button's drawing color. To starts as the right
+  button's drawing color. Transparent counts as one color. A line under
+  the rows says how many pixels change (`212 pixels`, `no pixels`).
+  - **The eyedropper is active while the box is open.** Outside the box,
+    the pointer is the eyedropper, and the color chooser's eyedropper tag
+    (section 7.3) shows the color that a click picks. A left-click sets
+    the highlighted row to that color. The box stays open and the same
+    row stays highlighted.
+  - **From picks the exact color of the selected picture's own pixel**,
+    including its alpha, so the picked color is always in the picture. A
+    fully transparent pixel picks Transparent. Where another object covers
+    the picture, and outside the picture, From picks the color that
+    appears on the slide. To always picks the color that appears on the
+    slide. With Preview checked, the eyedropper still reads the colors
+    that the slide has without the change.
+  - **Preview** is a check box at the right of the line under the rows.
+    `P` or a click checks and unchecks it. The slide shows the change only
+    while Preview is checked. Preview starts unchecked, and Pixel Deck
+    remembers the setting until it quits.
+
+  `Enter` makes the change as one undo step, whether or not Preview is
+  checked, and `Esc` restores everything. The box
   works while a GIF's frames are being edited, without ending the
   editing. Hint lines: `↑↓:row ←→:color Space:open`,
   `Enter:ok Esc:cancel ?:help`. Screen: `pick_recolor`.
@@ -5608,10 +5623,11 @@ end off the slide.
 | Laser dot: present mode | A fuzzy red (255, 32, 32) dot, 7x7, centered on its hot spot. It is solid within 1 pixel of the hot spot. Beyond that distance it fades evenly, and 3.5 pixels from the hot spot it is fully transparent. It is blended with the pixels under it, and it covers its hot spot. |
 | Help (after `?`) | The same arrow at 16x16, large enough to hold a 5x7 `?` inside its head, with at least one fill pixel between the `?` and the outline on every side, diagonals included. The fill and outline are blended like the arrow's; the `?` is blended like the outline. |
 | Everything else: drawing, filling | A thin 9x9 crosshair with arms 3 pixels long and its middle 3x3 left clear, so the pixel being pointed at and its neighbors all show. Each line pixel is the color under it, blended three quarters of the way to white over a dark pixel (brightness under 128) and to black over a light pixel. |
+| Line tool, where a drag draws a new line | Two thin lines that meet at the hot spot, 5x6: a vertical line of 5 pixels directly above the hot spot, and a horizontal line of 4 pixels directly to its right. The pixel at the hot spot, the lower-left corner, is left clear, so the pixel where the line starts shows. Drawn like the crosshair. |
 | Rectangle and Circle tools, where a drag draws a new shape | The crosshair inside a 9x9 outline that its arms reach: a square for Rectangle and a circle (a square with its corners cut by two pixels) for Circle, so the pointer shows the shape the tool draws. Drawn like the crosshair. |
 | Polygon tool, where a click starts or adds a point | The crosshair inside an 11x11 diamond, with arms 2 pixels long, each stopping one pixel short of a corner of the diamond. Drawn like the crosshair. |
 | Text tool, where a click starts a new text object | The bold letter T of Console 7x7, 6x7, with its top-left corner at the hot spot, where the new text object starts. Its bar is two rows deep. The pixel at the hot spot is left clear, and the bar closes around it on the right and below, as the arrow's outline closes around its corner, so the pixel where the text object starts shows. Drawn like the crosshair. |
-| Picking a color: `Ctrl` held with the Pencil or Floodfill, and the eyedropper of a color chooser (`E`) | A 12x12 pipette: its bulb at the upper right, and its glass tube running down to the hot spot at its tip, the pixel whose color a click picks. The tip is open: that pixel is left clear, with the outline closing above it and to its right, as the arrow's outline does around its corner, so the pixel and its color show. Drawn like the arrow, with a light fill inside a dark outline. |
+| Picking a color: `Ctrl` held with the Pencil or Floodfill, the eyedropper of a color chooser (`E`), and the Replace color box while the pointer is outside the box | A 12x12 pipette: its bulb at the upper right, and its glass tube running down to the hot spot at its tip, the pixel whose color a click picks. The tip is open: that pixel is left clear, with the outline closing above it and to its right, as the arrow's outline does around its corner, so the pixel and its color show. Drawn like the arrow, with a light fill inside a dark outline. |
 | Floodfill tool | Four pixels on the hot spot's diagonal neighbors, the corners of a 3x3 square, so the pixel that a click floods shows between them. Drawn like the crosshair. |
 | Select pixels with `Shift` or `Ctrl` held (adding or removing, section 6) | The crosshair with a small sign one pixel beyond the end of its lower-right arm: a 3x3 `+` for `Shift`, a 3-pixel `-` for `Ctrl`. Drawn like the crosshair. |
 | Moving: over a box's heading, over an object that a drag with the Select tool would move, whether or not the object is selected, over the pixels selected with Select pixels where a drag moves the selection or its pixels, over the handle of a polygon's point or of a distorted picture's corner, and while dragging any of these | The crosshair with an arrowhead on each arm: four thin arrows, 11x11, extending from a clear 3x3 middle, each with a 3-pixel shaft and a 3-pixel head, indicating that a drag moves what is under the pointer. Drawn like the crosshair. |

@@ -20,15 +20,12 @@ from ...ui.boxtext import BODY, FIELD_H, PAD, TEXT_DY, box_foot, box_panel, font
 from ...ui.widgets import index_by_hot_letter
 from .base import Picker
 from .color import type_hex_over
+from .screen import hex_of
 
 TOP = BODY                    # the first row's top, down from the box's
 ROW_STEP = 11                 # from one row to the next
 CELL_H = FIELD_H              # a row's cells, and its name's blue
 HEX = "hex"                   # the choice that is a color row's hex code
-
-
-def hex_of(color) -> str:
-    return "#%02X%02X%02X" % tuple(color[:3]) + ("" if color[3] == 255 else " %02X" % color[3])
 
 
 class RowsBox(Picker):

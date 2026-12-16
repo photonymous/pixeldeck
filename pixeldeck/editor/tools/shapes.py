@@ -83,6 +83,7 @@ class LineTool(DragShape):
     name, label, shortcut = "line", "&Line", "L"
     readout, help = "LINE", "tool.line"
     makes = Line
+    pointer_kind = "line"
     constrain = staticmethod(toward_eight)
 
     def make(self, ed, a, b, new_id):

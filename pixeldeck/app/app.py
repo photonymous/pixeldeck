@@ -74,6 +74,7 @@ class App:
         self.slide_visits = 0      # how many times a slide has been shown anew: the edge shadows blink then
         self.box_spots = {}        # where each kind of box was dragged to, until the program quits
         self.keeps_colors = False  # the color chooser's Keep open, as it was left, until then too
+        self.previews_recolor = False   # the Replace color box's Preview, as it was left, until then too
         self.previewing = ""       # "held": Space is held down; "menu": View > Preview was chosen
         self.preview: Optional[Player] = None   # the preview: the current slide, presented alone
         self.bars: Optional[Tuple[int, int, int]] = None   # the bars' color, if one was chosen (`set_bars`)

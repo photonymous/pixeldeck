@@ -146,6 +146,17 @@ class GifFrame(Bitmap):
             return super().raster()
         return Raster().add_image(self.gif.images()[frame], *self.gif_box()[:2])
 
+    def source_pixel(self, x: int, y: int, frame: int = 0):
+        """While the GIF plays, the other frames are drawn where the GIF's
+        frames lie (`raster`), and their pixels are found there."""
+        if not self.playing or frame == self.frame:
+            return super().source_pixel(x, y)
+        gx, gy, w, h = self.gif_box()
+        if not (gx <= x < gx + w and gy <= y < gy + h):
+            return None
+        o = 4 * ((y - gy) * w + x - gx)
+        return tuple(self.gif.images()[frame].data[o:o + 4])
+
     def describe(self, frame: Optional[int] = None) -> str:
         k = self.frame if frame is None else frame
         return f"GIF {self.w}x{self.h} FRAME {k + 1}/{self.frame_count()} {self.gif.times()[k]}ms"

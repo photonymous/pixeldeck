@@ -6,9 +6,16 @@ messages have the details.
 ## Unreleased
 
 - A new interior color, chosen with Interior > Color... or `C`, now
-  makes a dithered interior a plain color. Before, the dither pattern
-  stayed. A shape can have a dither and then a gradient. When a new
-  interior color replaces the gradient, the dither no longer returns.
+  reverts a dithered interior to solid color. A simmilar annoyance
+  was fixed with gradients.
+- The Line tool has a new pointer: a corner with the hot spot at its
+  lower left, where the line starts.
+- In the Replace color box, the eyedropper is active as soon as the box
+  opens. A click anywhere on the slide sets the color of the highlighted
+  row, From or To. `F` and `T` now highlight their row and no longer open
+  the color chooser.
+- The Replace color box has a Preview check box (`P`). Before, the slide
+  always showed the change.
 
 ## 0.10.1 (December 15, 2026)
 
