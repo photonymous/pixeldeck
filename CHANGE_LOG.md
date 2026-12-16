@@ -3,10 +3,10 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
-## Unreleased
+## 0.11.0 (December 16, 2026)
 
 - A new interior color, chosen with Interior > Color... or `C`, now
-  reverts a dithered interior to solid color. A simmilar annoyance
+  reverts a dithered interior to solid color. A similar annoyance
   was fixed with gradients.
 - The Line tool has a new pointer: a corner with the hot spot at its
   lower left, where the line starts.
