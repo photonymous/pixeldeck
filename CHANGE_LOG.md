@@ -1,9 +1,10 @@
 # Pixel Deck: change log
 
 Each version lists its new features and fixes in brief. The commit
-messages have the details.
+messages have the details. This change log answers the user's
+question: why should I update to this version?
 
-## Unreleased
+## 0.12.0 (December 16, 2026)
 
 - Object > Image > Draw outline... (`Shift+O`) outlines the art in a
   bitmap or GIF.
