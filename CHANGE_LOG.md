@@ -5,11 +5,12 @@ messages have the details.
 
 ## Unreleased
 
-- Object > Image > Draw outline... outlines the art in a bitmap or GIF.
+- Object > Image > Draw outline... (`Shift+O`) outlines the art in a
+  bitmap or GIF.
 - Replace color can stay open while you replace several colors. It has a
   shortcut, `Shift+R`.
-- Tools and boxes start the same way each time, instead of the way you
-  last left them.
+- Tools and boxes start in the same state each time, instead of preserving
+  state between interactions.
 - Clicking back into the Pixel Deck window no longer draws on the slide.
 
 ## 0.11.0 (December 16, 2026)

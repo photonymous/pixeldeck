@@ -742,6 +742,21 @@ def test_draw_outline_is_gray_while_pixels_are_selected():
     assert d.app.editor.pixels.region is not None and not fits()     # the Pencil keeps the selected pixels
 
 
+def test_shift_o_opens_the_draw_outline_box_and_is_o_while_pixels_are_selected():
+    d = Driver().open_sample(6).click_on("slime2").key("Shift+o")
+    assert d.top_name == "DrawOutlineBox" and d.session.tool == "select"
+    d.key("Esc", "o")
+    assert d.session.tool == "marquee" and d.session.pixel_shape == "lasso"      # O alone is the Lasso
+    d.key("Shift+o")
+    assert d.top_name == "DrawOutlineBox"                                        # no pixels are selected
+    d.key("Esc", "q", "Ctrl+a")
+    region = d.app.editor.pixels.region
+    assert region is not None and d.session.pixel_shape != "lasso"
+    d.key("Shift+o")
+    assert d.top_name == "Editor" and d.session.pixel_shape == "lasso"
+    assert d.app.editor.pixels.region == region
+
+
 # -- 2.7 Mirror drawing and 2.6 Tiled mode -------------------------------------------------------------
 def square_sketch(d):
     """A 10x10 sketch at (100, 50): its diagonal, drawn with the Pencil."""

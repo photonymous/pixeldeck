@@ -107,7 +107,7 @@ action("obj.to_bitmap", "Convert to &bitmap", needs=PHOTO, run=lambda ed: ed.obj
 action("obj.recolor", "Replace co&lor...", "Shift+R", needs=FRAMES, run=lambda ed: ed.objects.pick_recolor(),
        while_sketching=True)
 # Gray while Select pixels has pixels selected: the outline is the entire picture's.
-action("obj.draw_outline", "Draw &outline...", needs=FRAMES, applies=lambda ed: ed.pixels.region is None,
+action("obj.draw_outline", "Draw &outline...", "Shift+O", needs=FRAMES, applies=lambda ed: ed.pixels.region is None,
        run=lambda ed: ed.objects.pick_draw_outline(), while_sketching=True)
 # A picture's four corners, dragged apart with the Select tool (tools/select.py); Untransform puts them
 # back. It is in the Transform submenu, after the rotations and the flips.

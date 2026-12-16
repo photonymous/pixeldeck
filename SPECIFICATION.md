@@ -3577,10 +3577,10 @@ dashes and arrow ends. Each change is shown on the slide immediately.
 
   When no bitmap or GIF is selected, the command is gray, and `Shift+R`
   activates the Rectangle tool, as `R` does.
-- **Draw outline** (Object > Image, and the Image submenu of a bitmap's or
-  GIF's right-click menu) opens a box that draws an outline around the art
-  in the selected bitmaps and in every frame of the selected GIFs. The
-  art is every pixel that is not fully transparent.
+- **Draw outline** (`Shift+O`, Object > Image, and the Image submenu of a
+  bitmap's or GIF's right-click menu) opens a box that draws an outline
+  around the art in the selected bitmaps and in every frame of the
+  selected GIFs. The art is every pixel that is not fully transparent.
   - **The outline is one of the picture's own pixels wide.** A fully
     transparent pixel becomes part of the outline if it shares an edge
     with a pixel of the art. A pixel that touches the art only at a corner
@@ -3598,6 +3598,8 @@ dashes and arrow ends. Each change is shown on the slide immediately.
     is checked each time the box opens.
   - **The command is gray while pixels are selected** with Select pixels,
     because the outline always goes around the art of the entire picture.
+    `Shift+O` then activates Select pixels with the Lasso shape, as `O`
+    does.
 
   `Enter` draws the outline as one undo step, whether or not Preview is
   checked, and `Esc` cancels. The box works while a GIF's frames are being
@@ -4580,7 +4582,7 @@ never scrolls, and at most five rows are gray.
 | | Convert to **b**itmap (section 9) | | Photo |
 | | **I**nterpolation ▸: **N**earest, **L**inear | | Bitmap, GIF, Photo |
 | | Replace co**l**or...: the Replace color box (section 9) | `Shift+R` | Bitmap, GIF |
-| | Draw **o**utline...: the Draw outline box (section 9) | | Bitmap, GIF (gray while pixels are selected) |
+| | Draw **o**utline...: the Draw outline box (section 9) | `Shift+O` | Bitmap, GIF (gray while pixels are selected) |
 | | Crop to **s**lide: removes the pixels that lie outside the slide (section 9) | | Bitmap, GIF, Photo |
 | | (a separator) | | |
 | | **A**dd frame: a bitmap becomes a GIF (section 9.1) | | Bitmap, GIF (one) |

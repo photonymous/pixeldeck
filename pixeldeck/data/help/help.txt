@@ -1086,6 +1086,7 @@ SELECTED OBJECTS
 - Ctrl+R, Ctrl+L: rotate right, left
 - C: color of the selection
 - Shift+R: replace a color
+- Shift+O: draw an outline
 - Enter: edit text, draw in a bitmap, edit GIF frames, or adjust photo colors
 - Ctrl+Shift+arrows: scale text width or height
 - + -: GIF speed
