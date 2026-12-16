@@ -480,8 +480,10 @@ class ObjectOps:
             kind = ed.tool.makes.TYPE
 
             def keep(outline, fill, touched):
+                # A new interior color makes the next shape's interior a plain color (`ops.restyle_colors`).
+                plain = {"pattern": "solid"} if 1 in touched else {}
                 s.style = s.style.with_(**{k: v for k, v, n in (("ink", outline, 0), ("fill", fill, 1))
-                                          if n in touched})
+                                          if n in touched}, **plain)
 
             return shape_colors(kind, s.style.ink, s.style.fill, self.shape_which(s.style.fill), done=keep,
                                 session=True, of=("next", kind), remember=self.remember_shape)

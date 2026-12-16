@@ -146,6 +146,7 @@ def test_color_or_dither_replace_an_interior_gradient():
     d.key("Enter")
     d.key("Alt+o", "n", "c", "Tab", "Tab", "Tab", "Down", "Enter")   # Color...: a new interior color
     assert d.obj("rect").style.gradient is None
+    assert d.obj("rect").style.pattern == "solid"                  # the dither from before the gradient is gone too
 
 
 def test_an_outline_change_keeps_an_interior_gradient():

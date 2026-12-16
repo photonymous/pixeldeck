@@ -460,6 +460,32 @@ def test_8_2_dither_keys_g_h_x():
     assert d.obj("bar2").style.pattern == "d12"
 
 
+def test_8_2_a_new_interior_color_makes_a_dithered_interior_a_plain_color():
+    d = Driver().open_sample(4).click_on("rect")
+    d.key("Alt+o", "n", "d", "3", "Enter")
+    assert d.obj("rect").style.pattern == "d12"
+    d.key("Alt+o", "n", "c", "Tab", "Tab", "Tab", "Down", "Enter")   # Color...: a new interior color
+    assert d.obj("rect").style.pattern == "solid"
+
+
+def test_8_2_a_new_outline_color_keeps_a_dithered_interior():
+    d = Driver().open_sample(4).click_on("rect")
+    d.key("Alt+o", "n", "d", "3", "Enter")
+    d.key("c", "o", "Tab", "Tab", "Tab", "Down", "Enter")          # a new outline color
+    rect = d.obj("rect").style
+    assert rect.pattern == "d12" and rect.ink != Driver().open_sample(4).obj("rect").style.ink
+
+
+def test_8_2_a_new_interior_color_for_the_next_shape_makes_its_interior_a_plain_color():
+    d = Driver().key("r")
+    d.key("Alt+o", "n", "d", "3", "Enter")
+    assert d.session.style.pattern == "d12"
+    d.key("Alt+o", "n", "c", "Tab", "Tab", "Tab", "Down", "Enter")   # Color...: a new interior color
+    assert d.session.style.pattern == "solid"
+    d.drag((20, 20), (60, 50))
+    assert d.session.slide.objects[0].style.pattern == "solid"
+
+
 # -- 9. Images ----------------------------------------------------------------------------
 def test_9_import_puts_a_gif_on_the_slide_and_it_plays():
     d = F.driver().open_sample(0)

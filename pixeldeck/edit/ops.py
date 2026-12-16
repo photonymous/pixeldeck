@@ -270,11 +270,14 @@ def restyle_colors(slide: Slide, selection: Iterable[int], values: dict) -> Tupl
     """The colors that the color chooser gives the selected objects (`ink`
     and `fill`): the ink to every object that has an outline, a line color
     or a text color, and the fill to every object that has an interior.
-    Bitmaps and GIFs have none of these, and keep their colors."""
+    A new interior color makes the interior a plain color: the dither
+    pattern becomes solid, and a gradient is removed. Bitmaps and GIFs
+    have none of these, and keep their colors."""
     last = None
     for prop, name in ((WIDTH, "ink"), (TEXT_INK, "ink"), (INK, "ink"), (FILL, "fill")):
         if name in values:
-            slide, got = restyle(slide, selection, prop, **{name: values[name]})
+            kw = {name: values[name], **({"pattern": "solid"} if name == "fill" else {})}
+            slide, got = restyle(slide, selection, prop, **kw)
             last = got or last
     return slide, last
 

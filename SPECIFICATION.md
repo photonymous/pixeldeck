@@ -2740,7 +2740,7 @@ Object menu itself.
   | Select pixels has selected pixels | The selected pixels: Tools > Select pixels > Fill with color... (section 6), a chooser of one color without Keep open |
   | The Pencil or the Floodfill tool is active | The drawing colors |
   | Every selected object is a text object | One color: the text color |
-  | The selection has at least one rectangle, circle or closed polygon | The outline and the interior. The outline color goes to every selected object that has an outline, a line color or a text color. The interior color goes to every selected object that has an interior. Bitmaps and GIFs keep their colors. The chooser selects the remembered color (above) |
+  | The selection has at least one rectangle, circle or closed polygon | The outline and the interior. The outline color goes to every selected object that has an outline, a line color or a text color. The interior color goes to every selected object that has an interior, and makes the interior a plain color (section 8.2). Bitmaps and GIFs keep their colors. The chooser selects the remembered color (above) |
   | The selection has lines or open polygons, and perhaps text objects, but no shape | One color: `LINE COLOR` for lines alone, `OUTLINE COLOR` with text objects. The text objects take the color too |
   | Nothing is selected, and the Rectangle, Circle or Polygon tool is active | The next shape's outline and interior (section 11.1) |
   | Nothing is selected, and the Line or Text tool is active | One color: the color of the next line or text object |
@@ -2867,6 +2867,10 @@ Object menu itself.
   solid, seven ordered-dither densities, horizontal lines, vertical lines,
   two diagonals, grid, cross, brick, weave.
 - A dithered fill only ever contains its two colors.
+- A new interior color, chosen with Interior > Color... or `C`, makes the
+  interior a plain color. The pattern becomes solid, and a gradient is
+  removed. This also applies to the next shape. A new outline color
+  keeps the pattern.
 - `G` and `H` open the color chooser for the first and second color;
   `X:swap` exchanges them.
 - `Tab` moves the keys from the patterns to color 1, then to color 2, and

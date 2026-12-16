@@ -3,6 +3,13 @@
 Each version lists its new features and fixes in brief. The commit
 messages have the details.
 
+## Unreleased
+
+- A new interior color, chosen with Interior > Color... or `C`, now
+  makes a dithered interior a plain color. Before, the dither pattern
+  stayed. A shape can have a dither and then a gradient. When a new
+  interior color replaces the gradient, the dither no longer returns.
+
 ## 0.10.1 (December 15, 2026)
 
 - While presenting, a click no longer shows the hidden laser dot. The
