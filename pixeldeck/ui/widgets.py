@@ -396,9 +396,11 @@ def menu_bar_layout(items: Sequence[str], after: Optional[Dict[str, str]] = None
 
 def menu_bar(c: Surface, items: Sequence[str], active: Optional[str] = None,
              after: Optional[Dict[str, str]] = None, right: Optional[Tuple[str, str]] = None, *,
-             frosted: bool) -> None:
+             frosted: bool, gray_letters: bool = False) -> None:
     """The top menu bar, laid out by `menu_bar_layout`. The deck's filename
-    is the File menu's heading (editor/menus.py)."""
+    is the File menu's heading (editor/menus.py). With `gray_letters`, the
+    hot letters are gray instead of in the key color, because a press of
+    them goes to the open menu (`Editor.draw_bar`)."""
     xs = menu_bar_layout(items, after, right)
     fill(c, 0, 0, c.w, T.BAR_H, T.BG, frosted)
     c.hline(0, T.BAR_H, c.w, T.EDGE)
@@ -407,8 +409,9 @@ def menu_bar(c: Surface, items: Sequence[str], active: Optional[str] = None,
     for name, item in labels:
         x, w = xs[name]
         color = T.SEL_TEXT if name == active else T.TEXT
+        hot = (T.SEL_GRAYED if name == active else T.DIM) if gray_letters else T.HOT
         if name == active:
             c.fill_rect(x, 0, w, T.BAR_H, T.SEL)
-        tx = x + 4 + label(c, x + 4, 1, item, color)
+        tx = x + 4 + label(c, x + 4, 1, item, color, hot)
         if after and name in after:
-            label(c, tx, 1, after[name], color)
+            label(c, tx, 1, after[name], color, hot)

@@ -372,3 +372,46 @@ def test_the_help_menus_entries_open_the_help_pointer_search_the_shortcuts_and_t
     assert [i.text for i in menus.example_items(d.app.editor)] == ["&Showcase"]
     level = Driver().key("Alt+h").opened().levels[0]
     assert level.items[menus.BAR["Help"].index("help.examples")].disabled
+
+
+# -- the gray letters ---------------------------------------------------------------------
+def hot_pixels(d, box) -> int:
+    """How many pixels in `box` (x, y, w, h) are in the key color."""
+    frame = d.app.frame()
+    x0, y0, w, h = box
+    return sum(frame.get(x, y) == T.HOT for x in range(x0, x0 + w) for y in range(y0, y0 + h))
+
+
+def file_rows(d) -> tuple:
+    """The open File menu's row boxes: (an enabled entry whose letter a
+    menu bar menu also uses, an enabled entry whose letter no menu uses)."""
+    level = d.opened().levels[0]
+    keys = menus.bar_keys(d.session.modified)
+    rows = [(item, level.rows[n]) for n, item in enumerate(level.items)
+            if item is not None and not item.disabled and not item.cells and item.letter]
+    shared = next(box for item, box in rows if item.letter in keys)
+    own = next(box for item, box in rows if item.letter not in keys)
+    return shared, own
+
+
+def test_while_a_menu_is_open_the_bars_letters_are_gray_unless_alt_is_held():
+    bar = (0, 0, W, T.BAR_H)
+    d = Driver().open_sample(0, modified=True).key("Alt")
+    assert hot_pixels(d, bar) > 0                       # only the bar: its letters are yellow
+    d.key("Down")
+    assert d.top.name == "File"
+    shared, own = file_rows(d)
+    assert hot_pixels(d, bar) == 0                      # a bare letter goes to the menu
+    assert hot_pixels(d, shared) > 0 and hot_pixels(d, own) > 0
+
+    d.hold("Alt")
+    assert hot_pixels(d, bar) > 0                       # Alt with a letter goes to the bar
+    assert hot_pixels(d, shared) == 0                   # so the menu's letter that the bar also uses is gray
+    assert hot_pixels(d, own) > 0
+    d.key("f").release("Alt")                           # Alt+F with File open changes nothing, and Alt was no tap
+    assert d.top.name == "File"
+    assert hot_pixels(d, bar) == 0 and hot_pixels(d, shared) > 0
+
+    d.key("Esc")                                        # back to the bar alone
+    assert d.top_name == "Editor" and d.app.bar.visible
+    assert hot_pixels(d, bar) > 0

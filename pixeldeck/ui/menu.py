@@ -299,7 +299,8 @@ def menu_layout(x: int, y: int, items: Sequence[Optional[Item]], title: Optional
 def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
               selected: Optional[int] = None, title: Optional[str] = None, grip: bool = True,
               cell: int = 0, heading_lit: bool = False, title_path: str = "",
-              t: Optional[int] = None, *, frosted: bool) -> None:
+              t: Optional[int] = None, gray_letters: frozenset = frozenset(), *,
+              frosted: bool) -> None:
     """Draw a menu panel laid out as `layout`. A menu with a title has it
     in a heading band. A right-click menu's heading band drags the menu,
     and has `?:help` and the grip of a box's heading at its right end
@@ -310,7 +311,11 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
     The highlight is on the heading band while `heading_lit` is true. A
     highlighted heading band reveals `title_path`, and a highlighted row
     reveals its `path` (`draw_reveal`). `t` is the time in milliseconds
-    since the highlight landed."""
+    since the highlight landed.
+
+    An entry whose hot letter is in `gray_letters` draws that letter gray
+    instead of in the key color, because a press of that letter goes
+    elsewhere (`BarMenu.draw`)."""
     font = T.uifont()
     x, y, w, h = layout.box
     panel(c, x, y, w, h, frosted=frosted)
@@ -343,7 +348,7 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
         cy = layout.rows[n][1]
         is_sel = n == selected
         if item.cells:
-            draw_cells(c, layout.rows[n], item, cell if is_sel else None)
+            draw_cells(c, layout.rows[n], item, cell if is_sel else None, gray_letters)
             cy += T.ROW_H
             continue
         # A gray entry can be highlighted, to be explained (`?`); its text
@@ -356,6 +361,8 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
             c.fill_rect(x + 1, cy, w - 2, T.ROW_H, T.SEL)
         hot = color if item.disabled else T.HOT
         mark(c, x + 2, cy + 1, item, hot)
+        if item.letter in gray_letters and not item.disabled:
+            hot = T.SEL_GRAYED if is_sel else T.DIM
         name = path_name(item.path) if is_sel and item.path else ""
         if name and item.text.endswith(name):
             # The entry's key, such as 2, stays in place while the path moves.
@@ -393,13 +400,16 @@ def draw_band(c: Surface, x: int, y: int, w: int, arrow: str, count: int) -> Non
     c.text(tx, y + 1, arrow, T.uifont(), T.HOT)
 
 
-def draw_cells(c: Surface, row, item: Item, cell: Optional[int]) -> None:
+def draw_cells(c: Surface, row, item: Item, cell: Optional[int],
+               gray_letters: frozenset = frozenset()) -> None:
     """A row of targets: its label and shortcut as on any row, never
-    highlighted itself, then its targets, the highlight on target `cell`."""
+    highlighted itself, then its targets, the highlight on target `cell`.
+    Its hot letter is gray if it is in `gray_letters` (`draw_menu`)."""
     x, y, w, _h = row
     font = T.uifont()
     color = T.DIM if item.disabled else T.TEXT
-    label(c, x + 10, y + 1, item.text, color, color if item.disabled else T.HOT)
+    gray = item.disabled or item.letter in gray_letters
+    label(c, x + 10, y + 1, item.text, color, T.DIM if gray else T.HOT)
     if item.key:
         c.text(x + w - 5 - text_w(item.key), y + 1, item.key, font, T.DIM)
     for n, (box, target) in enumerate(zip(cell_boxes(row, item), item.cells)):
@@ -470,6 +480,7 @@ class MenuLevel:
         self.cell = 0             # the target highlighted on a row of targets, kept while the highlight is away
         self.first = 0
         self.parent_index: Optional[int] = None   # in the level above
+        self.gray_letters: frozenset = frozenset()   # hot letters drawn gray (`draw_menu`)
 
     @property
     def selected(self) -> Optional[int]:
@@ -611,7 +622,8 @@ class MenuLevel:
 
     def draw(self, c: Surface, now: Optional[int] = None) -> None:
         draw_menu(c, self.layout(), self.items, self.selected, self.title, self.grip, self.cell,
-                  self.heading_lit, self.title_path, self.clock(now), frosted=self.frosted)
+                  self.heading_lit, self.title_path, self.clock(now), self.gray_letters,
+                  frosted=self.frosted)
 
 
 class MenuChain(Layer):

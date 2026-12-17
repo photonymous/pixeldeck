@@ -876,7 +876,11 @@ class Editor(Layer):
         elif self.app.bar.shown:
             active = self.app.bar.pick
         unsaved = (menus.UNSAVED, menus.UNSAVED_LABEL) if self.session.modified else None
-        menu_bar(c, menus.MENU_BAR, active, menus.BAR_AFTER, unsaved, frosted=True)
+        # While a menu is open, a bare letter goes to that menu: the menu
+        # bar's letters are gray unless Alt is held (`BarMenu.draw`).
+        gray = bar is not None and not self.app.bar.alt_held
+        menu_bar(c, menus.MENU_BAR, active, menus.BAR_AFTER, unsaved, frosted=True,
+                 gray_letters=gray)
 
     # -- the Enter mark ----------------------------------------------------------------------
     def enter_target(self):

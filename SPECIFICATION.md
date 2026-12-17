@@ -4216,6 +4216,19 @@ the Outline box; no command leaves the menu bar to make room.
 - While `Alt` is held, a single letter opens a menu (section 3).
 - Within an open menu, every entry has a unique hot letter, shown in
   yellow.
+- The menu bar's hot letters are F, E, V, S, T, O and H, the `?` of
+  `Help:?`, and the unsaved mark's `*`. While a menu from the menu bar is
+  open, a letter that is pressed goes to the open menu. The menu bar's hot
+  letters are therefore gray. On the highlighted menu name, the hot letter
+  has the gray of a highlighted gray entry. Screens: `menu_file`,
+  `menu_unsaved`.
+- While `Alt` is held with a menu open, `Alt` with one of the menu bar's
+  hot letters, or with `8`, goes to the menu bar (section 3). The menu
+  bar's hot letters are therefore yellow while `Alt` is held. In the open
+  menu and its submenus, an entry shows its hot letter in gray if that
+  letter is one of these keys. The rest of the entry keeps its usual color.
+- When the menu closes and only the menu bar is visible, the menu bar's
+  hot letters are yellow again.
 - An action keeps the same hot letter in every menu where it appears.
 - A submenu opens when its entry is clicked or chosen with the keyboard
   (`→`, `Enter`, or its letter). Moving the pointer over the entry only

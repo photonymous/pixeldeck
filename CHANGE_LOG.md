@@ -4,6 +4,13 @@ Each version lists its new features and fixes in brief. The commit
 messages have the details. This change log answers the user's
 question: why should I update to this version?
 
+## Unreleased
+
+- While a menu is open, the menu bar's letters are gray, because the open
+  menu receives each letter that you press. Holding `Alt` makes the menu
+  bar's letters yellow again. In the open menu, a letter turns gray if
+  `Alt` sends that letter to the menu bar.
+
 ## 0.12.0 (December 16, 2026)
 
 - Object > Image > Draw outline... (`Shift+O`) outlines the art in a
