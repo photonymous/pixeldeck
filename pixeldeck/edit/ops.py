@@ -8,18 +8,21 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Callable, Iterable, List, Optional, Sequence, Set, Tuple
 
+from ..doc.assets import Asset
+from ..doc.background import ColorBg, ImageBg
 from ..doc.deck import Slide
 from ..doc.objects import Group, Obj, Bitmap
 from ..doc.objects.base import (ARROWS, BLENDED, DASHES, FILL, INK, FRAMES, GIF, INTERP, PHOTO, TEXT,
                                 TEXT_INK, WIDTH, raster_of)
 from ..doc.objects.gif import MAX_SPEED, MIN_SPEED
 from ..doc.objects.text import next_step
+from ..doc.render import render_slide
 from ..doc.starts import set_start, tidied
 from ..doc.style import NO_COLOR
 from ..pixels.geom import clamp, limited, pulled_in, union
 from ..pixels.resample import LINEAR
-from ..pixels.surface import AROUND
-from .clipboard import flatten
+from ..pixels.surface import AROUND, Image
+from .clipboard import SLIDE, flatten, slide_pixels
 
 PASTE_OFFSET = 4          # a copy lands this far down and right of its original
 
@@ -219,6 +222,59 @@ def merge(slide: Slide, selection: Iterable[int], new_id: int) -> Optional[Tuple
         return None
     bitmap = Bitmap.from_image(*got, new_id)
     return in_place_of(slide, chosen, bitmap), {bitmap.id}
+
+
+# -- the background ---------------------------------------------------------------------------
+def for_background(slide: Slide, selection: Iterable[int]) -> List[Obj]:
+    """The selected objects that Fuse into background and Tile as background
+    use: every visible selected object except the slide's title."""
+    return [o for o in selected(slide, selection) if o.id != slide.title_id]
+
+
+def _image_background(slide: Slide, used: Sequence[Obj], img: Image, x: int = 0, y: int = 0) -> Slide:
+    """The slide without the objects `used`, with `img` at (x, y) as its
+    background."""
+    return replace(slide.remove({o.id for o in used}),
+                   background=ImageBg(Asset.of_image(img, "background.png"), x=x, y=y))
+
+
+def edit_background(slide: Slide, new_id: int) -> Tuple[Slide, Set[int]]:
+    """The slide's background as a bitmap below every other object, over a
+    plain black background: (the new slide, the new selection). An image
+    background gives its first frame at its own size and position: where
+    the objects were when Tile as background was used, or the top-left
+    corner. Every other kind of background gives a bitmap of the slide's
+    size."""
+    bg = slide.background
+    if isinstance(bg, ImageBg):
+        img, x, y = bg.asset.frames[0], bg.x, bg.y
+    else:
+        img, x, y = slide_pixels(render_slide(slide.with_objects(())), SLIDE)
+    bitmap = Bitmap.from_image(img, x, y, new_id)
+    return replace(slide, objects=(bitmap,) + slide.objects, background=ColorBg()), {new_id}
+
+
+def fuse_into_background(slide: Slide, selection: Iterable[int]) -> Slide:
+    """The selected objects drawn into the background where they are, and
+    removed from the slide. The background becomes an image of the slide's
+    size. The objects are drawn directly onto the background, because
+    blending semi-transparent pixels twice can change their colors."""
+    used = for_background(slide, selection)
+    if not used:
+        return slide
+    return _image_background(slide, used, slide_pixels(render_slide(slide.with_objects(used)), SLIDE)[0])
+
+
+def tile_as_background(slide: Slide, selection: Iterable[int]) -> Slide:
+    """The selected objects made the tile of an image background, and
+    removed from the slide. The tile is the bounding box of the objects,
+    and the background keeps its position, so the pixels stay where they
+    were and Edit background gives the tile back in the same place."""
+    used = for_background(slide, selection)
+    got = flatten(used, whole=True)
+    if got is None:
+        return slide
+    return _image_background(slide, used, *got)
 
 
 # -- style, text, bitmaps --------------------------------------------------------------------

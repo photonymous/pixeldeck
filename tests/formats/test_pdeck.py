@@ -127,7 +127,7 @@ def every_option(asset, nid: int):
     inner = Group((Text(0, 90, "Inner", "tiny4x6", id=ids()), Rect(0, 100, 9, 9, st, ids())), ids())
     group = Group((Line(0, 80, 9, 89, st, ids()), inner, replace(pinned[0], id=ids())), ids())
     first = Slide(tuple(pictures + pinned + photos + distorted + shapes + codes) + (title, group),
-                  ImageBg(asset, FOLDER + "/pictures/slime.gif"), "wipe left", title.id, False)
+                  ImageBg(asset, FOLDER + "/pictures/slime.gif", -7, 12), "wipe left", title.id, False)
     others = (Slide((), DitherBg((1, 2, 3), (4, 5, 6), "d8"), "dissolve"),
               Slide((), GradientBg(((0, (9, 9, 9)), (90, (200, 0, 0)), (179, (0, 0, 0))), 5)),
               Slide((), GradientBg(ramp=Ramp(((9, 9, 9), (200, 0, 0)), 4, 45, True, False))),
@@ -195,7 +195,7 @@ def test_a_gifs_start_is_written_only_when_it_is_set_and_reads_back():
     `start`, so its deck.json is what format 4 wrote."""
     deck = generated(0)
     raw = deck_json(pdeck.dumps(deck, FOLDER))
-    assert raw["format"] == pdeck.FORMAT == 5
+    assert raw["format"] == pdeck.FORMAT >= 5
     gifs = [o for s in raw["slides"] for o in s["objects"] if o["type"] == "gif"]
     assert sorted(o["start"] for o in gifs if "start" in o) == [1, 2]
     back = pdeck.loads(pdeck.dumps(deck, FOLDER), FOLDER)
@@ -238,6 +238,21 @@ def test_a_pictures_corners_are_written_only_when_it_is_distorted_and_bad_corner
         with pytest.raises(pdeck.DeckError):
             pdeck.loads(with_corners(value))
             pytest.fail(name)
+
+
+@pytest.mark.commit
+def test_a_background_images_position_is_written_only_when_it_is_set_and_reads_back():
+    """Format 6 added an image background's `x` and `y`. A background that
+    repeats from the top-left corner writes neither, so its deck.json is
+    what format 5 wrote."""
+    asset = Asset.of_image(Image(3, 2, bytes(range(24))), "tile.png")
+    for at, keys in (((0, 0), {}), ((-7, 0), {"x": -7}), ((40, 12), {"x": 40, "y": 12})):
+        deck = Deck((Slide((), ImageBg(asset, "", *at)),))
+        data = pdeck.dumps(deck)
+        raw = deck_json(data)
+        assert raw["format"] == pdeck.FORMAT == 6
+        assert {k: v for k, v in raw["slides"][0]["background"].items() if k in ("x", "y")} == keys
+        assert pdeck.loads(data) == deck
 
 
 def test_a_newer_format_is_refused_and_one_below_the_first_is_damage():

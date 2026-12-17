@@ -205,12 +205,18 @@ class GradientBg(Background):
 
 @dataclass(frozen=True)
 class ImageBg(Background):
-    """A picture repeated from the top-left corner. The deck keeps its
-    pixels (`asset`); `file` is the file it was chosen from, a whole path
-    (written relative to the deck's folder, doc/pdeck.py), so choosing an
-    image again starts at that file. Empty if not known."""
+    """A picture repeated across the slide in every direction. One of the
+    repeats has its top-left corner at slide pixel (`x`, `y`), which is the
+    slide's top-left corner for a picture chosen from a file, and the place
+    of the selected objects for Tile as background (edit/ops.py). The deck
+    keeps the picture's pixels (`asset`); `file` is the file it was chosen
+    from, a whole path (written relative to the deck's folder,
+    doc/pdeck.py), so choosing an image again starts at that file. Empty if
+    not known."""
     asset: Asset
     file: str = ""
+    x: int = 0
+    y: int = 0
     TYPE = "image"
 
     def stored(self) -> tuple:
@@ -219,11 +225,17 @@ class ImageBg(Background):
     def source_file(self) -> str:
         return self.file
 
+    def repeats(self) -> bool:
+        """Does the slide show more than one copy of the picture: is any of
+        the slide outside the copy at (`x`, `y`)?"""
+        img = self.asset.frames[0]
+        return self.x > 0 or self.y > 0 or self.x + img.w < W or self.y + img.h < H
+
     def raster(self) -> Raster:
         r = Raster().add_rect(0, 0, W, H, Paint(SOLID_BLACK))
         img = self.asset.frames[0]
-        for y in range(0, H, img.h):
-            for x in range(0, W, img.w):
+        for y in range(self.y % img.h - img.h, H, img.h):
+            for x in range(self.x % img.w - img.w, W, img.w):
                 r.add_image(img, x, y)
         return r
 
@@ -234,12 +246,16 @@ class ImageBg(Background):
         out = {"type": self.TYPE, "asset": self.asset.filename}
         if self.file:
             out["file"] = self.file
+        if self.x:
+            out["x"] = self.x
+        if self.y:
+            out["y"] = self.y
         return out
 
     @classmethod
     def from_json(cls, d, asset):
         file = d.get("file", "")
-        return cls(asset(d["asset"]), file if isinstance(file, str) else "")
+        return cls(asset(d["asset"]), file if isinstance(file, str) else "", int(d.get("x", 0)), int(d.get("y", 0)))
 
 
 # Every kind of background, by its name in the file. A new kind is one class

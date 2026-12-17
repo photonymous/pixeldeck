@@ -26,7 +26,7 @@ from ..pixels.palette import AUTO, FULL
 from ..pixels.distort import convex, corner_points
 from ..pixels.resample import MODES, NEAREST
 from .assets import Asset
-from .background import BACKGROUNDS, GradientBg
+from .background import BACKGROUNDS, GradientBg, ImageBg
 from .deck import TRANSITION_NAMES, Deck, Slide
 from .objects import KINDS, Obj, Bitmap
 from .objects import base
@@ -43,7 +43,7 @@ from .style import Style, hex_color, parse_color, ramp_from_json, ramp_json
 # While the version starts with 0 nothing older is promised: an older format
 # is brought up to date by a step in UPGRADES where one is cheap, and
 # refused otherwise (SPECIFICATION.md, section 5).
-FORMAT = 5
+FORMAT = 6
 OLDEST = 1                             # the oldest format read: always 1, so every deck saved opens (SPECIFICATION.md, 5)
 EXTENSION = ".pdeck"
 
@@ -111,8 +111,16 @@ def _format_4(raw: dict) -> dict:
     return raw
 
 
+def _format_5(raw: dict) -> dict:
+    """The `deck.json` of format 5 as format 6 writes it: unchanged. Format
+    6 added an image background's `x` and `y`, the slide pixel at which one
+    of the repeats has its top-left corner. A deck of format 5 has neither,
+    so its image repeats from the slide's top-left corner, as it did."""
+    return raw
+
+
 # Format n: a function from its deck.json to format n + 1's.
-UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2, 3: _format_3, 4: _format_4}
+UPGRADES: Dict[int, object] = {1: _format_1, 2: _format_2, 3: _format_3, 4: _format_4, 5: _format_5}
 
 
 class DeckError(Exception):
@@ -863,6 +871,9 @@ def _read_background(d: dict, asset):
             _within(y, -COORD_LIMIT, COORD_LIMIT, "a gradient's stop")
         if bg.ramp is not None:
             _checked_ramp(bg.ramp)
+    elif isinstance(bg, ImageBg):
+        _within(bg.x, -COORD_LIMIT, COORD_LIMIT, "a background's position")
+        _within(bg.y, -COORD_LIMIT, COORD_LIMIT, "a background's position")
     return bg
 
 

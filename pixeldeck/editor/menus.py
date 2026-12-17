@@ -71,7 +71,8 @@ BAR = {
 # kinds it is for. The Object menu and an object's right-click menu are the
 # same groups and submenus: gray in the one, left out of the other.
 OBJECT_GROUPS = [
-    ["obj.order", "obj.transform", "obj.untransform", "obj.merge"],
+    ["obj.order", "obj.transform", "obj.untransform", "obj.merge", "obj.to_background",
+     "obj.tile_background"],
     ["obj.outline", "obj.fill_menu", "obj.edit_points", "obj.text", "obj.edit_text", "edit.char_map", "obj.edit_qr", "obj.image"],
 ]
 # What the right-click menus never hold: nothing at present. (Image >
@@ -90,7 +91,7 @@ SUBMENUS = {
     "image": ["obj.photo_colors", "obj.to_bitmap", "obj.interpolation", "obj.recolor", "obj.draw_outline",
               "obj.crop", SEP, "frame.add", "obj.frames", "obj.gif", "file.export_gif"],
     "export": ["file.export", "export.gif", "file.export_pdf", "file.export_html", "file.export_image"],
-    "background": ["bg.color", "bg.dither", "bg.gradient", "bg.image", SEP, "bg.apply_all"],
+    "background": ["bg.color", "bg.dither", "bg.gradient", "bg.image", "bg.edit", SEP, "bg.apply_all"],
     "transition": [transition_action(t.name) for t in TRANSITIONS] + [SEP, "trans.apply_all"],
     "pixels": [f"pixels.{shape.name}" for shape in SHAPES] + [SEP, "pixels.invert", "pixels.fill", "pixels.crop"],
     "tip": [f"tip.{r}" for r in range(len(TIP_SIZES))],
@@ -105,7 +106,7 @@ SUBMENUS = {
 
 BACKGROUND_CONTEXT = [
     "edit.paste_here", "edit.select_all", SEP,
-    "ctx.bg_color", "ctx.bg_dither", "ctx.bg_gradient", "ctx.bg_image", "ctx.bg_apply", SEP,
+    "ctx.bg_color", "ctx.bg_dither", "ctx.bg_gradient", "ctx.bg_image", "ctx.bg_edit", "ctx.bg_apply", SEP,
     "slide.transition", "slide.title", SEP,
     "ctx.new_slide", "ctx.duplicate_slide", SEP,
     "ctx.slide_list", "slide.present_here",

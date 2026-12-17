@@ -29,7 +29,7 @@ from ..doc.render import render_around, render_slide
 from ..pixels.events import HELD_M, LEFT, RIGHT, Key, MouseDown, MouseMove, MouseUp, Wheel
 from ..pixels.geom import inside
 from ..pixels.rotate import rotate_point
-from ..pixels.surface import H, W, Surface
+from ..pixels.surface import H, W, Raster, Surface
 from ..ui import theme as T
 from ..ui.layers import Layer, next_blink
 from ..ui.widgets import corner_note, corner_note_box, hint_line, menu_bar, status, status_box
@@ -794,10 +794,10 @@ class Editor(Layer):
         onion = e.onion() if e is not None else None
         line = self.tool.line_preview(self)  # Shift held with the Pencil: the line a click would draw
         shown = s.slide if line is None else s.slide.replace_obj(line)
-        slide = render_slide(shown, self.elapsed(), into=c, under=(e.id, onion) if onion else None)
-        aided = self.aids_shown()
-        if aided is not None and self.tiled:
-            marks.tiles_around(slide, aided)
+        under = self.repeats(shown)
+        if onion:
+            under = (e.id, Raster().extend(under[1]).extend(onion) if under else onion)
+        slide = render_slide(shown, self.elapsed(), into=c, under=under)
         self.tool.slide_marks(self, slide)
         if e is not None:
             e.slide_marks(slide)
@@ -1164,7 +1164,8 @@ class Editor(Layer):
         s = self.session
         if not (0 <= x < W and 0 <= y < H):
             return
-        s.set_drawing_color(button, tuple(render_slide(s.slide, self.elapsed()).get(x, y)[:3]) + (255,))
+        shown = render_slide(s.slide, self.elapsed(), under=self.repeats(s.slide))
+        s.set_drawing_color(button, tuple(shown.get(x, y)[:3]) + (255,))
 
     def aided(self, points, obj, wrap: bool = True) -> set:
         """Slide pixels drawn in the bitmap `obj`, with the drawing aids of
@@ -1187,6 +1188,15 @@ class Editor(Layer):
         if obj is None or PIXELS not in obj.props():
             return None
         return obj if self.tiled or any(self.mirrors(obj)) else None
+
+    def repeats(self, slide) -> Optional[tuple]:
+        """What Tiled shows around the bitmap drawn in, for `render_slide`
+        to draw just beneath that bitmap: (the bitmap's id, its repeats).
+        The bitmap is taken from `slide`, the slide as shown, so the repeats
+        include the stroke that is being drawn. None while Tiled is off."""
+        aided = self.aids_shown()
+        shown = slide.find(aided.id) if aided is not None and self.tiled else None
+        return (shown.id, marks.tiles_around(shown)) if shown is not None else None
 
     def mirror_shown(self):
         """The bitmap Mirror's lines are shown for, and can be dragged in: the
@@ -1261,6 +1271,17 @@ class Editor(Layer):
         self.tiled_id = obj.id
         if self.enter_target() is obj:
             self.step_in()             # the tile shows while it is drawn in: so it is, as Enter does
+
+    def draw_tiled(self) -> None:
+        """Draw in the selected bitmap with Tiled on: with the active tool
+        if it is the Pencil or the Floodfill tool, and otherwise with the
+        Pencil. Drawing is not available in the 50% view, so the view
+        returns to 1x."""
+        self.halfview.leave(resume=False)
+        if not self.tool.paints:
+            self.set_tool("pencil")
+        self.follow_selection()
+        self.tiled_id = self.session.selected()[0].id
 
     def toggle_aid(self, name: str) -> None:
         s = self.session

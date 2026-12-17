@@ -14,7 +14,7 @@ from typing import Optional, Tuple
 from ..pixels import shapes
 from ..pixels.geom import Box, clamp, corners, gap, union
 from ..pixels.patterns import luma_int
-from ..pixels.surface import H, W, Image, Raster, Surface
+from ..pixels.surface import H, W, Image, Raster, Surface, picked
 from ..ui import theme as T
 from ..ui.frost import fill
 from ..ui.widgets import text_w, tooltip
@@ -776,26 +776,25 @@ def _overlap(a: Box, b: Box) -> bool:
 
 
 # -- the drawing aids (Tools > Mirror, Tools > Tiled) -------------------------------------------
-TILE_ALPHA = 112             # how solid the copies round a tile are (of 255)
-
-
-def tiles_around(c: Surface, obj) -> None:
-    """The bitmap drawn in, repeated faintly all round itself, as it will
-    look as a tile: its edges can be matched as they are drawn."""
-    _tiles(obj.rgba, obj.src_w, obj.src_h, obj.x, obj.y).apply(c)
+def tiles_around(obj) -> Raster:
+    """The bitmap drawn in, repeated across the entire slide around itself,
+    exactly as it will look as a tile. The raster leaves out the bitmap's
+    own box, where the bitmap itself is drawn."""
+    return _tiles(obj.rgba, obj.src_w, obj.src_h, obj.x, obj.y)
 
 
 @lru_cache(maxsize=8)
 def _tiles(rgba: bytes, w: int, h: int, x: int, y: int) -> Raster:
-    faint = bytearray(rgba)
-    faint[3::4] = bytes(a * TILE_ALPHA // 255 for a in rgba[3::4])
-    img = Image(w, h, bytes(faint))
     r = Raster()
-    for j in (-1, 0, 1):
-        for i in (-1, 0, 1):
-            if i or j:
-                r.add_image(img, x + i * w, y + j * h)
-    return r
+    x0, y0, x1, y1 = max(x, 0), max(y, 0), min(x + w, W), min(y + h, H)      # the bitmap's own box on the slide
+    if (x0, y0, x1, y1) == (0, 0, W, H):
+        return r
+    repeated = picked(Image(w, h, rgba), [(i - x) % w for i in range(W)], [(j - y) % h for j in range(H)])
+    data = bytearray(repeated.data)
+    if x0 < x1:
+        for j in range(y0, y1):
+            data[4 * (j * W + x0):4 * (j * W + x1)] = bytes(4 * (x1 - x0))
+    return r.add_image(Image(W, H, bytes(data)), 0, 0)
 
 
 def fold_lines(half: int, origin: int, k: int) -> Tuple[int, int]:

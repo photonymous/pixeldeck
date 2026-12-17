@@ -826,13 +826,13 @@ def test_a_menu_too_big_to_miss_the_object_covers_least_of_it():
     d = Driver().open_sample(4)
     rect = screen_box(d, "rect")
     d.right_click(*center(rect))
-    assert 0 < covered(context_menu(d).box, rect) <= rect[2] * rect[3] // 3
+    assert 0 < covered(context_menu(d).box, rect) <= rect[2] * rect[3] // 2
 
 
 def test_on_empty_slide_the_menu_still_opens_at_the_pointer():
     d = Driver().open_sample(4)
     ed = d.app.editor
-    spot = next((x, y) for y in range(20, 60, 4) for x in range(2, 100, 4) if ed.hit(*ed.view.to_slide(x, y)) is None)
+    spot = next((x, y) for y in range(16, 60, 4) for x in range(2, 100, 4) if ed.hit(*ed.view.to_slide(x, y)) is None)
     d.right_click(*spot)
     assert context_menu(d).box[:2] == spot
 

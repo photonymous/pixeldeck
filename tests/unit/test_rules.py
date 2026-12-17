@@ -217,7 +217,7 @@ def test_which_actions_leave_typing_and_drawing_alone_is_a_decision():
 
 def test_an_alias_does_what_its_original_does_and_shares_its_help():
     aliases = {n: a for n, a in ACTIONS.items() if a.alias_of}
-    assert len(aliases) == 14
+    assert len(aliases) == 15
     for n, a in aliases.items():
         o = ACTIONS[a.alias_of]
         assert a.run is o.run and a.topic == o.topic and not a.bind, n

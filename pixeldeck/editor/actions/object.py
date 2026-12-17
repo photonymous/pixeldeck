@@ -9,6 +9,12 @@ def _any(ed):
     return bool(ed.session.selected())
 
 
+def _for_background(ed) -> bool:
+    """Is any object selected other than the slide's title?"""
+    s = ed.session
+    return bool(ops.for_background(s.slide, s.selection))
+
+
 def _rotatable(ed):
     """Rotating and flipping: in a picture worked in from inside, only the
     pixels Select pixels holds, never the whole object (`Editor.in_picture`)."""
@@ -73,6 +79,10 @@ action("obj.crop", "Crop to &slide", needs=ORIGINAL_SIZE,
        applies=lambda ed: ed.gif_editing is None and any(ops.can_crop(o) for o in ed.session.selected()),
        run=on_selection(ops.crop_to_slide))
 action("obj.merge", "&Fuse into bitmap", applies=_any, run=lambda ed: ed.objects.merge())
+action("obj.to_background", "Fuse into bac&kground", applies=_for_background,
+       run=on_selection(ops.fuse_into_background))
+action("obj.tile_background", "Tile &as background", applies=_for_background,
+       run=on_selection(ops.tile_as_background))
 # The kinds' submenus: the same in the Object menu and in a right-click menu.
 action("obj.outline", "Out&line...", needs=WIDTH, run=lambda ed: ed.objects.pick_outline(),
        label_for=outline_label, styles_next=True)

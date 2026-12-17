@@ -6,14 +6,6 @@ specification section 1.2: build, try, look at the screens, accept,
 document. Remove an item once it is done, or move it to section 18 of the
 specification if the decision is made not to build it.
 
-## Features left for later
-
-- **Edit the tile** directly from a slide's background image: open the
-  bitmap behind Slide > Background > Image for drawing, with Tiled
-  switched on. This was left out when Tiled was built, because Tiled works
-  on a bitmap placed on the slide.
-
-
 ## Bugs left for later
 
 These bugs were found in the bug hunt of 2026-12-09. Each bug is rare or

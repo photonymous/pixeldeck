@@ -52,6 +52,7 @@ action("bg.color", "&Color...", run=lambda ed: ed.slides.pick_background("color"
 action("bg.dither", "&Dither...", run=lambda ed: ed.slides.pick_background("dither"))
 action("bg.gradient", "&Gradient...", run=lambda ed: ed.slides.pick_background("gradient"))
 action("bg.image", "&Image...", run=lambda ed: ed.files.background_dialog())
+action("bg.edit", "&Edit", run=lambda ed: ed.slides.edit_background())
 action("bg.apply_all", "&Apply to all", run=lambda ed: ed.slides.background_to_all())
 
 # Slide > Transition
@@ -66,6 +67,7 @@ alias("ctx.bg_color", "Background &color...", of="bg.color")
 alias("ctx.bg_dither", "Background &dither...", of="bg.dither")
 alias("ctx.bg_gradient", "Background &gradient...", of="bg.gradient")
 alias("ctx.bg_image", "Background &image...", of="bg.image")
+alias("ctx.bg_edit", "&Edit background", of="bg.edit")
 alias("ctx.bg_apply", "Appl&y to all slides", of="bg.apply_all")
 alias("ctx.new_slide", "Ne&w slide after", of="slide.add", shortcut="Ctrl+M")
 alias("ctx.duplicate_slide", "D&uplicate slide", of="slide.duplicate")

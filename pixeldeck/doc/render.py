@@ -50,10 +50,10 @@ def render_slide(slide: Slide, elapsed_ms: int = 0, into: Optional[Surface] = No
     """Rasterize the slide, bottom object first. `elapsed_ms` is the time the
     slide has been showing, which decides each GIF's frame. `under`, (an
     object's id, a drawing), puts that drawing just beneath that object:
-    the editor's onion skin, which is never part of the slide. `starts`,
-    given by present mode, holds the slide's time at which each click
-    number started; a GIF that starts on a click and has not started shows
-    its first frame (`Gif.frame_at`)."""
+    the editor's onion skin and the repeats of Tools > Tiled, which are
+    never part of the slide. `starts`, given by present mode, holds the
+    slide's time at which each click number started; a GIF that starts on a
+    click and has not started shows its first frame (`Gif.frame_at`)."""
     s = into if into is not None else Surface()
     background_raster(slide.background).apply(s)
     for obj in slide.objects:

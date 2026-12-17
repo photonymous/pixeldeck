@@ -62,6 +62,11 @@ def first(raw, kind):
     raise AssertionError(kind)
 
 
+def image_background(raw, x) -> None:
+    """Give the first slide an image background at column `x`."""
+    raw["slides"][0].update(background={"type": "image", "asset": first(raw, "gif")["asset"], "x": x})
+
+
 def chunk(kind: bytes, body: bytes) -> bytes:
     return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
@@ -99,6 +104,10 @@ def gif_of(sw: int, sh: int, frames: int, fw: int = 1, fh: int = 1, min_code: in
     ("a gradient of no colors", lambda r: r["slides"][0].update(background={"type": "gradient", "colors": []})),
     ("a gradient of a billion bands",
      lambda r: r["slides"][0].update(background={"type": "gradient", "colors": ["#000000"], "bands": 10 ** 9})),
+    ("a background image far off", lambda r: image_background(r, 10 ** 12)),
+    ("a background image at text", lambda r: image_background(r, "left")),
+    ("a background image at infinity",
+     lambda r: image_background(r, 77) or json.dumps(r).replace('"x": 77', '"x": 1e999')),
     ("an interior gradient of a thousand colors",
      lambda r: first(r, "rect")["style"].update(gradient={"colors": ["#FF0000"] * 1000})),
     ("an interior gradient of no bands",

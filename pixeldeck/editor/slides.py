@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
-from ..doc.background import BACKGROUNDS
+from ..doc.background import BACKGROUNDS, ImageBg
 from ..doc.deck import Slide
 from ..pixels.patterns import SOLID_BLACK
 from ..ui.menu import MenuChain, MenuLevel
-from ..edit import slides as deck_ops
+from ..edit import ops, slides as deck_ops
 from . import menus
 from .dialogs.prompt import Prompt
 from .dialogs.slides import SlideList
@@ -125,6 +125,17 @@ class SlideOps:
         start = bg if type(bg) is cls else cls.from_colors(bg.colors() or [SOLID_BLACK])
         self.ed.app.stack.push(picker(self.ed, *before, *start.choice(), self.ed.app.picker_at(),
                                       *self.with_background(cls.made)))
+
+    def edit_background(self) -> None:
+        """Slide > Background > Edit: the background becomes a selected
+        bitmap at the bottom of the stacking order. A background that
+        repeats across the slide is a tile: the bitmap is then drawn in
+        with Tiled on, so the slide keeps showing the repeats."""
+        s = self.session
+        bg = s.current.background
+        s.commit_slide(*ops.edit_background(s.current, s.new_id()))
+        if isinstance(bg, ImageBg) and bg.repeats():
+            self.ed.draw_tiled()
 
     def background_to_all(self) -> None:
         s = self.session

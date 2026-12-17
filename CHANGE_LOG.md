@@ -6,6 +6,15 @@ question: why should I update to this version?
 
 ## Unreleased
 
+- You can now draw on a slide's background. Slide > Background > Edit turns
+  the background into a bitmap. Object > Fuse into background draws the
+  selected objects into the background.
+- Object > Tile as background repeats the selected objects across the
+  slide as its background. Slide > Background > Edit returns the tile for
+  more changes.
+- With Tools > Tiled on, the repeats cover the entire slide in their full
+  colors, and they update while you draw.
+- Decks saved by this version do not open in version 0.12.0 or earlier.
 - While a menu is open, the menu bar's letters are gray, because the open
   menu receives each letter that you press. While you hold `Alt`, the menu
   bar's letters are yellow and the open menu's letters are gray.

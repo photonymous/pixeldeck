@@ -208,6 +208,13 @@ also: background picture, wallpaper
 Sets a PNG or GIF image (or a JPEG if Pillow is installed, with its palette configured in the PICTURE box) as the slide background. PNG and GIF images smaller than the slide are tiled to fill it. JPEG images are treated as photographs: they are scaled to cover the entire slide, with any excess edges cropped evenly.
 The deck remembers the source file: if the slide already uses an image background and that file still exists, the file browser opens with it highlighted and previewed.
 
+== bg.edit
+name: Edit background
+also: draw on background, paint background, background to bitmap, edit tile, change tile
+Turns the slide's background into a bitmap behind every other object, and selects the bitmap. You can then draw on the bitmap with every tool for bitmaps, or fuse other objects into it. When you finish, right-click the bitmap and choose Fuse into background. For a tile, choose Tile as background instead.
+A color, dither, or gradient becomes a bitmap of the slide's size. An image becomes a single bitmap of its own size, even if the image was repeated across the slide. A tile made with Tile as background returns to the place where you drew it, and any other image goes to the top-left corner of the slide. If the image was repeated, Tools > Tiled is turned on and the Pencil tool becomes active, unless the Floodfill tool is already active. The slide then keeps showing the repeats, and you can draw across the edges of the tile. An animated GIF gives its first frame.
+While you edit the bitmap, the background behind it is plain black. The settings of a color, dither, or gradient are not kept, but undo restores them.
+
 == bg.apply_all
 Copies the current slide's background to every slide in the deck.
 
@@ -388,8 +395,8 @@ Recenters the mirror axes of the bitmap you are drawing in after you have moved 
 == draw.tiled
 also: tile, seamless, wrap, pattern, repeat
 gray: Select one bitmap or GIF to draw in it as a tile.
-Treats the active bitmap as a seamless tile: faint copies repeat around its edges, and Pencil strokes or Fills that cross one edge wrap to the opposite edge. Strokes do not expand the bitmap canvas while Tiled mode is enabled.
-You can use the finished bitmap as a slide background (Slide > Background > Image) to tile it across the slide. Tiled turns off when you stop drawing in the bitmap.
+Treats the active bitmap as a seamless tile. Copies of the bitmap repeat across the slide and update as you draw. Pencil strokes or Fills that cross one edge wrap to the opposite edge. The copies are only a preview, and the twinkling outline marks the bitmap itself. Strokes do not expand the bitmap canvas while Tiled mode is enabled.
+To repeat the finished bitmap across the slide, choose Object > Tile as background. Tiled turns off when you stop drawing in the bitmap.
 
 == draw.crosshairs
 also: crosshair, guide lines, guides, alignment, align, line up, cursor lines
@@ -484,6 +491,18 @@ Combines the selected objects into one group that selects, moves, resizes, rotat
 also: flatten, merge, rasterize
 gray: Select objects to fuse them into one bitmap.
 Flattens the selected objects into a single bitmap at the layer of the topmost selected object. Lines, shapes, and text become editable bitmap pixels and can no longer be restyled or retyped. Any selected GIF is flattened using its first frame.
+
+== obj.to_background
+also: flatten into background, merge with background, stamp, draw into background
+gray: Select objects other than the slide's title to fuse them into the background.
+Draws the selected objects into the slide's background, exactly where they are, and removes the objects from the slide. The background becomes an image of the slide's size. The area around the objects keeps the current background, and the parts of the objects that lie off the slide are lost. If a selected object covered an object that is not selected, that object now covers the fused pixels.
+Any selected GIF is drawn using its first frame. The slide's title is never fused.
+
+== obj.tile_background
+also: repeat, pattern, wallpaper, tiled background, seamless
+gray: Select objects other than the slide's title to tile them as the background.
+Replaces the slide's background with the selected objects, repeated across the slide, and removes the objects from the slide. The tile is the bounding box of the selected objects. Transparent pixels at the edges of the tile set the space between repeats, and they show black. The objects' pixels stay where they were, and the repeats continue from there in every direction.
+Any selected GIF is drawn using its first frame. The slide's title is never part of the tile.
 
 == obj.outline
 gray: Select a line or a shape, or choose the Line, Rectangle, Circle, or Polygon tool, to set its outline.

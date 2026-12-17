@@ -430,6 +430,10 @@ a bit depth from 1 to 16. `palette` holds `full` for every color, or
 `palette` only for those two settings, and then writes no `bits`. A
 group lists its members in drawing order (`members`). A bitmap's size in
 pixels is not written, because its PNG gives the size.
+An image background repeats its image across the slide. Its `x` and `y`
+give the slide pixel at which one of the repeats has its top-left corner
+(section 10, Tile as background). Each of the two keys is written only
+when its value is not 0.
 A background image also records the file it was chosen from (`file`),
 relative to the deck's folder, so that the deck and its pictures can be
 moved together. The file is recorded only when it is inside the deck's
@@ -451,7 +455,7 @@ the new form, in the style's `gradient` key with the same `colors`,
 `bands`, `angle`, `smooth` and `dither`. The key is written only when the interior
 has a gradient. The style's `fill` then holds the gradient's first color.
 
-The format version is 5. Format 1 is the first public format, which
+The format version is 6. Format 1 is the first public format, which
 version 0.1.0 writes. Format 2 renamed three keys: a photo's `bits` of 17
 (every color) and 18 (the palette that the picture was drawn in) became
 `palette`, a group's `children` became `members`, and a background
@@ -463,12 +467,14 @@ object of the kind `qr`. Format 5 added a GIF's `start`, the click that
 starts the GIF in present mode (section 9): a whole number, written only
 when it is not 0. Format 5 also added a picture's `quad`, the four
 corners of a distorted bitmap, GIF or photo (section 5.5), written only
-when the picture is distorted. A deck of format 1, 2, 3 or 4 is upgraded as it is
-read (`pdeck.UPGRADES`); a deck of format 2, 3 or 4 needs no change. A
-deck saved in format 2 does not open in version 0.1.0, a deck saved in
-format 3 does not open in versions 0.1.0 and 0.2.0, a deck saved in
-format 4 does not open in versions 0.3.0 and earlier, and a deck saved
-in format 5 does not open in versions 0.4.0 and earlier.
+when the picture is distorted. Format 6 added an image background's `x`
+and `y`. A deck of format 1, 2, 3, 4 or 5 is upgraded as it is
+read (`pdeck.UPGRADES`). A deck of format 2, 3, 4 or 5 needs no change. A
+deck saved in format 2 does not open in version 0.1.0. A deck saved in
+format 3 does not open in versions 0.1.0 and 0.2.0. A deck saved in
+format 4 does not open in versions 0.3.0 and earlier. A deck saved in
+format 5 does not open in versions 0.4.0 and earlier. A deck saved in
+format 6 does not open in versions 0.12.0 and earlier.
 
 The number increases whenever the file format changes, so that no
 version of the program misreads a deck. Every deck that any version
@@ -1923,14 +1929,20 @@ for the Pencil and the Floodfill tool:
     fold stays where it is, inside the bitmap. Nothing moves when the
     mouse button is released.
 - **Tiled** (Til**e**d): the bitmap being drawn in is treated as a tile.
-  While it is being drawn in, it is shown faintly repeated all around
-  itself (never as part of the slide), and a stroke or flood that runs off
+  While the bitmap is being drawn in, its repeats cover the entire slide,
+  in the bitmap's own colors. The repeats are never part of the slide.
+  They update during a stroke, before the mouse button is released. They
+  are drawn at the bitmap's own stacking position, so the objects above
+  the bitmap cover them. `Ctrl`+click on a repeat picks up the color that
+  the repeat shows. A stroke or flood that runs off
   one edge continues on the opposite edge; a stroke never grows the bitmap
   while Tiled is on. Tiled applies only to the selected bitmap or GIF, and
   it turns off when the drawing in that picture ends. Checking Tiled for a
   picture that is only selected starts the drawing, as `Enter` does. Tiled
   is gray unless one bitmap or GIF is selected.
-  A tile can then serve as a slide's background image (section 10).
+  Object > Tile as background then makes the bitmap the slide's background
+  (section 10). Edit background turns Tiled on for a background that
+  repeats. Screen: `drawing_aids`.
 
 **Crosshairs.** View > **C**rosshairs (`F6`), checked while it is on,
 draws a horizontal line and a vertical line through the pointer's hot
@@ -3996,6 +4008,44 @@ so do `Enter`, a double-click on the QR code and the `↵` mark.
   always easy to find. Otherwise the list opens in the folder Import uses
   (section 9). The showcase's tiled background is `docs/tile.png`, next to
   `docs/showcase.pdeck`.
+- **Edit background** (Slide > Background > **E**dit, and the right-click
+  menu of an empty area) turns the background into a bitmap. The bitmap is
+  at the bottom of the stacking order and is selected. Every tool and
+  command for bitmaps works on it.
+  - A color, a dither or a gradient becomes a bitmap of 320x180 pixels.
+  - An image becomes a single bitmap of its own size, at the position that
+    the background stores. A GIF gives its first frame.
+  - The slide's background becomes plain black, in Dark mode and in Light
+    mode. An image background is drawn over black, so a transparent pixel
+    looks the same during editing as it did in the background.
+  - When the background repeats its image across the slide, Tiled is
+    turned on (section 6), so the slide keeps showing the repeats. The
+    Pencil tool becomes active, unless the Floodfill tool is already
+    active. The 50% view returns to 1x. For any other background, the
+    active tool does not change.
+  - The settings of a color, a dither or a gradient are not kept. Undo
+    restores them.
+- **Fuse into background** (Object > Fuse into bac**k**ground, and an
+  object's right-click menu) draws the selected objects into the
+  background, where they are, and removes them from the slide. The
+  background becomes an image of 320x180 pixels. The area around the
+  objects keeps the current background. Parts of the objects that lie off
+  the slide are lost. An unselected object that was covered by a selected
+  object now covers the fused pixels.
+- **Tile as background** (Object > Tile **a**s background, and an object's
+  right-click menu) replaces the background with the selected objects,
+  repeated across the slide, and removes the objects from the slide. The
+  tile is the bounding box of the selected objects. Its transparent pixels
+  show black. The background stores the position of the tile, so the
+  pixels stay where they were, and Edit background returns the tile to the
+  same place.
+- Fuse into background and Tile as background accept the same objects as
+  Fuse into bitmap (section 11.2). A GIF contributes its first frame. The
+  slide's title is excluded. Both commands are gray when nothing is
+  selected, and when only the title is selected. A background made
+  by either command records no file.
+- Edit background, Fuse into background and Tile as background are each a
+  single undo step.
 - **Gradient:** runs through up to nine colors, spaced evenly, from one
   edge of the slide to the opposite edge. Its angle is the direction it
   points, counterclockwise from pointing right: 0 points right, 90 up,
@@ -4494,7 +4544,7 @@ enabled (section 6).
 | Move **e**arlier | |
 | Move **l**ater | |
 | **T**itle... (with Show on the slide, section 10) | |
-| **B**ackground ▸ | **C**olor..., **D**ither..., **G**radient..., **I**mage..., **A**pply to all |
+| **B**ackground ▸ | **C**olor..., **D**ither..., **G**radient..., **I**mage..., **E**dit, **A**pply to all |
 | Tra**n**sition ▸ | **C**ut, **D**issolve, **F**ade, Wipe **l**eft, Wipe **r**ight, **B**linds, **P**ush, Apply to **a**ll |
 | Ne**x**t | `PgDn` |
 | Pre**v**ious | `PgUp` |
@@ -4567,10 +4617,12 @@ shortcut, `Shift+arrows`, is gray at the right like every shortcut.
 **Object** (`menu_object_text`, `menu_object_gif`, `menu_object_next`,
 `menu_object_transform`, `gif_frames_menu`)
 
-The menu has eleven rows: the commands that apply to any object, then an
-entry for each kind of content an object can be made of (a box or a
-submenu), plus one more for a polygon and two more for a text object. It
-never scrolls, and at most five rows are gray.
+The menu has fourteen rows: the commands that apply to any object, then an
+entry for each kind of content an object can be made of, plus an
+additional entry for a polygon, two additional entries for a text object
+and an additional entry for a QR code.
+Each entry for a kind of content is a box or a submenu. The menu
+never scrolls. An entry that does not apply to the selection is gray.
 
 | Entry | Shortcut | For |
 |---|---|---|
@@ -4578,12 +4630,15 @@ never scrolls, and at most five rows are gray.
 | T**r**ansform ▸ | Rotate **r**ight `Ctrl+R`, Rotate **l**eft `Ctrl+L`, Rotate **1**80 degrees, Flip **h**orizontal, Flip **v**ertical, then **D**istort: a picture gets four corner handles to drag (section 5.5) | Everything; Distort for a bitmap, GIF or photo (one) |
 | **U**ntransform (section 5.5) | | Everything (gray when nothing would change) |
 | **F**use into bitmap | | Everything |
+| Fuse into bac**k**ground (section 10) | | Everything except the slide's title |
+| Tile **a**s background (section 10) | | Everything except the slide's title |
 | Out**l**ine... (**L**ine... for a line or an open polygon): the Outline box (section 8.3) | | Line, Rectangle, Circle, Polygon |
 | I**n**terior ▸ | see below | Rectangle, Circle, closed Polygon |
 | Edit **p**oints (section 5.4) | `Enter` | Polygon (one) |
 | Text **s**tyle...: the Text style box (section 7.3) | | Text (a group of text objects: its color) |
 | Edit te**x**t | `Enter` | Text (one) |
 | Character **m**ap... | `F2` | Text (one) |
+| Edit **Q**R code... (section 9.3) | `Enter` | QR code (one) |
 | **I**mage ▸ | see below | Bitmap, GIF, Photo |
 
 | Submenu | Entry | Shortcut | For |
@@ -4694,7 +4749,8 @@ can be done to the clicked item.
 2. Cu**t**, **C**opy, Copy as **b**itmap, **D**uplicate, D**e**lete, and
    **G**roup or Un**g**roup when it applies. Paste is not here (Paste here
    is in the empty slide's menu, and `Ctrl+V` works everywhere).
-3. **O**rder ▸, T**r**ansform ▸, **U**ntransform and **F**use into bitmap.
+3. **O**rder ▸, T**r**ansform ▸, **U**ntransform, **F**use into bitmap,
+   Fuse into bac**k**ground and Tile **a**s background.
    Transform holds **D**istort only when the menu is for one bitmap, GIF
    or photo. Its letter is `R` because `T` belongs to Cu**t**.
 4. The Object menu's entries that apply to that kind of object
@@ -4739,6 +4795,7 @@ heading `SLIDE 6 OF 8`:
 | Background **d**ither... | |
 | Background **g**radient... | |
 | Background **i**mage... | |
+| **E**dit background | |
 | Appl**y** to all slides | |
 | Tra**n**sition ▸ | |
 | **T**itle... | |
