@@ -4,7 +4,7 @@ Each version lists its new features and fixes in brief. The commit
 messages have the details. This change log answers the user's
 question: why should I update to this version?
 
-## Unreleased
+## 0.13.0 (December 17, 2026)
 
 - You can now draw on a slide's background. Slide > Background > Edit turns
   the background into a bitmap. Object > Fuse into background draws the
