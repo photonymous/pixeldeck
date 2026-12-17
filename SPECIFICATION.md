@@ -223,8 +223,8 @@ bottom.
   `{:to bottom`.
 - A footer line in Nano 3x5 that gives the display size and the current
   scale factor.
-- When the title menu is opened over a deck, it is drawn over the dimmed
-  slide.
+- The entire screen behind the title menu is blurred and mixed into the
+  panel color, as it is behind a menu (section 16, Blurred panels).
 
 ## 4. Input
 
@@ -5782,6 +5782,10 @@ Brightness is 0.299 R + 0.587 G + 0.114 B.
   so a GIF beneath a panel keeps playing. Each call that draws a panel
   states whether the panel's background is blurred
   (`frosted`, `ui/frost.py`).
+  - Behind the title menu, the slide list and the frame list, the entire
+    screen is blurred in the same way (`Layer.blurs_screen`). Their panels
+    are then blurred over that screen. Screens: `title_menu_mid_edit`,
+    `slide_list`, `frame_list`.
   - Three panels are opaque. The card of the keys and the opening hint on
     an exported web page are opaque, because the browser shows them over
     a moving slide (section 10). The screen that reports a failure to draw
@@ -5828,7 +5832,6 @@ Brightness is 0.299 R + 0.587 G + 0.114 B.
   | `ALERT` | The frame of an error message | 230, 80, 80 | 204, 44, 44 |
   | `GRAYED` | An entry that cannot be used | 72, 72, 88 | 178, 178, 192 |
   | `LOGO` | PIXEL, DECK and their shadow | 255,214,64 / 255,241,214 / 92,50,110 | 226,120,0 / 92,50,110 / 255,214,140 |
-  | `VEIL` | The color a dialog tints the screen behind it toward | black | white |
   | `PAPER` | A new deck's slide | 0, 0, 0 | 255, 255, 255 |
   | `INK` | A new deck's drawing color | 255, 255, 255 | 0, 0, 0 |
 

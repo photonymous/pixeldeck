@@ -15,6 +15,9 @@ question: why should I update to this version?
 - With Tools > Tiled on, the repeats cover the entire slide in their full
   colors, and they update while you draw.
 - Decks saved by this version do not open in version 0.12.0 or earlier.
+- The title menu, the slide list and the frame list now blur the screen
+  behind them, as menus do, instead of covering the screen with a
+  checkerboard pattern.
 - While a menu is open, the menu bar's letters are gray, because the open
   menu receives each letter that you press. While you hold `Alt`, the menu
   bar's letters are yellow and the open menu's letters are gray.

@@ -99,7 +99,7 @@ def draw_title_menu(c, entries, selected, scale_note):
 
 
 class TitleMenu(Layer):
-    dims = 0.18
+    blurs_screen = True
     sets_aside = True
     help_name = "title.menu"
 

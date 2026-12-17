@@ -41,7 +41,6 @@ PALETTES = {
         "ALERT": (230, 80, 80),     # frame of an error message
         "GRAYED": (72, 72, 88),     # an entry that cannot be used
         "LOGO": ((255, 214, 64), (255, 241, 214), (92, 50, 110)),   # PIXEL, DECK, their shadow
-        "VEIL": 0,                  # the gray level a dialog pushes the screen behind it toward
         "PAPER": (0, 0, 0, 255),    # a new deck's slide (a deck's colors: r, g, b, a)
         "INK": (255, 255, 255, 255),  # a new deck's drawing color
     },
@@ -68,7 +67,6 @@ PALETTES = {
         "ALERT": (204, 44, 44),
         "GRAYED": (178, 178, 192),
         "LOGO": ((226, 120, 0), (92, 50, 110), (255, 214, 140)),
-        "VEIL": 255,
         "PAPER": (255, 255, 255, 255),
         "INK": (0, 0, 0, 255),
     },

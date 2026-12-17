@@ -60,7 +60,7 @@ class NumberedList(Dialog):
     is scrolled out of sight only brings it back into view, and acts when
     pressed again (`ScrollBar.reveals`)."""
 
-    dims = 0.6
+    blurs_screen = True
     title = ""                        # its heading
     letters: list = []
     closing_keys: tuple = ()          # keys that close it (Esc closes every dialog)

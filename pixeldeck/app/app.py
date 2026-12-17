@@ -34,6 +34,7 @@ from ..present import web
 from ..present.player import Player
 from ..ui import pointers
 from ..ui import theme as T
+from ..ui.frost import frost
 from ..ui.layers import Stack
 from ..ui.menu import Item
 from ..ui.boxtext import help_box, help_box_size
@@ -403,8 +404,8 @@ class App:
         self.frame_aim = self.pointer_aim() if self.pointer_shows() else None
         c = Surface()
         for layer in self.stack:               # the editor is the bottom layer
-            if layer.dims:
-                c.dim(layer.dims, toward=T.VEIL)
+            if layer.blurs_screen:
+                frost(c, (0, 0, W, H), T.BG)
             layer.draw(c, self)
         self.draw_pointer(c, self.frame_aim)
         return c

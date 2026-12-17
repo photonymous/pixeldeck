@@ -122,8 +122,6 @@ def commit_cases() -> Iterator[Tuple[str, str]]:
     s = Surface()
     GradientBg(stops).raster().apply(s)
     yield "gradient", digest(s.to_bytes())
-    s.dim(0.18)
-    yield "gradient dimmed", digest(s.to_bytes())
     for kind in ("arrow", "cross", "line", "rect", "circle", "polygon", "text", "move", "rotate",
                  "dropper", "bucket", "help"):
         s = Surface()

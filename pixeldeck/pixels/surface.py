@@ -263,24 +263,6 @@ class Surface:
             self.buf[to:to + 3 * (b - a)] = other.buf[so:so + 3 * (b - a)]
 
     # -- whole-frame effects -------------------------------------------------
-    def dim(self, keep: float = 0.35, toward: int = 0) -> None:
-        """Push the frame into the background behind a modal screen: every
-        channel `keep` of the way from the gray level `toward` (0, black, by
-        default) to what it was."""
-        lut = bytes(int(v * keep + toward * (1 - keep)) for v in range(256))
-        buf = self.buf
-        dimmed = buf.translate(lut)
-        w = self.w
-        veil = bytes((toward,))
-        for y in range(self.h):
-            o = y * w * 3
-            row = bytearray(dimmed[o:o + 3 * w])
-            first = 1 if (y & 1) == 0 else 0       # pixels where x + y is odd go all the way
-            for k in range(3):
-                part = row[3 * first + k::6]
-                row[3 * first + k::6] = veil * len(part)
-            buf[o:o + 3 * w] = row
-
     def scaled(self, levels: int, level: int) -> "Surface":
         """Every channel times level/levels, rounded down: one fade step."""
         lut = bytes(v * level // levels for v in range(256))

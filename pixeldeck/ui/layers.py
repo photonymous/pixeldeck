@@ -29,7 +29,7 @@ class Layer:
     pointer: Optional[str] = None        # pointer shape while this layer is on top
     needs_pointer = False                # it is worked by pointing (pick from screen, help's pointer):
                                          # the pointer is never hidden for being still (App.idle_pointer)
-    dims = 0.0                           # dim everything beneath by this much
+    blurs_screen = False                 # blur the entire screen beneath it, mixed into the panel color (ui/frost.py)
     help_name = ""                       # the help topic `?` opens while this layer is on top
     is_help = False                      # part of help itself: it explains what is beneath it
     holds_bar = False                    # the menu bar shows for as long as this layer is open

@@ -258,11 +258,13 @@ Pencil is drawing.
 
 ### 3.9 Layers: one stack for everything that opens
 
-`ui/layers.py` defines `Layer`: `handle(event)`, `tick(now)`,
-`draw(surface)`, `regions()` (what is where on screen, and the help topic
-of each region), and a few declarations: `modal`, the pointer the layer
-shows, how much it `dims` the layers beneath it, its help topic, whether
-it is part of help, and whether it holds the menu bar open.
+`ui/layers.py` defines `Layer`. Its methods are `handle(event)`,
+`tick(now)`, `draw(surface)` and `regions()`. `regions()` lists what is
+where on the screen, with the help topic of each region. A layer also
+makes a few declarations: `modal`, the pointer that the layer shows, its
+help topic, whether the layer is part of help, and whether it holds the
+menu bar open. `blurs_screen` declares that the layer blurs the entire
+screen beneath it.
 
 The stack, from bottom to top: the editor, then whatever is open: menu,
 submenu, picker, dialog, help box, title menu.
