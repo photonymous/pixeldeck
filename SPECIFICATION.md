@@ -4222,11 +4222,11 @@ the Outline box; no command leaves the menu bar to make room.
   letters are therefore gray. On the highlighted menu name, the hot letter
   has the gray of a highlighted gray entry. Screens: `menu_file`,
   `menu_unsaved`.
-- While `Alt` is held with a menu open, `Alt` with one of the menu bar's
-  hot letters, or with `8`, goes to the menu bar (section 3). The menu
-  bar's hot letters are therefore yellow while `Alt` is held. In the open
-  menu and its submenus, an entry shows its hot letter in gray if that
-  letter is one of these keys. The rest of the entry keeps its usual color.
+- While `Alt` is held with a menu open, a letter that is pressed goes to
+  the menu bar (section 3) and never to the open menu. The menu bar's hot
+  letters are therefore yellow, and all the hot letters in the open menu
+  and its submenus are gray. The rest of each entry keeps its usual color,
+  because clicks, the arrow keys and `Enter` still work in the open menu.
 - When the menu closes and only the menu bar is visible, the menu bar's
   hot letters are yellow again.
 - An action keeps the same hot letter in every menu where it appears.

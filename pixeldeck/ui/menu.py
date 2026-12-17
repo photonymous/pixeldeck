@@ -299,7 +299,7 @@ def menu_layout(x: int, y: int, items: Sequence[Optional[Item]], title: Optional
 def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
               selected: Optional[int] = None, title: Optional[str] = None, grip: bool = True,
               cell: int = 0, heading_lit: bool = False, title_path: str = "",
-              t: Optional[int] = None, gray_letters: frozenset = frozenset(), *,
+              t: Optional[int] = None, gray_letters: bool = False, *,
               frosted: bool) -> None:
     """Draw a menu panel laid out as `layout`. A menu with a title has it
     in a heading band. A right-click menu's heading band drags the menu,
@@ -313,9 +313,8 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
     reveals its `path` (`draw_reveal`). `t` is the time in milliseconds
     since the highlight landed.
 
-    An entry whose hot letter is in `gray_letters` draws that letter gray
-    instead of in the key color, because a press of that letter goes
-    elsewhere (`BarMenu.draw`)."""
+    With `gray_letters`, the hot letters are gray instead of in the key
+    color, because a press of a letter goes elsewhere (`BarMenu.draw`)."""
     font = T.uifont()
     x, y, w, h = layout.box
     panel(c, x, y, w, h, frosted=frosted)
@@ -361,7 +360,7 @@ def draw_menu(c: Surface, layout: MenuLayout, items: Sequence[Optional[Item]],
             c.fill_rect(x + 1, cy, w - 2, T.ROW_H, T.SEL)
         hot = color if item.disabled else T.HOT
         mark(c, x + 2, cy + 1, item, hot)
-        if item.letter in gray_letters and not item.disabled:
+        if gray_letters and not item.disabled:
             hot = T.SEL_GRAYED if is_sel else T.DIM
         name = path_name(item.path) if is_sel and item.path else ""
         if name and item.text.endswith(name):
@@ -401,14 +400,14 @@ def draw_band(c: Surface, x: int, y: int, w: int, arrow: str, count: int) -> Non
 
 
 def draw_cells(c: Surface, row, item: Item, cell: Optional[int],
-               gray_letters: frozenset = frozenset()) -> None:
+               gray_letters: bool = False) -> None:
     """A row of targets: its label and shortcut as on any row, never
     highlighted itself, then its targets, the highlight on target `cell`.
-    Its hot letter is gray if it is in `gray_letters` (`draw_menu`)."""
+    Its hot letter is gray with `gray_letters` (`draw_menu`)."""
     x, y, w, _h = row
     font = T.uifont()
     color = T.DIM if item.disabled else T.TEXT
-    gray = item.disabled or item.letter in gray_letters
+    gray = item.disabled or gray_letters
     label(c, x + 10, y + 1, item.text, color, T.DIM if gray else T.HOT)
     if item.key:
         c.text(x + w - 5 - text_w(item.key), y + 1, item.key, font, T.DIM)
@@ -480,7 +479,7 @@ class MenuLevel:
         self.cell = 0             # the target highlighted on a row of targets, kept while the highlight is away
         self.first = 0
         self.parent_index: Optional[int] = None   # in the level above
-        self.gray_letters: frozenset = frozenset()   # hot letters drawn gray (`draw_menu`)
+        self.gray_letters = False  # the hot letters are drawn gray (`draw_menu`)
 
     @property
     def selected(self) -> Optional[int]:

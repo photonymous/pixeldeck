@@ -7,9 +7,8 @@ question: why should I update to this version?
 ## Unreleased
 
 - While a menu is open, the menu bar's letters are gray, because the open
-  menu receives each letter that you press. Holding `Alt` makes the menu
-  bar's letters yellow again. In the open menu, a letter turns gray if
-  `Alt` sends that letter to the menu bar.
+  menu receives each letter that you press. While you hold `Alt`, the menu
+  bar's letters are yellow and the open menu's letters are gray.
 
 ## 0.12.0 (December 16, 2026)
 

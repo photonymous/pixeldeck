@@ -149,13 +149,6 @@ def bar_menu_for(key: str, unsaved: bool = False) -> Optional[str]:
     return None
 
 
-def bar_keys(unsaved: bool = False) -> frozenset:
-    """Every key that `bar_menu_for` gives a menu for: the menus' hot
-    letters, `?`, and while the deck has unsaved changes `*` and `8`."""
-    keys = {bar_letter(name) for name in BAR_NAMES} | set(BAR_KEYS)
-    return frozenset(keys | set(UNSAVED_KEYS) if unsaved else keys)
-
-
 def bar_names(ed) -> List[str]:
     """The menus along the bar, in order: the unsaved mark's last, while
     the deck has unsaved changes."""
@@ -404,11 +397,10 @@ class BarMenu(MenuChain):
         return super().key(ev)
 
     def draw(self, c, ctx=None) -> None:
-        """While Alt is held, Alt with a menu bar letter goes to the menu
-        bar, so in every open menu that letter is gray."""
-        gray = bar_keys(self.ed.session.modified) if self.ed.app.bar.alt_held else frozenset()
+        """While Alt is held, a letter goes to the menu bar, so the hot
+        letters of every open menu are gray."""
         for level in self.levels:
-            level.gray_letters = gray
+            level.gray_letters = self.ed.app.bar.alt_held
         super().draw(c, ctx)
 
     def handle(self, ev) -> bool:
