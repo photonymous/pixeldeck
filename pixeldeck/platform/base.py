@@ -31,6 +31,14 @@ SAMPLE_DECKS = ("tutorial.pdeck", "showcase.pdeck")
 SAMPLE_FOLDERS = ("decks", "docs")
 
 
+def flushed(fp) -> None:
+    """Write the open file's data to the disk and wait until the disk has
+    it. On Windows, `os.fsync` calls `FlushFileBuffers`, which also empties
+    the drive's own cache."""
+    fp.flush()
+    os.fsync(fp.fileno())
+
+
 def windows_name_ok(name: str) -> bool:
     """Can Windows hold a file of this name? Not with `< > : " | ? *` or a
     control character in it (a `:` would write a hidden part of another
@@ -322,7 +330,11 @@ class DiskFiles:
         in its place. A symbolic link is followed, so the file it points to
         is the one replaced; on Windows a name Windows cannot hold is
         refused (the name after the last slash of either kind). A file that
-        cannot be written is refused with `PermissionError`."""
+        cannot be written is refused with `PermissionError`.
+
+        The new file's data reaches the disk before the new file replaces
+        the old file (`flushed`). After a power loss, the disk therefore
+        holds either the old file or the complete new file."""
         if self.on_windows and not windows_name_ok(posixpath.basename(path.replace("\\", "/"))):
             raise OSError(f"{path}: not a name Windows can hold")
         if self.on_windows and path.startswith("/") and not path.startswith("//"):
@@ -337,6 +349,7 @@ class DiskFiles:
         try:
             with os.fdopen(fd, "wb") as fp:
                 fp.write(data)
+                flushed(fp)
             if os.path.exists(real):
                 os.chmod(tmp, os.stat(real).st_mode & 0o7777)
             else:

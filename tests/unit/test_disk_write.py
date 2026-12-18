@@ -32,6 +32,17 @@ def test_a_save_replaces_the_file_and_leaves_nothing_beside_it_but_never_replace
         target.chmod(0o644)
 
 
+def test_a_save_puts_the_new_data_on_the_disk_before_the_new_file_replaces_the_old_file(tmp_path, monkeypatch):
+    steps = []
+    real_fsync, real_replace = os.fsync, os.replace
+    monkeypatch.setattr(os, "fsync", lambda fd: (steps.append("fsync"), real_fsync(fd))[1])
+    monkeypatch.setattr(os, "replace", lambda a, b: (steps.append("replace"), real_replace(a, b))[1])
+    (tmp_path / "talk.pdeck").write_bytes(b"old")
+    DiskFiles(str(tmp_path / "cfg")).write(str(tmp_path / "talk.pdeck"), b"new")
+    assert steps == ["fsync", "replace"]
+    assert (tmp_path / "talk.pdeck").read_bytes() == b"new"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need rights on Windows")
 def test_a_save_through_a_symbolic_link_replaces_the_file_it_points_to(tmp_path):
     real = tmp_path / "real" / "talk.pdeck"
